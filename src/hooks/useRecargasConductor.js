@@ -43,7 +43,7 @@ export function useMiRecargaConductor(conductorId) {
   );
 
   const crear = useCallback(
-    async ({ paquete, metodoPago, archivo, usarGemas = false }) => {
+    async ({ paquete, metodoPago, archivo, usarGemas = false, gemasTramo = null }) => {
       const { valor, error: errSubida } = await subirComprobantePrivado(archivo, `comprobantes/${conductorId}`);
       if (errSubida) return { error: errSubida, message: "No se pudo subir el comprobante. Intenta de nuevo." };
       const { error } = await supabase.from("peticiones_recarga_conductor").insert({
@@ -53,6 +53,8 @@ export function useMiRecargaConductor(conductorId) {
         comprobante_url: valor,
         // Canjea sus gemas verdes: la base las aparta y descuenta el monto.
         usar_gemas: !!usarGemas,
+        // Tramo elegido en la píldora (gemas, fase 2).
+        ...(usarGemas && gemasTramo ? { gemas_tramo: gemasTramo } : {}),
       });
       if (error) {
         const message =

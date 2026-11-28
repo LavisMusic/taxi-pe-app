@@ -9,7 +9,7 @@ import { itemsDeMembresias } from "../../lib/membresias";
 import DatosPagoComprobante from "../DatosPagoComprobante";
 import { useContactoPlataforma } from "../../hooks/useContactoPlataforma";
 import { supabase } from "../../supabaseClient";
-import CanjeGemas from "../CanjeGemas";
+import CanjeGemas, { canjeElegido } from "../CanjeGemas";
 import { useSeguirDespliegue } from "../../lib/seguirDespliegue";
 
 const METODOS_AUTORECARGA = METODOS_PAGO.filter((m) => m.key !== METODO_PAGO_EFECTIVO);
@@ -50,7 +50,9 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
       vigente = false;
     };
   }, [paquete?.id, recolector?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const descuento = usarGemas && Number(canje?.n) > 0 ? Number(canje.monto) || 0 : 0;
+  const [tramo, setTramo] = useState(null);
+  const canjeActual = canjeElegido(canje, tramo);
+  const descuento = usarGemas && canjeActual.n > 0 ? canjeActual.monto : 0;
   const aPagar = paquete ? Math.max(Math.round((Number(paquete.precio) - descuento) * 100) / 100, 0) : 0;
   // ¿Ya puede comprar? Se consulta al abrir (con la primera membresía): con
   // una vigente y con cupo no se muestran las opciones ni se puede seguir.
@@ -94,6 +96,7 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
       metodoPago,
       comprobanteUrl: comprobante.voucherUrl,
       usarGemas: descuento > 0,
+      gemasTramo: descuento > 0 ? canjeActual.indice : null,
       autoAprobar: false,
     });
     setSaving(false);
@@ -146,7 +149,15 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
           {/* Paso 2 recién con una membresía elegida (y si puede comprar). */}
           {paquete && !noPuede && (
             <div className="tz-paso" key={paqueteId}>
-              <CanjeGemas color="verde" canje={canje} precio={paquete.precio} activo={usarGemas} onCambiar={setUsarGemas} />
+              <CanjeGemas
+                color="verde"
+                canje={canje}
+                precio={paquete.precio}
+                activo={usarGemas}
+                onCambiar={setUsarGemas}
+                tramo={tramo ?? canje?.tramo ?? null}
+                onTramo={setTramo}
+              />
 
               <label className="tz-field-label" style={{ marginTop: 12 }}>
                 2. ¿Cómo vas a pagar?
