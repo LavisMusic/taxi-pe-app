@@ -5,7 +5,7 @@ import EntradaChat from "./chat/EntradaChat";
 import AdjuntoMensaje from "./chat/AdjuntoMensaje";
 import { claseNota } from "../lib/adjuntosChat";
 import { createPortal } from "react-dom";
-import { Send, ShieldAlert, Loader2, Plus, ChevronUp, ChevronDown } from "lucide-react";
+import { Send, ShieldAlert, Loader2, Plus, Minus, ChevronUp, ChevronDown } from "lucide-react";
 import { formatTime, formatDate } from "../utils/format";
 import { supabase } from "../supabaseClient";
 import { canalViaje, CANAL_VIAJE_PRIVADO } from "../hooks/useGpsBroadcaster";
@@ -230,19 +230,21 @@ function LineaGema({ mensaje, paraConductor }) {
   if (!mensaje?.gema_estado || mensaje.gema_estado === "devuelta") {
     return mensaje?.gema_estado === "devuelta" ? (
       <p className="tz-chat-gema-linea is-devuelta">
-        <IconoGema color="verde" size={12} /> Tu gema volvió a tu saldo
+        <IconoGema color="verde" size={12} /> {Number(mensaje.gemas_cantidad) > 1 ? "Tus gemas volvieron" : "Tu gema volvió"} a tu saldo
       </p>
     ) : null;
   }
   const tarifa = tarifaDeTexto(mensaje.mensaje);
   const valor = Number(mensaje.gema_valor) || 0.1;
+  const n = Number(mensaje.gemas_cantidad) || 1;
   const enMano = tarifa != null ? Math.max(tarifa - valor, 0) : null;
+  const gemasTxt = `${n} ${n === 1 ? "gema" : "gemas"}`;
   return (
     <p className={`tz-chat-gema-linea ${paraConductor ? "is-conductor" : ""}`}>
       <IconoGema color="verde" size={13} />
       {paraConductor
-        ? `Gema −S/ ${valor.toFixed(2)} · Cobras ${enMano != null ? `S/ ${enMano.toFixed(2)}` : "la tarifa menos la gema"} + 1 gema`
-        : `Usaste 1 gema · Pagas ${enMano != null ? `S/ ${enMano.toFixed(2)}` : "la tarifa menos S/ " + valor.toFixed(2)}`}
+        ? `${n === 1 ? "Gema" : gemasTxt} −S/ ${valor.toFixed(2)} · Cobras ${enMano != null ? `S/ ${enMano.toFixed(2)}` : "la tarifa menos las gemas"} + ${gemasTxt}`
+        : `Usaste ${gemasTxt} · Pagas ${enMano != null ? `S/ ${enMano.toFixed(2)}` : "la tarifa menos S/ " + valor.toFixed(2)}`}
     </p>
   );
 }
@@ -262,6 +264,7 @@ function tarifaDeTexto(texto) {
 
 function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onResponder, respondiendo, finOverrideISO, enCursoPermitido, gema = null }) {
   const [usarGema, setUsarGema] = useState(false);
+  const [cantidadGema, setCantidadGema] = useState(1);
   const texto = mensaje?.mensaje ?? "";
   const hora = mensaje?.created_at ? formatTime(mensaje.created_at) : "";
 
@@ -325,7 +328,14 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
               (abajo); acá solo queda "tu gema volvió" si se canceló. */}
           {resuelta && mensaje?.gema_estado === "devuelta" && <LineaGema mensaje={mensaje} />}
           {!resuelta && gema?.activo && (
-            <InterruptorGema gema={gema} tarifa={tarifaDeTexto(texto)} activo={usarGema} onCambiar={setUsarGema} />
+            <InterruptorGema
+              gema={gema}
+              tarifa={tarifaDeTexto(texto)}
+              activo={usarGema}
+              onCambiar={setUsarGema}
+              cantidad={cantidadGema}
+              onCantidad={setCantidadGema}
+            />
           )}
           {resuelta ? null : (
             <div className="tz-chat-contrato-acciones">
@@ -333,7 +343,7 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
                 type="button"
                 className="tz-chat-contrato-btn tz-chat-contrato-aceptar"
                 disabled={respondiendo}
-                onClick={() => onResponder?.(mensaje.id, ESTADO_OFERTA_ACEPTADA, usarGema)}
+                onClick={() => onResponder?.(mensaje.id, ESTADO_OFERTA_ACEPTADA, usarGema ? cantidadGema : false)}
               >
                 ✅ Aceptar
               </button>
@@ -409,8 +419,12 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
 
 // "Usar 1 gema verde": solo si tiene saldo; deshabilitado con su motivo si
 // la tarifa es menor a S/ 1 o el conductor ya llenó su tope.
-function InterruptorGema({ gema, tarifa, activo, onCambiar }) {
+function InterruptorGema({ gema, tarifa, activo, onCambiar, cantidad = 1, onCantidad }) {
   const valor = Number(gema.valor) || 0.1;
+  // Hasta cuántas: lo que permite la base (saldo, por viaje, por día, cupo
+  // del conductor) y sin pagar más que la tarifa (fase 1b).
+  const max = Math.max(0, Math.min(gema.max ?? 1, tarifa != null ? Math.floor(tarifa / valor + 1e-9) : 1));
+  const n = Math.max(1, Math.min(cantidad, max || 1));
   const motivo =
     gema.saldo < 1
       ? null
@@ -418,7 +432,9 @@ function InterruptorGema({ gema, tarifa, activo, onCambiar }) {
         ? "La gema se usa en viajes de S/ 1 o más."
         : gema.lleno
           ? "Este conductor ya completó su tope de gemas."
-          : "";
+          : max < 1
+            ? "Ya usaste las gemas que se permiten por hoy."
+            : "";
   if (motivo === null) return null;
   const bloqueado = motivo !== "";
   const encendido = activo && !bloqueado;
@@ -435,12 +451,16 @@ function InterruptorGema({ gema, tarifa, activo, onCambiar }) {
           <IconoGema color="verde" size={18} />
         </span>
         <span className="tz-chat-gema-textos">
-          <strong>Usar 1 gema verde (−S/ {valor.toFixed(2)})</strong>
+          <strong>
+            {encendido
+              ? `Usar ${n} ${n === 1 ? "gema verde" : "gemas verdes"} (−S/ ${(valor * n).toFixed(2)})`
+              : `Usar gemas verdes (S/ ${valor.toFixed(2)} c/u)`}
+          </strong>
           <small>
             {bloqueado
               ? motivo
               : encendido && tarifa != null
-                ? `Pagas S/ ${Math.max(tarifa - valor, 0).toFixed(2)} · te quedan ${gema.saldo - 1}`
+                ? `Pagas S/ ${Math.max(tarifa - valor * n, 0).toFixed(2)} · te quedan ${gema.saldo - n}`
                 : `Tienes ${gema.saldo} ${gema.saldo === 1 ? "gema" : "gemas"}`}
           </small>
         </span>
@@ -448,6 +468,21 @@ function InterruptorGema({ gema, tarifa, activo, onCambiar }) {
           <span className="tz-gemas-switch-bola" />
         </span>
       </button>
+      {encendido && max > 1 && onCantidad && (
+        <div className="tz-usar-gema-cantidad">
+          <span>¿Cuántas?</span>
+          <div className="tz-ajustes-contador">
+            <button type="button" onClick={() => onCantidad(Math.max(1, n - 1))} disabled={n <= 1} aria-label="Menos gemas">
+              <Minus size={14} />
+            </button>
+            <strong key={n}>{n}</strong>
+            <button type="button" onClick={() => onCantidad(Math.min(max, n + 1))} disabled={n >= max} aria-label="Más gemas">
+              <Plus size={14} />
+            </button>
+          </div>
+          <small>de {max} que puedes usar ahora</small>
+        </div>
+      )}
     </div>
   );
 }

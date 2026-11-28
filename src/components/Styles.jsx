@@ -7974,6 +7974,12 @@ export default function Styles() {
         animation: tz-estrella-brillo 2.4s ease-in-out infinite; }
       @keyframes tz-estrella-brillo { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.15) rotate(12deg); } }
       .tz-tag.tz-tag-origen { color: var(--origen); border-color: var(--origen); background: color-mix(in srgb, var(--origen) 14%, transparent); }
+      /* Varias gemas por viaje (fase 1b): contador debajo del interruptor. */
+      .tz-usar-gema-cantidad { display: flex; align-items: center; gap: 10px; margin: 6px 4px 0; font-size: 12.5px; color: var(--text-dim);
+        animation: tz-recordatorio-in-suave .4s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-recordatorio-in-suave { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+      .tz-usar-gema-cantidad > span { font-weight: 700; color: var(--text); }
+      .tz-usar-gema-cantidad small { font-size: 11px; }
       /* Ajustes del panel (admin): campos, filas de interruptores y montos ocultos. */
       .tz-ajustes-campo > span { display: flex; flex-direction: column; gap: 2px; color: var(--text); font-weight: 700; }
       .tz-ajustes-campo small { font-weight: 400; color: var(--text-dim); font-size: 11.5px; }
