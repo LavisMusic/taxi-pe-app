@@ -6,8 +6,10 @@ import IconoGema from "./IconoGema";
 // iguales.
 //   - Conductor (Taxi): gemas verdes que le pagaron los pasajeros.
 //   - Negocio (Caja, admin): gemas celestes que usaron sus clientes.
-// "x / tope" con su valor en soles y una barra neón. Al llegar al tope ya
-// no recibe más hasta canjearlas en su membresía o plan (fase 3).
+// "x / meta" con su valor en soles y una barra neón. El tope ES la meta de
+// la cuenta (0198 / 20261214100000): al llegar ya no recibe más hasta
+// canjearlas al renovar. Con `onMeta`, el botón "Mi meta" abre
+// MetaGemasModal para verla o subirla.
 // `apartadas`: en viajes/pedidos en curso, ocupan lugar pero aún no son
 // suyas.
 const COLORES = {
@@ -37,7 +39,16 @@ function guardarVisto(clave, valor) {
   }
 }
 
-export default function GemasRecolectadas({ color = "verde", recolectadas = 0, apartadas = 0, tope = 50, valor = 0.1, activo = true, clave = null }) {
+export default function GemasRecolectadas({
+  color = "verde",
+  recolectadas = 0,
+  apartadas = 0,
+  tope = 50,
+  valor = 0.1,
+  activo = true,
+  clave = null,
+  onMeta = null,
+}) {
   const c = COLORES[color] || COLORES.verde;
   const lleno = tope > 0 && recolectadas + apartadas >= tope;
   const pctDe = (n) => (tope > 0 ? Math.min(100, (Math.max(0, n) / tope) * 100) : 0);
@@ -88,6 +99,11 @@ export default function GemasRecolectadas({ color = "verde", recolectadas = 0, a
           <strong key={sube}>{recolectadas}</strong>/{tope}
           {destello && <span className="tz-gemrec-mas">+{mas}</span>}
         </span>
+        {onMeta && (
+          <button type="button" className="tz-gemrec-meta" onClick={onMeta}>
+            Mi meta ›
+          </button>
+        )}
       </div>
       <div className="tz-gemrec-barra">
         <span className="tz-gemrec-relleno" style={{ width: `${visible ? pct : pctDe(visto ?? 0)}%` }} />
@@ -101,7 +117,7 @@ export default function GemasRecolectadas({ color = "verde", recolectadas = 0, a
       <p className="tz-gemrec-pie">
         S/ {(recolectadas * valor).toFixed(2)} de S/ {(tope * valor).toFixed(2)}
         {apartadas > 0 ? ` · ${apartadas} en curso` : ""}
-        {!activo ? " · gemas en pausa" : lleno ? " · ¡Tope completo! Ya no recibes más hasta canjearlas" : ""}
+        {!activo ? " · gemas en pausa" : lleno ? " · ¡Llegaste a tu meta! Canjéalas al renovar" : ` · tu meta: ${tope} gemas`}
       </p>
     </div>
   );
@@ -158,4 +174,11 @@ const ESTILO = `
 @keyframes tz-gemrec-mas { 0% { opacity: 0; transform: translateY(8px) scale(0.6); } 25% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-14px) scale(1); } }
 .tz-gemrec.is-sube .tz-gemrec-relleno { animation: tz-gemrec-flujo 0.6s linear infinite; }
 .tz-gemrec.is-lleno .tz-gemrec-pie { color: var(--gr-a); font-weight: 700; }
+.tz-gemrec-cabeza { flex-wrap: wrap; }
+.tz-gemrec-meta { margin-left: auto; padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(var(--gr-rgb), 0.6);
+  background: rgba(var(--gr-rgb), 0.1); color: var(--gr-a); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 0 10px rgba(var(--gr-rgb), 0.3); transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .25s; }
+.tz-gemrec-meta:hover { box-shadow: 0 0 16px rgba(var(--gr-rgb), 0.6); }
+.tz-gemrec-meta:active { transform: scale(0.95); }
+.tz-gemrec-cuenta + .tz-gemrec-meta { margin-left: 8px; }
 `;

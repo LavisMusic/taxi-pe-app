@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import IconoGema from "./IconoGema";
+import GraficoTramos from "./GraficoTramos";
 
 // Canje de gemas cobradas al renovar — MISMO archivo en Caja y Taxi-PE
 // (src/components/CanjeGemas.jsx): mantener iguales.
@@ -10,10 +11,12 @@ import IconoGema from "./IconoGema";
 //
 // Tramos (gemas, fase 2): `canje.tramos` = [{ indice, gemas, valor,
 // alcanzable, falta, n, monto, final, topado }] (la base los calcula, con el
-// precio mínimo). Con `onTramo`, una píldora deslizable elige el tramo; sin
-// él (venta del admin o del recolector), se usa el que eligió la base
-// (`canje.n`, `canje.monto`). El precio baja con un contador animado y las
-// gemas vuelan hacia él al cambiar.
+// precio mínimo). Con `onTramo`, el gráfico de escalones (GraficoTramos)
+// elige el tramo; sin él (venta del admin o del recolector), se usa el que
+// eligió la base (`canje.n`, `canje.monto`). El precio baja con un contador
+// animado y las gemas vuelan hacia él al cambiar.
+// Meta (`canje.meta`): solo se canjea si se llegó a la meta; si no, se
+// muestra cuánto falta y que al renovar se paga completo.
 
 // Lo que se canjea con el tramo elegido (para el monto a pagar del padre).
 export function canjeElegido(canje, tramo) {
@@ -54,13 +57,14 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
   const pagar = Math.max(base - (activo ? monto : 0), 0);
   const mostrado = useContador(pagar);
   const [vuelo, setVuelo] = useState(0);
-  const pista = useRef(null);
   const colorTxt = color === "verde" ? "verdes" : "celestes";
 
-  // Sin ningún tramo alcanzable: cuánto le falta para el primero.
+  // Sin ningún tramo alcanzable: cuánto le falta para su meta.
   if (n < 1) {
     const primero = lista[0];
     const tiene = Number(canje?.tiene) || 0;
+    const meta = Number(canje?.meta) || primero?.gemas || 0;
+    const tramoMeta = lista.find((t) => t.gemas === meta) || primero;
     if (!primero || tiene < 1) return null;
     return (
       <div className={`tz-canje-gemas tz-canje-${color} is-falta`}>
@@ -68,11 +72,13 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
         <div className="tz-canje-falta">
           <IconoGema color={color} size={18} />
           <span>
-            Tienes {tiene} de {primero.gemas} gemas {colorTxt} para tu primer canje (−S/ {Number(primero.monto || primero.gemas * primero.valor).toFixed(2)}).
+            Tienes {tiene} de {meta} gemas {colorTxt} (tu meta, −S/{" "}
+            {Number(tramoMeta?.gemas * tramoMeta?.valor || 0).toFixed(2)}). Aún no llegas: esta vez pagas el precio completo y tus gemas se
+            guardan.
           </span>
         </div>
         <div className="tz-canje-barra">
-          <span style={{ width: `${Math.min(100, (tiene / primero.gemas) * 100)}%` }} />
+          <span style={{ width: `${Math.min(100, meta > 0 ? (tiene / meta) * 100 : 0)}%` }} />
         </div>
       </div>
     );
@@ -82,20 +88,6 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
     if (!t?.alcanzable || !onTramo || t.indice === elegido.indice) return;
     onTramo(t.indice);
     setVuelo((v) => v + 1);
-  };
-  // Arrastrar por la pista: el tramo alcanzable más cercano.
-  const alArrastrar = (e) => {
-    if (!pista.current || !(e.buttons & 1) && e.type === "pointermove") return;
-    const r = pista.current.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const pasos = lista.length - 1 || 1;
-    let mejor = null;
-    lista.forEach((t, i) => {
-      if (!t.alcanzable) return;
-      const d = Math.abs(i / pasos - x);
-      if (!mejor || d < mejor.d) mejor = { d, t };
-    });
-    if (mejor) elegir(mejor.t);
   };
   const idx = Math.max(0, lista.findIndex((t) => t.indice === elegido.indice));
   const conPildora = activo && onTramo && lista.length > 1;
@@ -130,43 +122,15 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
 
       {conPildora && (
         <div className="tz-canje-tramos">
-          <div
-            className="tz-canje-pista"
-            ref={pista}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              alArrastrar(e);
-            }}
-            onPointerMove={alArrastrar}
-          >
-            <span className="tz-canje-riel" />
-            <span
-              className="tz-canje-pildora"
-              style={{ left: `${(idx / Math.max(lista.length - 1, 1)) * 100}%` }}
-              aria-hidden="true"
-            >
-              <IconoGema color={color} size={14} /> {tramoActual?.gemas}
-            </span>
-            {lista.map((t, i) => (
-              <button
-                key={t.indice}
-                type="button"
-                className={`tz-canje-parada ${t.alcanzable ? "" : "is-lejos"} ${t.indice === elegido.indice ? "is-elegida" : ""}`}
-                style={{ left: `${(i / Math.max(lista.length - 1, 1)) * 100}%` }}
-                onClick={() => elegir(t)}
-                disabled={!t.alcanzable}
-                aria-label={`${t.gemas} gemas`}
-              />
-            ))}
-          </div>
-          <div className="tz-canje-etiquetas">
-            {lista.map((t) => (
-              <span key={t.indice} className={`${t.alcanzable ? "" : "is-lejos"} ${t.indice === elegido.indice ? "is-elegida" : ""}`}>
-                <b>{t.gemas} gemas</b>
-                {t.alcanzable ? `−S/ ${Number(t.monto).toFixed(2)}` : `te faltan ${t.falta}`}
-              </span>
-            ))}
-          </div>
+          <GraficoTramos
+            modo="canje"
+            color={color}
+            tramos={lista.map((t) => ({ ...t, monto: Number(t.monto) || t.gemas * t.valor }))}
+            tiene={Number(canje?.tiene) || 0}
+            meta={Number(canje?.meta) || 0}
+            elegido={elegido.indice}
+            onElegir={(i) => elegir(lista.find((t) => t.indice === i))}
+          />
           {tramoActual?.topado && (
             <p className="tz-canje-nota">Descuento máximo alcanzado: solo usas {tramoActual.n} gemas, las demás quedan para después.</p>
           )}
