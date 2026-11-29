@@ -153,7 +153,7 @@ export function useChatMensajes(conductorId, pasajeroId) {
       const { data, error: fetchError } = await supabase
         .from("chat_mensajes")
         .select(
-          "id, conductor_id, pasajero_id, remitente, mensaje, tipo, estado_oferta, destino_lat, destino_lng, origen_lat, origen_lng, leido, created_at, viaje_fin_at, gema_usada, gema_estado, gema_valor"
+          "id, conductor_id, pasajero_id, remitente, mensaje, tipo, estado_oferta, destino_lat, destino_lng, origen_lat, origen_lng, leido, created_at, viaje_fin_at, gema_usada, gema_estado, gema_valor, gemas_cantidad"
         )
         .eq("conductor_id", conductorId)
         .eq("pasajero_id", pasajeroId)
@@ -293,7 +293,7 @@ export function useChatMensajes(conductorId, pasajeroId) {
           .from("chat_mensajes")
           .update(
             nuevoEstado === ESTADO_OFERTA_ACEPTADA && usarGema
-              ? { estado_oferta: nuevoEstado, gema_usada: true }
+              ? { estado_oferta: nuevoEstado, gema_usada: true, gemas_cantidad: typeof usarGema === "number" ? usarGema : 1 }
               : { estado_oferta: nuevoEstado }
           )
           .eq("id", mensajeId)

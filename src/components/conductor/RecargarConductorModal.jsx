@@ -16,7 +16,7 @@ import { itemsDeMembresias } from "../../lib/membresias";
 import DatosPagoComprobante from "../DatosPagoComprobante";
 import { useContactoPlataforma } from "../../hooks/useContactoPlataforma";
 import { supabase } from "../../supabaseClient";
-import CanjeGemas from "../CanjeGemas";
+import CanjeGemas, { canjeElegido } from "../CanjeGemas";
 import IconoGema from "../IconoGema";
 import { useSeguirDespliegue } from "../../lib/seguirDespliegue";
 
@@ -54,20 +54,26 @@ export default function RecargarConductorModal({ conductor, onClose }) {
   // por defecto. La base aparta las gemas al enviar y descuenta el monto.
   const [canje, setCanje] = useState(null);
   const [usarGemas, setUsarGemas] = useState(true);
+  const [tramo, setTramo] = useState(null);
   useEffect(() => {
     setCanje(null);
+    setTramo(null);
     if (!paquete || paquete.tipo_item !== TIPO_ITEM_MEMBRESIA) return undefined;
     let vigente = true;
     supabase
       .rpc("taxi_gemas_canje_conductor", { p_conductor_id: conductor.id, p_paquete_id: String(paquete.id) })
       .then(({ data, error: e }) => {
-        if (vigente && !e && data) setCanje(data);
+        if (vigente && !e && data) {
+          setCanje(data);
+          setTramo(data.tramo ?? null);
+        }
       });
     return () => {
       vigente = false;
     };
   }, [paquete?.id, paquete?.tipo_item, conductor.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const descuentoGemas = usarGemas && Number(canje?.n) > 0 ? Number(canje.monto) || 0 : 0;
+  const canjeActual = canjeElegido(canje, tramo);
+  const descuentoGemas = usarGemas && canjeActual.n > 0 ? canjeActual.monto : 0;
   const montoAPagar = paquete ? Math.max(Math.round((Number(paquete.precio) - descuentoGemas) * 100) / 100, 0) : 0;
 
   const elegirArchivo = (e) => {
@@ -85,7 +91,13 @@ export default function RecargarConductorModal({ conductor, onClose }) {
     if (!metodo) return setError("Elige cómo pagaste.");
     if (!archivo) return setError("Toma la foto o adjunta tu comprobante.");
     setEnviando(true);
-    const r = await crear({ paquete, metodoPago: metodo, archivo, usarGemas: descuentoGemas > 0 });
+    const r = await crear({
+      paquete,
+      metodoPago: metodo,
+      archivo,
+      usarGemas: descuentoGemas > 0,
+      gemasTramo: descuentoGemas > 0 ? canjeActual.indice : null,
+    });
     setEnviando(false);
     if (r.error) return setError(r.message);
     setPaqueteId("");
@@ -164,7 +176,15 @@ export default function RecargarConductorModal({ conductor, onClose }) {
         )}
 
         {paquete && (
-          <CanjeGemas color="verde" canje={canje} precio={paquete.precio} activo={usarGemas} onCambiar={setUsarGemas} />
+          <CanjeGemas
+            color="verde"
+            canje={canje}
+            precio={paquete.precio}
+            activo={usarGemas}
+            onCambiar={setUsarGemas}
+            tramo={tramo}
+            onTramo={setTramo}
+          />
         )}
 
         {/* Paso 2 recién con una membresía elegida. */}

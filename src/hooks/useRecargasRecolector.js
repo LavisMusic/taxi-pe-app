@@ -63,7 +63,7 @@ export function useRecargasRecolector() {
   // que distingue la Recarga Rápida del Admin (true) de la Autorecarga
   // del propio recolector (false, queda 'pendiente').
   const crearPeticion = useCallback(
-    async ({ recolector, paquete, metodoPago, comprobanteUrl, usarGemas = false, autoAprobar = false }) => {
+    async ({ recolector, paquete, metodoPago, comprobanteUrl, usarGemas = false, gemasTramo = null, autoAprobar = false }) => {
       // La base copia el paquete, valida que pueda comprar y aparta las
       // gemas si canjea; siempre nace 'pendiente'.
       const row = {
@@ -76,6 +76,7 @@ export function useRecargasRecolector() {
         metodo_pago: metodoPago,
         comprobante_url: comprobanteUrl || null,
         usar_gemas: !!usarGemas,
+        ...(usarGemas && gemasTramo ? { gemas_tramo: gemasTramo } : {}),
         estado: ESTADO_RECARGA_PENDIENTE,
       };
 
