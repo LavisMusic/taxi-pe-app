@@ -102,13 +102,25 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
       .map((s) => [new Date(`${String(s.d).slice(0, 10)}T12:00:00-05:00`).getTime(), Number(s.n) || 0])
       .filter(([t]) => Number.isFinite(t))
       .sort((a, b) => a[0] - b[0]);
+    const tieneN = Number(tiene) || 0;
+    // Sin historial en el periodo (gemas de antes o cargadas a mano): una
+    // pendiente suave desde 0 hasta lo que tiene hoy.
+    if (!dias.some(([, n]) => n > 0)) {
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const f = i / 6;
+        const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+        pts.push([t0 + (hoy - t0) * f, tieneN * e]);
+      }
+      return pts;
+    }
     let g = Math.max(0, Number(inicio) || 0);
     const pts = [[t0, g]];
     for (const [t, n] of dias) {
       g += n;
       if (t > pts[pts.length - 1][0] + DIA / 4 && t < hoy - DIA / 4) pts.push([t, g]);
     }
-    pts.push([hoy, Number(tiene) || 0]);
+    pts.push([hoy, tieneN]);
     return pts;
   }, [serie, inicio, tiene, t0, hoy]);
 
@@ -123,7 +135,21 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
   const fin = t1 + Math.max(0, ext);
   const x = (t) => PAD.l + ((t - t0) / (fin - t0)) * (W - PAD.l - PAD.r);
   const y = (g) => H - PAD.b - (Math.max(0, g) / yMax) * (H - PAD.t - PAD.b);
-  const pts = acumulado.map(([t, g]) => [x(t), y(g)]);
+  // Meta cumplida (y sin mirar otra): la curva sube hasta el punto de la
+  // meta, al borde derecho, y ese es el único punto.
+  const completo = !subiendo && (Number(tiene) || 0) >= (meta || objetivo) && (meta || objetivo) > 0;
+  const tope = meta || objetivo;
+  // Se estira a todo el ancho (inicio → meta) y a la altura de la meta, así
+  // se ve como una subida completa y no como una línea plana.
+  const tFin = acumulado.length ? acumulado[acumulado.length - 1][0] : t1;
+  const escalaG = tope / Math.max(tope, Number(tiene) || 0, 1e-9);
+  const pts = completo
+    ? acumulado.map(([t, g], i) =>
+        i === acumulado.length - 1
+          ? [x(t1), y(tope)]
+          : [x(t0 + ((t - t0) / Math.max(tFin - t0, 1)) * (t1 - t0)), y(Math.min(g * escalaG, tope))]
+      )
+    : acumulado.map(([t, g]) => [x(t), y(g)]);
   const linea = curva(pts);
   const base = H - PAD.b;
   const area = pts.length ? `${linea} L${pts[pts.length - 1][0].toFixed(1)},${base} L${pts[0][0].toFixed(1)},${base} Z` : "";
@@ -192,6 +218,7 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
         {marcador(mx, my, meta || objetivo, llegoActual ? "is-llego" : "")}
         {separadas && marcador(nx, ny, Math.round(metaY), llegoNueva ? "is-llego" : "is-sube")}
 
+        {!completo && (
         <g className="tz-gmeta-hoy">
           <circle cx={hx} cy={hy} r="9" className="tz-gmeta-pulso" />
           <circle cx={hx} cy={hy} r="4.5" className="tz-gmeta-punto" />
@@ -204,11 +231,12 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
             {tiene}
           </text>
         </g>
+        )}
 
         <text x={PAD.l} y={H - 9} className="tz-gmeta-eje">
           {fecha(t0)}
         </text>
-        {hoyLejosDeBordes && (
+        {hoyLejosDeBordes && !completo && (
           <text x={hx} y={H - 9} textAnchor="middle" className="tz-gmeta-eje">
             hoy
           </text>
