@@ -93,19 +93,18 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
   const t1 = Math.max(tv, hoy, t0 + DIA);
   const objetivo = Math.max(1, metaVista || meta);
 
-  // Puntos acumulados día a día (desde el inicio hasta hoy).
+  // Puntos acumulados: el inicio, el mediodía de cada día con gemas y hoy.
+  // La curva suave entre ellos sube de forma progresiva (sin escalones).
   const acumulado = useMemo(() => {
-    const porDia = new Map((Array.isArray(serie) ? serie : []).map((s) => [String(s.d).slice(0, 10), Number(s.n) || 0]));
-    const pts = [];
+    const dias = (Array.isArray(serie) ? serie : [])
+      .map((s) => [new Date(`${String(s.d).slice(0, 10)}T12:00:00-05:00`).getTime(), Number(s.n) || 0])
+      .filter(([t]) => Number.isFinite(t))
+      .sort((a, b) => a[0] - b[0]);
     let g = Math.max(0, Number(inicio) || 0);
-    const dias = Math.max(1, Math.ceil((hoy - t0) / DIA));
-    const paso = Math.max(1, Math.ceil(dias / 40)); // como mucho ~40 puntos
-    pts.push([t0, g]);
-    for (let i = 0; i <= dias; i++) {
-      const t = t0 + i * DIA;
-      const clave = new Date(t - 5 * 3600000).toISOString().slice(0, 10); // día en Lima
-      g += porDia.get(clave) || 0;
-      if (i % paso === 0 && t > t0 && t < hoy) pts.push([t, g]);
+    const pts = [[t0, g]];
+    for (const [t, n] of dias) {
+      g += n;
+      if (t > pts[pts.length - 1][0] + DIA / 4 && t < hoy - DIA / 4) pts.push([t, g]);
     }
     pts.push([hoy, Number(tiene) || 0]);
     return pts;
