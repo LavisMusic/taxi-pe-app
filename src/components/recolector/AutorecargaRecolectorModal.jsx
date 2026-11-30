@@ -157,6 +157,7 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
                 onCambiar={setUsarGemas}
                 tramo={tramo ?? canje?.tramo ?? null}
                 onTramo={setTramo}
+                plan={{ nombre: paquete.nombre, lista: paquete.precio_base }}
               />
 
               <label className="tz-field-label" style={{ marginTop: 12 }}>

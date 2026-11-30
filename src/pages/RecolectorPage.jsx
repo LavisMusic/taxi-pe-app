@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X } from "lucide-react";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
+import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import { useVentas } from "../hooks/useVentas";
 import TextoMaquina from "../components/TextoMaquina";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
@@ -34,6 +35,7 @@ import HistorialVentasModal from "../components/admin/HistorialVentasModal";
 import AnimacionNeonBienvenida from "../components/AnimacionNeonBienvenida";
 import logo from "../assets/logo.webp";
 import GemasRecolectadas from "../components/GemasRecolectadas";
+import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
@@ -109,6 +111,8 @@ export default function RecolectorPage() {
 
   // Membresía del recolector (fase 3b): cupo de conductores del periodo.
   const [membresiaRec, setMembresiaRec] = useState(null);
+  // Aviso antes de vencer y días de gracia (20261214110000).
+  const { dias_aviso_vence: diasAvisoVence = 3, dias_gracia_recolector: diasGraciaRec = 0 } = useAjustesPlataforma();
   useEffect(() => {
     let vigente = true;
     const leer = () =>
@@ -126,6 +130,14 @@ export default function RecolectorPage() {
   }, []);
   // Caja de gemas verdes del recolector (fase 3a).
   const [gemasRecolector, setGemasRecolector] = useState(null);
+  // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
+  const { abrirMeta, modalMeta } = useMetaGemas({
+    rol: "recolector",
+    cuentaId: usuario?.id,
+    activo: !!gemasRecolector?.activo,
+    diasCanje: diasAvisoVence,
+    onCanjear: () => setAutorecargaOpen(true),
+  });
   useEffect(() => {
     let vigente = true;
     const leer = () =>
@@ -317,6 +329,32 @@ export default function RecolectorPage() {
               </div>
             </section>
 
+            {(() => {
+              const vence = membresiaRec?.vence ? new Date(membresiaRec.vence) : null;
+              const dias = vence ? Math.ceil((vence.getTime() - Date.now()) / 86400000) : null;
+              const enGracia = !!membresiaRec?.en_gracia;
+              const porVencer = !enGracia && dias != null && dias >= 0 && diasAvisoVence > 0 && dias <= diasAvisoVence;
+              if (!enGracia && !porVencer) return null;
+              return (
+                <div className={`tz-aviso-vence ${enGracia ? "is-gracia" : ""}`} role="status">
+                  <CalendarClock size={18} />
+                  <span>
+                    {enGracia ? (
+                      <>
+                        <strong>Tu membresía venció.</strong> Estás en días de gracia hasta el {formatDate(membresiaRec.gracia_hasta)}:
+                        renuévala para seguir vendiendo después.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Tu membresía vence {dias === 0 ? "hoy" : `en ${dias} día${dias === 1 ? "" : "s"}`}.</strong> Renuévala a
+                        tiempo{diasGraciaRec > 0 ? ` (tienes ${diasGraciaRec} día${diasGraciaRec === 1 ? "" : "s"} de gracia)` : ""}.
+                      </>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
+
             {/* Gemas verdes que le pasaron los conductores al canjear con él
                 (fase 3a): las usará al renovar su membresía (fase 3b). */}
             {gemasRecolector && (
@@ -328,8 +366,10 @@ export default function RecolectorPage() {
                 valor={Number(gemasRecolector.valor) || 0.1}
                 activo={gemasRecolector.activo}
                 clave={usuario?.id ? `tz-gemrec-recolector-${usuario.id}` : null}
+                onMeta={abrirMeta}
               />
             )}
+            {modalMeta}
 
             {registroMsg && <p className="tz-success">{registroMsg}</p>}
 

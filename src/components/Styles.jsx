@@ -8026,6 +8026,17 @@ export default function Styles() {
       .tz-cuentas-verificadas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
       /* Cupo de conductores del recolector (fase 3b). */
       .tz-cupo-barra { display: block; height: 8px; margin: 8px auto 2px; width: 80%; border-radius: 999px; overflow: hidden; background: rgba(43,232,255,0.14); }
+      /* Aviso antes de vencer y días de gracia (20261214110000). */
+      .tz-aviso-vence { display: flex; align-items: center; gap: 10px; margin: 10px 0; padding: 11px 14px; border-radius: 14px;
+        border: 1px solid rgba(255,190,80,0.6); background: rgba(255,190,80,0.1); color: var(--text); font-size: 13.5px; line-height: 1.4;
+        box-shadow: 0 0 16px rgba(255,190,80,0.2); animation: tz-aviso-vence-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-aviso-vence > svg { flex: 0 0 auto; color: #ffbe50; filter: drop-shadow(0 0 6px rgba(255,190,80,0.7)); }
+      .tz-aviso-vence strong { color: #ffbe50; }
+      .tz-aviso-vence.is-gracia { border-color: rgba(255,80,110,0.7); background: rgba(255,80,110,0.1); box-shadow: 0 0 18px rgba(255,80,110,0.25);
+        animation: tz-aviso-vence-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-aviso-vence-pulso 2.4s ease-in-out .5s infinite; }
+      .tz-aviso-vence.is-gracia > svg, .tz-aviso-vence.is-gracia strong { color: #ff5c7a; }
+      @keyframes tz-aviso-vence-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+      @keyframes tz-aviso-vence-pulso { 0%, 100% { box-shadow: 0 0 12px rgba(255,80,110,0.2); } 50% { box-shadow: 0 0 24px rgba(255,80,110,0.5); } }
       .tz-cupo-barra > span {
         display: block; height: 100%; border-radius: 999px;
         background: linear-gradient(90deg, #39ffb0, #2be8ff, #39ffb0); background-size: 200% 100%;

@@ -20,6 +20,7 @@ import {
   MapPinOff,
 } from "lucide-react";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
+import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import { useConductorSesion } from "../hooks/useConductorSesion";
 import { useHilosChatConductor } from "../hooks/useChatMensajes";
 import { useCategoriasPublicas } from "../hooks/useCategoriasPublicas";
@@ -53,6 +54,7 @@ import { usePendientesReputacion } from "../components/MiReputacion";
 import VerificarConductorForm from "../components/VerificarConductorForm";
 import Dropdown from "../components/Dropdown";
 import GemasRecolectadas from "../components/GemasRecolectadas";
+import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import PanelesConductor from "../components/conductor/PanelesConductor";
 import PanelDelivery from "../components/conductor/PanelDelivery";
@@ -165,7 +167,16 @@ export default function ConductorPage() {
     ? Math.ceil((new Date(conductor.vencimiento_suscripcion) - new Date()) / 86400000)
     : null;
   const vencida = diasRestantes != null && diasRestantes < 0;
-  const tieneMembresiaVigente = diasRestantes != null && diasRestantes >= 0;
+  // Días de gracia (20261214110000, Ajustes del admin): vencida pero dentro
+  // de la gracia sigue trabajando (la base hace lo mismo en el radar).
+  const { dias_gracia_conductor: diasGracia = 0, dias_aviso_vence: diasAviso = 3 } = useAjustesPlataforma();
+  const graciaHasta =
+    conductor?.vencimiento_suscripcion && diasGracia > 0
+      ? new Date(new Date(conductor.vencimiento_suscripcion).getTime() + diasGracia * 86400000)
+      : null;
+  const enGracia = vencida && !!graciaHasta && graciaHasta.getTime() > Date.now();
+  const porVencer = !vencida && diasRestantes != null && diasAviso > 0 && diasRestantes <= diasAviso;
+  const tieneMembresiaVigente = diasRestantes != null && (diasRestantes >= 0 || enGracia);
   // Bug reportado — Inhabilitado por Admin: un baneo manual (ver
   // ESTADO_CONDUCTOR_INHABILITADO en taxiEnums.js) corta el acceso de
   // raíz, sin importar cuánta membresía/créditos tenga — a diferencia
@@ -325,6 +336,14 @@ export default function ConductorPage() {
 
   // Gemas verdes que le pagaron los pasajeros (fase 2): caja con su tope.
   const [gemasCobradas, setGemasCobradas] = useState(null);
+  // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
+  const { abrirMeta, modalMeta } = useMetaGemas({
+    rol: "conductor",
+    cuentaId: conductor?.id,
+    activo: !!gemasCobradas?.activo,
+    diasCanje: diasAviso,
+    onCanjear: () => setModalTurno("recargar"),
+  });
   useEffect(() => {
     if (!conductor?.id) return undefined;
     let cancel = false;
@@ -611,6 +630,27 @@ export default function ConductorPage() {
                 />
               </div>
             )}
+            {/* Aviso antes de vencer y días de gracia (20261214110000). */}
+            {(enGracia || porVencer) && (
+              <div className={`tz-aviso-vence ${enGracia ? "is-gracia" : ""}`} role="status">
+                <CalendarClock size={18} />
+                <span>
+                  {enGracia ? (
+                    <>
+                      <strong>Tu membresía venció.</strong> Estás en días de gracia hasta el {formatDate(graciaHasta)}: renuévala
+                      para seguir trabajando después.
+                    </>
+                  ) : (
+                    <>
+                      <strong>
+                        Tu membresía vence {diasRestantes === 0 ? "hoy" : `en ${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}.
+                      </strong>{" "}
+                      Renuévala a tiempo{diasGracia > 0 ? ` (tienes ${diasGracia} día${diasGracia === 1 ? "" : "s"} de gracia)` : ""}.
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
             {/* Solo la vigencia: los créditos ya no existen (fase 3b). */}
             <section className="tz-stats tz-stats-centrados" style={{ gridTemplateColumns: "1fr", marginBottom: 4 }}>
               <div className={`tz-stat-chip ${vencida ? "" : "tz-stat-chip-green"}`}>
@@ -634,8 +674,10 @@ export default function ConductorPage() {
                 valor={Number(gemasCobradas.valor) || 0.1}
                 activo={gemasCobradas.activo}
                 clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
+                onMeta={abrirMeta}
               />
             )}
+            {modalMeta}
 
             <button
               type="button"

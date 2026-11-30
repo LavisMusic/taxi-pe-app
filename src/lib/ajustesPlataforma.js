@@ -4,7 +4,15 @@ import { supabase } from "../supabaseClient";
 // Ajustes de la plataforma de Taxi PE (tabla taxi_plataforma_ajustes,
 // migración 20261211110000): modo mantenimiento y umbral de reportes. Se
 // cargan al abrir la app y se mantienen al día por Realtime.
-const DEFECTO = { mantenimiento: false, mantenimiento_mensaje: null, umbral_reportes: 0 };
+const DEFECTO = {
+  mantenimiento: false,
+  mantenimiento_mensaje: null,
+  umbral_reportes: 0,
+  // Membresías (20261214110000).
+  dias_gracia_conductor: 0,
+  dias_gracia_recolector: 0,
+  dias_aviso_vence: 3,
+};
 
 let actual = { ...DEFECTO };
 let cargado = false;

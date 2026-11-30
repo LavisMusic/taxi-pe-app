@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import IconoGema from "./IconoGema";
+import TarjetasTramos from "./TarjetasTramos";
 
 // Canje de gemas cobradas al renovar — MISMO archivo en Caja y Taxi-PE
 // (src/components/CanjeGemas.jsx): mantener iguales.
@@ -10,10 +12,15 @@ import IconoGema from "./IconoGema";
 //
 // Tramos (gemas, fase 2): `canje.tramos` = [{ indice, gemas, valor,
 // alcanzable, falta, n, monto, final, topado }] (la base los calcula, con el
-// precio mínimo). Con `onTramo`, una píldora deslizable elige el tramo; sin
-// él (venta del admin o del recolector), se usa el que eligió la base
-// (`canje.n`, `canje.monto`). El precio baja con un contador animado y las
-// gemas vuelan hacia él al cambiar.
+// precio mínimo). Con `onTramo`, las tarjetas de tramos (TarjetasTramos)
+// eligen el tramo; sin él (venta del admin o del recolector), se usa el que
+// eligió la base (`canje.n`, `canje.monto`). El precio baja con un contador
+// animado y las gemas vuelan hacia él al cambiar.
+// Meta (`canje.meta`): solo se canjea si se llegó a la meta; si no, se
+// muestra cuánto falta y que al renovar se paga completo.
+// Con `plan` ({ nombre, lista }): al canjear (y al elegir otro tramo), la
+// tarjeta del plan pasa al frente y al precio con su descuento se le resta el
+// canje con una animación, hasta lo que paga por completar su tramo.
 
 // Lo que se canjea con el tramo elegido (para el monto a pagar del padre).
 export function canjeElegido(canje, tramo) {
@@ -45,7 +52,7 @@ function useContador(valor, ms = 700) {
   return mostrado;
 }
 
-export default function CanjeGemas({ color = "celeste", canje, precio, activo, onCambiar, quien = "tus", tramo = null, onTramo }) {
+export default function CanjeGemas({ color = "celeste", canje, precio, activo, onCambiar, quien = "tus", tramo = null, onTramo, plan = null }) {
   const lista = Array.isArray(canje?.tramos) ? canje.tramos : [];
   const elegido = canjeElegido(canje, tramo);
   const n = elegido.n;
@@ -54,13 +61,19 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
   const pagar = Math.max(base - (activo ? monto : 0), 0);
   const mostrado = useContador(pagar);
   const [vuelo, setVuelo] = useState(0);
-  const pista = useRef(null);
   const colorTxt = color === "verde" ? "verdes" : "celestes";
+  const [festejo, setFestejo] = useState(null);
+  const claveFestejo = plan && activo && n > 0 ? `${elegido.indice}:${monto}:${base}` : null;
+  useEffect(() => {
+    if (claveFestejo) setFestejo({ base, monto, final: Math.max(base - monto, 0), n, indice: elegido.indice });
+  }, [claveFestejo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sin ningún tramo alcanzable: cuánto le falta para el primero.
+  // Sin ningún tramo alcanzable: cuánto le falta para su meta.
   if (n < 1) {
     const primero = lista[0];
     const tiene = Number(canje?.tiene) || 0;
+    const meta = Number(canje?.meta) || primero?.gemas || 0;
+    const tramoMeta = lista.find((t) => t.gemas === meta) || primero;
     if (!primero || tiene < 1) return null;
     return (
       <div className={`tz-canje-gemas tz-canje-${color} is-falta`}>
@@ -68,11 +81,12 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
         <div className="tz-canje-falta">
           <IconoGema color={color} size={18} />
           <span>
-            Tienes {tiene} de {primero.gemas} gemas {colorTxt} para tu primer canje (−S/ {Number(primero.monto || primero.gemas * primero.valor).toFixed(2)}).
+            Tienes {tiene} de {meta} gemas {colorTxt}. Al llegar a tu meta pagas S/{" "}
+            {Number(tramoMeta?.gemas * tramoMeta?.valor || 0).toFixed(2)} menos; tus gemas se guardan.
           </span>
         </div>
         <div className="tz-canje-barra">
-          <span style={{ width: `${Math.min(100, (tiene / primero.gemas) * 100)}%` }} />
+          <span style={{ width: `${Math.min(100, meta > 0 ? (tiene / meta) * 100 : 0)}%` }} />
         </div>
       </div>
     );
@@ -82,20 +96,6 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
     if (!t?.alcanzable || !onTramo || t.indice === elegido.indice) return;
     onTramo(t.indice);
     setVuelo((v) => v + 1);
-  };
-  // Arrastrar por la pista: el tramo alcanzable más cercano.
-  const alArrastrar = (e) => {
-    if (!pista.current || !(e.buttons & 1) && e.type === "pointermove") return;
-    const r = pista.current.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const pasos = lista.length - 1 || 1;
-    let mejor = null;
-    lista.forEach((t, i) => {
-      if (!t.alcanzable) return;
-      const d = Math.abs(i / pasos - x);
-      if (!mejor || d < mejor.d) mejor = { d, t };
-    });
-    if (mejor) elegir(mejor.t);
   };
   const idx = Math.max(0, lista.findIndex((t) => t.indice === elegido.indice));
   const conPildora = activo && onTramo && lista.length > 1;
@@ -130,43 +130,18 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
 
       {conPildora && (
         <div className="tz-canje-tramos">
-          <div
-            className="tz-canje-pista"
-            ref={pista}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              alArrastrar(e);
-            }}
-            onPointerMove={alArrastrar}
-          >
-            <span className="tz-canje-riel" />
-            <span
-              className="tz-canje-pildora"
-              style={{ left: `${(idx / Math.max(lista.length - 1, 1)) * 100}%` }}
-              aria-hidden="true"
-            >
-              <IconoGema color={color} size={14} /> {tramoActual?.gemas}
-            </span>
-            {lista.map((t, i) => (
-              <button
-                key={t.indice}
-                type="button"
-                className={`tz-canje-parada ${t.alcanzable ? "" : "is-lejos"} ${t.indice === elegido.indice ? "is-elegida" : ""}`}
-                style={{ left: `${(i / Math.max(lista.length - 1, 1)) * 100}%` }}
-                onClick={() => elegir(t)}
-                disabled={!t.alcanzable}
-                aria-label={`${t.gemas} gemas`}
-              />
-            ))}
-          </div>
-          <div className="tz-canje-etiquetas">
-            {lista.map((t) => (
-              <span key={t.indice} className={`${t.alcanzable ? "" : "is-lejos"} ${t.indice === elegido.indice ? "is-elegida" : ""}`}>
-                <b>{t.gemas} gemas</b>
-                {t.alcanzable ? `−S/ ${Number(t.monto).toFixed(2)}` : `te faltan ${t.falta}`}
-              </span>
-            ))}
-          </div>
+          <TarjetasTramos
+            color={color}
+            elegido={elegido.indice}
+            onElegir={(i) => elegir(lista.find((t) => t.indice === i))}
+            tramos={lista.map((t) => ({
+              indice: t.indice,
+              gemas: t.gemas,
+              monto: Number(t.alcanzable ? t.monto : t.gemas * t.valor) || 0,
+              bloqueado: !t.alcanzable,
+              sub: t.alcanzable ? `Pagas S/ ${Number(t.final ?? base - t.monto).toFixed(2)}` : `Te faltan ${Math.max(1, Number(t.falta) || 0)}`,
+            }))}
+          />
           {tramoActual?.topado && (
             <p className="tz-canje-nota">Descuento máximo alcanzado: solo usas {tramoActual.n} gemas, las demás quedan para después.</p>
           )}
@@ -175,9 +150,97 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
           </span>
         </div>
       )}
+      {festejo && <FestejoCanje color={color} plan={plan} datos={festejo} onClose={() => setFestejo(null)} />}
     </div>
   );
 }
+
+// La tarjeta del plan al frente: precio con su descuento → menos el canje.
+function FestejoCanje({ color, plan, datos, onClose }) {
+  const [fase, setFase] = useState(0);
+  useEffect(() => {
+    const a = setTimeout(() => setFase(1), 700);
+    const b = setTimeout(() => setFase(2), 1300);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, []);
+  const precio = useContador(fase >= 2 ? datos.final : datos.base, 1100);
+  const lista = Number(plan?.lista) || 0;
+  const conDescuento = lista > datos.base + 0.009;
+  return createPortal(
+    <div className={`tz-fcanje-fondo tz-canje-${color}`} onClick={onClose}>
+      <style>{ESTILO_FESTEJO}</style>
+      <div className="tz-fcanje" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <span className="tz-fcanje-chip">{plan?.nombre || "Tu plan"}</span>
+        {conDescuento && <span className="tz-fcanje-lista">S/ {lista.toFixed(2)}</span>}
+        <small className="tz-fcanje-et">{conDescuento ? "Con tu descuento" : "Precio"}</small>
+        <b className={`tz-fcanje-precio${fase >= 2 ? " is-baja" : ""}`}>S/ {precio.toFixed(2)}</b>
+        {fase >= 1 && (
+          <div className="tz-fcanje-resta">
+            <span className="tz-fcanje-vuelan" aria-hidden="true">
+              {[0, 1, 2, 3].map((k) => (
+                <IconoGema key={k} color={color} size={14} />
+              ))}
+            </span>
+            <IconoGema color={color} size={18} />
+            <b>− S/ {datos.monto.toFixed(2)}</b>
+            <small>
+              Tramo {datos.indice} · {datos.n} gemas
+            </small>
+          </div>
+        )}
+        {fase >= 2 && (
+          <p className="tz-fcanje-msg">
+            Pagas <b>S/ {datos.final.toFixed(2)}</b> por completar tu tramo
+          </p>
+        )}
+        <button type="button" className="tz-fcanje-btn" onClick={onClose}>
+          ¡Genial!
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+const ESTILO_FESTEJO = `
+.tz-fcanje-fondo { position: fixed; inset: 0; z-index: 4200; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
+  background: rgba(5,3,12,.7); backdrop-filter: blur(6px); animation: tz-fcanje-fade .3s ease both; }
+.tz-fcanje-fondo.tz-canje-celeste { --cg: #2be8ff; --cg-rgb: 43,232,255; }
+.tz-fcanje-fondo.tz-canje-verde { --cg: #39ffb0; --cg-rgb: 57,255,176; }
+@keyframes tz-fcanje-fade { from { opacity: 0; } to { opacity: 1; } }
+.tz-fcanje { position: relative; width: 100%; max-width: 300px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 24px 18px 18px; border-radius: 22px; color: var(--text, #eef); font-family: inherit; text-align: center;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(var(--cg-rgb), .22), transparent 65%), #120c24;
+  border: 1px solid var(--cg); box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 36px rgba(var(--cg-rgb), .4);
+  animation: tz-fcanje-entra .6s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes tz-fcanje-entra { from { opacity: 0; transform: translateY(40px) scale(.7) rotateX(25deg); } to { opacity: 1; transform: none; } }
+.tz-fcanje-chip { padding: 4px 14px; border-radius: 999px; font-size: 13px; font-weight: 900; letter-spacing: .04em; color: #05141a; background: var(--cg);
+  box-shadow: 0 0 16px rgba(var(--cg-rgb), .7); margin-bottom: 8px; }
+.tz-fcanje-lista { font-size: 13px; opacity: .55; text-decoration: line-through; }
+.tz-fcanje-et { font-size: 11.5px; opacity: .75; }
+.tz-fcanje-precio { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; transition: color .4s ease, text-shadow .4s ease, transform .5s cubic-bezier(.34,1.56,.64,1); }
+.tz-fcanje-precio.is-baja { color: var(--cg); text-shadow: 0 0 18px rgba(var(--cg-rgb), .8); transform: scale(1.12); }
+.tz-fcanje-resta { position: relative; display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 12px; border-radius: 999px;
+  border: 1px dashed rgba(var(--cg-rgb), .6); background: rgba(var(--cg-rgb), .08); animation: tz-fcanje-resta .55s cubic-bezier(.34,1.56,.64,1) both; }
+.tz-fcanje-resta b { color: var(--cg); font-size: 15px; }
+.tz-fcanje-resta small { font-size: 11px; opacity: .75; }
+@keyframes tz-fcanje-resta { from { opacity: 0; transform: translateY(18px) scale(.8); } to { opacity: 1; transform: none; } }
+.tz-fcanje-vuelan { position: absolute; left: 50%; top: 0; pointer-events: none; }
+.tz-fcanje-vuelan svg { position: absolute; animation: tz-fcanje-vuela .9s cubic-bezier(.2,.8,.3,1) both; }
+.tz-fcanje-vuelan svg:nth-child(2) { left: -20px; animation-delay: .08s; }
+.tz-fcanje-vuelan svg:nth-child(3) { left: 18px; animation-delay: .16s; }
+.tz-fcanje-vuelan svg:nth-child(4) { left: -6px; animation-delay: .24s; }
+@keyframes tz-fcanje-vuela { 0% { opacity: 0; transform: translateY(0) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-62px) scale(1.15) rotate(30deg); } }
+.tz-fcanje-msg { margin: 10px 0 0; font-size: 14px; line-height: 1.35; animation: tz-fcanje-resta .5s cubic-bezier(.34,1.56,.64,1) .9s both; }
+.tz-fcanje-msg b { color: var(--cg); }
+.tz-fcanje-btn { margin-top: 14px; width: 100%; padding: 11px 14px; border-radius: 999px; border: 1px solid var(--cg); background: var(--cg); color: #05141a;
+  font-family: inherit; font-size: 14px; font-weight: 900; cursor: pointer; box-shadow: 0 0 18px rgba(var(--cg-rgb), .5);
+  transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.tz-fcanje-btn:active { transform: scale(.96); }
+`;
 
 const ESTILO = `
 .tz-canje-gemas { margin: 12px 0 6px; position: relative; }

@@ -76,6 +76,69 @@ function SeccionUmbral() {
   );
 }
 
+// Membresías (20261214110000): días de gracia de conductores y recolectores
+// (siguen trabajando aunque haya vencido) y cuántos días antes se les avisa.
+function SeccionGracia() {
+  const plataforma = useAjustesPlataforma();
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+  const cambiar = async (campo, v) => {
+    setError("");
+    setGuardando(true);
+    const { error: e } = await guardarAjustesPlataforma({ [campo]: v });
+    setGuardando(false);
+    if (e) setError(/does not exist|schema cache|column/i.test(e.message) ? "Falta correr la migración de días de gracia." : e.message);
+  };
+  const filas = [
+    {
+      campo: "dias_gracia_conductor",
+      titulo: "Días de gracia del conductor",
+      nota: (v) => (v > 0 ? `Sigue trabajando ${v} día${v === 1 ? "" : "s"} después de vencer.` : "Sin gracia: al vencer deja de trabajar."),
+      max: 30,
+    },
+    {
+      campo: "dias_gracia_recolector",
+      titulo: "Días de gracia del recolector",
+      nota: (v) => (v > 0 ? `Sigue vendiendo ${v} día${v === 1 ? "" : "s"} después de vencer.` : "Sin gracia: al vencer deja de vender."),
+      max: 30,
+    },
+    {
+      campo: "dias_aviso_vence",
+      titulo: "Aviso antes de vencer",
+      nota: (v) => (v > 0 ? `Se les avisa ${v} día${v === 1 ? "" : "s"} antes.` : "Sin aviso previo."),
+      max: 15,
+    },
+  ];
+  return (
+    <section className="tz-config-seccion">
+      <h3>
+        <Clock size={15} /> Membresías
+      </h3>
+      {filas.map((f) => {
+        const valor = Number(plataforma[f.campo] ?? (f.campo === "dias_aviso_vence" ? 3 : 0));
+        return (
+          <div className="tz-ajustes-campo" key={f.campo}>
+            <span>
+              {f.titulo}
+              <small>{f.nota(valor)}</small>
+            </span>
+            <div className="tz-ajustes-contador">
+              <button type="button" onClick={() => cambiar(f.campo, Math.max(0, valor - 1))} disabled={guardando || valor <= 0} aria-label="Menos">
+                <Minus size={14} />
+              </button>
+              <strong key={valor}>{valor || "—"}</strong>
+              <button type="button" onClick={() => cambiar(f.campo, Math.min(f.max, valor + 1))} disabled={guardando || valor >= f.max} aria-label="Más">
+                <Plus size={14} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      {error && <p className="tz-error">{error}</p>}
+    </section>
+  );
+}
+
 export default function AjustesPanelModal({ ajustes, cambiar, localidades = [], onClose }) {
   const [notaPermiso, setNotaPermiso] = useState("");
 
@@ -206,6 +269,7 @@ export default function AjustesPanelModal({ ajustes, cambiar, localidades = [], 
           </section>
 
           <SeccionUmbral />
+          <SeccionGracia />
 
           <SeccionMascota onRepetir={onClose} />
         </div>

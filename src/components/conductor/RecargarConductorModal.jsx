@@ -184,6 +184,7 @@ export default function RecargarConductorModal({ conductor, onClose }) {
             onCambiar={setUsarGemas}
             tramo={tramo}
             onTramo={setTramo}
+            plan={{ nombre: paquete.nombre, lista: paquete.precio_base }}
           />
         )}
 
