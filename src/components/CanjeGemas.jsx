@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import IconoGema from "./IconoGema";
-import GraficoTramos from "./GraficoTramos";
+import TarjetasTramos from "./TarjetasTramos";
 
 // Canje de gemas cobradas al renovar — MISMO archivo en Caja y Taxi-PE
 // (src/components/CanjeGemas.jsx): mantener iguales.
@@ -11,8 +11,8 @@ import GraficoTramos from "./GraficoTramos";
 //
 // Tramos (gemas, fase 2): `canje.tramos` = [{ indice, gemas, valor,
 // alcanzable, falta, n, monto, final, topado }] (la base los calcula, con el
-// precio mínimo). Con `onTramo`, el gráfico de escalones (GraficoTramos)
-// elige el tramo; sin él (venta del admin o del recolector), se usa el que
+// precio mínimo). Con `onTramo`, las tarjetas de tramos (TarjetasTramos)
+// eligen el tramo; sin él (venta del admin o del recolector), se usa el que
 // eligió la base (`canje.n`, `canje.monto`). El precio baja con un contador
 // animado y las gemas vuelan hacia él al cambiar.
 // Meta (`canje.meta`): solo se canjea si se llegó a la meta; si no, se
@@ -72,9 +72,8 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
         <div className="tz-canje-falta">
           <IconoGema color={color} size={18} />
           <span>
-            Tienes {tiene} de {meta} gemas {colorTxt} (tu meta, −S/{" "}
-            {Number(tramoMeta?.gemas * tramoMeta?.valor || 0).toFixed(2)}). Aún no llegas: esta vez pagas el precio completo y tus gemas se
-            guardan.
+            Tienes {tiene} de {meta} gemas {colorTxt}. Al llegar a tu meta pagas S/{" "}
+            {Number(tramoMeta?.gemas * tramoMeta?.valor || 0).toFixed(2)} menos; tus gemas se guardan.
           </span>
         </div>
         <div className="tz-canje-barra">
@@ -122,14 +121,17 @@ export default function CanjeGemas({ color = "celeste", canje, precio, activo, o
 
       {conPildora && (
         <div className="tz-canje-tramos">
-          <GraficoTramos
-            modo="canje"
+          <TarjetasTramos
             color={color}
-            tramos={lista.map((t) => ({ ...t, monto: Number(t.monto) || t.gemas * t.valor }))}
-            tiene={Number(canje?.tiene) || 0}
-            meta={Number(canje?.meta) || 0}
             elegido={elegido.indice}
             onElegir={(i) => elegir(lista.find((t) => t.indice === i))}
+            tramos={lista.map((t) => ({
+              indice: t.indice,
+              gemas: t.gemas,
+              monto: Number(t.alcanzable ? t.monto : t.gemas * t.valor) || 0,
+              bloqueado: !t.alcanzable,
+              sub: t.alcanzable ? `Pagas S/ ${Number(t.final ?? base - t.monto).toFixed(2)}` : `Te faltan ${Math.max(1, Number(t.falta) || 0)}`,
+            }))}
           />
           {tramoActual?.topado && (
             <p className="tz-canje-nota">Descuento máximo alcanzado: solo usas {tramoActual.n} gemas, las demás quedan para después.</p>
