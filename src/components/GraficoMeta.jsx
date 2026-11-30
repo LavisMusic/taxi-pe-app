@@ -135,9 +135,10 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
   const fin = t1 + Math.max(0, ext);
   const x = (t) => PAD.l + ((t - t0) / (fin - t0)) * (W - PAD.l - PAD.r);
   const y = (g) => H - PAD.b - (Math.max(0, g) / yMax) * (H - PAD.t - PAD.b);
-  // Meta cumplida (y sin mirar otra): la curva sube hasta el punto de la
-  // meta, al borde derecho, y ese es el único punto.
-  const completo = !subiendo && (Number(tiene) || 0) >= (meta || objetivo) && (meta || objetivo) > 0;
+  // Meta cumplida: la curva sube hasta el punto de la meta, al borde
+  // derecho, y ese es el único punto. Se mantiene igual al mirar otra meta
+  // (el recorrido no cambia; solo se agrega la extensión naranja).
+  const completo = (Number(tiene) || 0) >= (meta || objetivo) && (meta || objetivo) > 0;
   const tope = meta || objetivo;
   // Se estira a todo el ancho (inicio → meta) y a la altura de la meta, así
   // se ve como una subida completa y no como una línea plana.
@@ -163,6 +164,9 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
   const tieneN = Number(tiene) || 0;
   const llegoActual = tieneN >= (meta || objetivo);
   const llegoNueva = tieneN >= objetivo;
+  // Extensión hacia la meta nueva: una subida suave (S) desde la meta actual.
+  const extension = `M${mx.toFixed(1)},${my.toFixed(1)} C${(mx + (nx - mx) * 0.55).toFixed(1)},${my.toFixed(1)} ${(mx + (nx - mx) * 0.45).toFixed(1)},${ny.toFixed(1)} ${nx.toFixed(1)},${ny.toFixed(1)}`;
+  const areaExt = `${extension} L${nx.toFixed(1)},${H - PAD.b} L${mx.toFixed(1)},${H - PAD.b} Z`;
   const curvaA = (x1, y1, x2, y2) =>
     `M${x1.toFixed(1)},${y1.toFixed(1)} Q${((x1 + x2) / 2).toFixed(1)},${(y1 - (y1 - y2) * 0.15).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
   const guias = [0.25, 0.5, 0.75, 1].map((f) => base - f * (H - PAD.t - PAD.b));
@@ -190,6 +194,10 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
             <stop offset="0" stopColor="var(--gm)" stopOpacity=".42" />
             <stop offset="1" stopColor="var(--gm)" stopOpacity="0" />
           </linearGradient>
+          <linearGradient id={`n${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffbe50" stopOpacity=".28" />
+            <stop offset="1" stopColor="#ffbe50" stopOpacity="0" />
+          </linearGradient>
           <filter id={`b${id}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="3" />
           </filter>
@@ -211,8 +219,12 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
         <path d={linea} className="tz-gmeta-brillo" filter={`url(#b${id})`} />
         <path d={linea} className="tz-gmeta-linea" pathLength="1" />
         {!llegoActual && <path d={curvaA(hx, hy, mx, my)} className="tz-gmeta-proy" />}
-        {separadas && !llegoNueva && (
-          <path d={llegoActual ? curvaA(hx, hy, nx, ny) : curvaA(mx, my, nx, ny)} className="tz-gmeta-proy is-nueva" />
+        {separadas && (
+          <>
+            <path d={areaExt} fill={`url(#n${id})`} className="tz-gmeta-ext-area" />
+            <path d={extension} className="tz-gmeta-ext-brillo" filter={`url(#b${id})`} />
+            <path d={extension} className="tz-gmeta-ext" />
+          </>
         )}
 
         {marcador(mx, my, meta || objetivo, llegoActual ? "is-llego" : "")}
@@ -264,7 +276,8 @@ const ESTILO = `
 .tz-gmeta-guia { stroke: rgba(255,255,255,.06); stroke-width: 1; }
 .tz-gmeta-vence { stroke: rgba(var(--gm-rgb), .25); stroke-width: 1; stroke-dasharray: 2 4; }
 .tz-gmeta-vence.is-nueva { stroke: rgba(255,190,80,.35); }
-.tz-gmeta-proy.is-nueva { stroke: rgba(255,190,80,.7); animation: tz-gmeta-corre 1.6s linear infinite; }
+.tz-gmeta-ext { fill: none; stroke: #ffbe50; stroke-width: 2.6; stroke-linecap: round; }
+.tz-gmeta-ext-brillo { fill: none; stroke: #ffbe50; stroke-width: 6; opacity: .35; }
 .tz-gmeta-eje.is-nueva { fill: #ffbe50; font-weight: 800; }
 .tz-gmeta-area { animation: tz-gmeta-fade 1.1s ease .25s both; }
 @keyframes tz-gmeta-fade { from { opacity: 0; } to { opacity: 1; } }
