@@ -341,6 +341,8 @@ export default function ConductorPage() {
     rol: "conductor",
     cuentaId: conductor?.id,
     activo: !!gemasCobradas?.activo,
+    diasCanje: diasAviso,
+    onCanjear: () => setModalTurno("recargar"),
   });
   useEffect(() => {
     if (!conductor?.id) return undefined;

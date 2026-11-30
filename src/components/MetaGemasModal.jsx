@@ -20,8 +20,11 @@ import TarjetasTramos from "./TarjetasTramos";
 //   cargar(): Promise<{ meta, tiene, tramos:[{indice,gemas,valor,monto}], puede_cambiar, vence, desde, inicio, serie }>
 //   subir(gemas): Promise (lanza Error con el mensaje)
 //   intro: aviso de la primera vez
+//   onCanjear(): si llegó a su meta y su plan vence en `diasCanje` días o
+//     menos (o ya venció y está en días de gracia), botón "Canjear mis
+//     gemas" que lleva a renovar con el descuento.
 //   onClose()
-export default function MetaGemasModal({ color = "celeste", periodo = "plan", cargar, subir, intro = false, onClose }) {
+export default function MetaGemasModal({ color = "celeste", periodo = "plan", cargar, subir, intro = false, onCanjear, diasCanje = 3, onClose }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const [verIntro, setVerIntro] = useState(intro);
@@ -48,6 +51,8 @@ export default function MetaGemasModal({ color = "celeste", periodo = "plan", ca
   const tiene = Number(datos?.tiene) || 0;
   const tramoMeta = tramos.find((t) => t.gemas === meta) || tramos[0];
   const nuevo = tramos.find((t) => t.indice === elegido && t.gemas > meta) || null;
+  const diasParaVencer = datos?.vence ? (new Date(datos.vence).getTime() - Date.now()) / 86400000 : null;
+  const puedeCanjear = !!onCanjear && meta > 0 && tiene >= meta && diasParaVencer != null && diasParaVencer <= Math.max(0, diasCanje);
 
   const cancelar = () => {
     setElegido(null);
@@ -144,11 +149,16 @@ export default function MetaGemasModal({ color = "celeste", periodo = "plan", ca
 
                 {listo && !cambiando && <p className="tz-metag-ok">¡Listo! Tu meta ahora es {meta} gemas.</p>}
 
+                {puedeCanjear && !cambiando && (
+                  <button type="button" className="tz-metag-btn tz-metag-canjear" onClick={onCanjear}>
+                    <IconoGema color={color} size={16} /> Canjear mis gemas · −S/ {Number(tramoMeta?.monto ?? 0).toFixed(2)}
+                  </button>
+                )}
                 {!cambiando ? (
                   <>
                     <button
                       type="button"
-                      className="tz-metag-btn"
+                      className={puedeCanjear ? "tz-metag-btn-sec" : "tz-metag-btn"}
                       disabled={!datos.puede_cambiar}
                       onClick={() => {
                         setListo(false);
@@ -268,7 +278,9 @@ const ESTILO = `
 .tz-metag-btn, .tz-metag-btn-sec { display: block; width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: 999px; font-family: inherit;
   font-size: 14px; font-weight: 800; cursor: pointer; transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .25s, opacity .25s; }
 .tz-metag-btn { border: 1px solid var(--mg); color: #05141a; background: var(--mg); box-shadow: 0 0 18px rgba(var(--mg-rgb), .5); }
-.tz-metag-btn:disabled { opacity: .4; box-shadow: none; cursor: default; }
+.tz-metag-btn:disabled, .tz-metag-btn-sec:disabled { opacity: .4; box-shadow: none; cursor: default; }
+.tz-metag-canjear { display: flex; align-items: center; justify-content: center; gap: 8px; animation: tz-metag-entra .5s cubic-bezier(.34,1.56,.64,1) both, tz-metag-brilla 1.6s ease-in-out .5s infinite; }
+@keyframes tz-metag-brilla { 0%,100% { box-shadow: 0 0 14px rgba(var(--mg-rgb), .45); } 50% { box-shadow: 0 0 30px rgba(var(--mg-rgb), .9); } }
 .tz-metag-btn:active:not(:disabled), .tz-metag-btn-sec:active { transform: scale(.97); }
 .tz-metag-btn-sec { border: 1px solid rgba(255,255,255,.2); color: inherit; background: rgba(255,255,255,.05); }
 .tz-metag-confirma { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,190,80,.5); background: rgba(255,190,80,.08);

@@ -6,7 +6,9 @@ import MetaGemasModal from "../components/MetaGemasModal";
 // Devuelve { abrirMeta, modalMeta }: abrirMeta() la muestra desde la tarjeta
 // de gemas; la primera vez que entra con las gemas activas se abre sola con
 // la explicación (se recuerda en este navegador, por cuenta).
-export function useMetaGemas({ rol, cuentaId, activo }) {
+// onCanjear: si llegó a su meta y su membresía vence en `diasCanje` días o
+// menos (o está en días de gracia), el modal muestra "Canjear mis gemas".
+export function useMetaGemas({ rol, cuentaId, activo, onCanjear, diasCanje = 3 }) {
   const [modo, setModo] = useState(null); // "ver" | "intro" | null
   const clave = cuentaId ? `tz-meta-gemas-intro-${rol}-${cuentaId}` : null;
 
@@ -39,6 +41,15 @@ export function useMetaGemas({ rol, cuentaId, activo }) {
       color="verde"
       periodo="membresía"
       intro={modo === "intro"}
+      diasCanje={diasCanje}
+      onCanjear={
+        onCanjear
+          ? () => {
+              cerrar();
+              onCanjear();
+            }
+          : undefined
+      }
       cargar={async () => {
         const { data, error } = await supabase.rpc("taxi_gemas_meta", { p_rol: rol });
         if (error) throw new Error(error.message);

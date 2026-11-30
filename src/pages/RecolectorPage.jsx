@@ -135,6 +135,8 @@ export default function RecolectorPage() {
     rol: "recolector",
     cuentaId: usuario?.id,
     activo: !!gemasRecolector?.activo,
+    diasCanje: diasAvisoVence,
+    onCanjear: () => setAutorecargaOpen(true),
   });
   useEffect(() => {
     let vigente = true;
