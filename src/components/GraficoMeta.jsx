@@ -110,24 +110,47 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
     return pts;
   }, [serie, inicio, tiene, t0, hoy]);
 
+  const subiendo = metaVista != null && metaVista !== meta;
+  // Al mirar una meta más alta, el gráfico se amplía hacia la derecha: la
+  // meta nueva aparece MÁS ADELANTE (no encima de la actual). Al cancelar,
+  // se encoge y vuelve a juntarse con la actual.
+  const ext = useResorte(subiendo ? (t1 - t0) * 0.45 : 0);
   const yMax = useResorte(Math.max(objetivo, Number(tiene) || 0, 1) * 1.2);
   const metaY = useResorte(objetivo);
 
-  const x = (t) => PAD.l + ((t - t0) / (t1 - t0)) * (W - PAD.l - PAD.r);
+  const fin = t1 + Math.max(0, ext);
+  const x = (t) => PAD.l + ((t - t0) / (fin - t0)) * (W - PAD.l - PAD.r);
   const y = (g) => H - PAD.b - (Math.max(0, g) / yMax) * (H - PAD.t - PAD.b);
   const pts = acumulado.map(([t, g]) => [x(t), y(g)]);
   const linea = curva(pts);
   const base = H - PAD.b;
   const area = pts.length ? `${linea} L${pts[pts.length - 1][0].toFixed(1)},${base} L${pts[0][0].toFixed(1)},${base} Z` : "";
   const [hx, hy] = pts[pts.length - 1] || [PAD.l, base];
+  // Meta actual (en el vencimiento) y la que se mira (más adelante).
   const mx = x(tv);
-  const my = y(metaY);
-  const proyeccion = `M${hx.toFixed(1)},${hy.toFixed(1)} Q${((hx + mx) / 2).toFixed(1)},${(hy - (hy - my) * 0.15).toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
-  const llego = (Number(tiene) || 0) >= objetivo;
-  const subiendo = metaVista != null && metaVista !== meta;
-  const metaVieja = subiendo ? y(meta) : null;
+  const my = y(meta || objetivo);
+  const nx = x(tv + Math.max(0, ext));
+  const ny = y(metaY);
+  const separadas = nx - mx > 6;
+  const tieneN = Number(tiene) || 0;
+  const llegoActual = tieneN >= (meta || objetivo);
+  const llegoNueva = tieneN >= objetivo;
+  const curvaA = (x1, y1, x2, y2) =>
+    `M${x1.toFixed(1)},${y1.toFixed(1)} Q${((x1 + x2) / 2).toFixed(1)},${(y1 - (y1 - y2) * 0.15).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
   const guias = [0.25, 0.5, 0.75, 1].map((f) => base - f * (H - PAD.t - PAD.b));
   const hoyLejosDeBordes = hx - PAD.l > 34 && mx - hx > 34;
+  // El número de hoy, a la izquierda del punto si está pegado a la meta.
+  const pegado = Math.abs(mx - hx) < 30;
+  const marcador = (cx, cy, num, clase) => (
+    <g className={`tz-gmeta-meta ${clase}`}>
+      <circle cx={cx} cy={cy} r="13" className="tz-gmeta-aura" />
+      <circle cx={cx} cy={cy} r="7.5" className="tz-gmeta-anillo" />
+      <circle cx={cx} cy={cy} r="3" className="tz-gmeta-centro" />
+      <text x={cx + 12} y={cy + 4} className="tz-gmeta-num">
+        {num}
+      </text>
+    </g>
+  );
 
   return (
     <div className={`tz-gmeta tz-gmeta-${color}`}>
@@ -147,26 +170,28 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
           <line key={i} x1={PAD.l} x2={W - PAD.r + 14} y1={gy} y2={gy} className="tz-gmeta-guia" />
         ))}
         <line x1={mx} x2={mx} y1={PAD.t - 10} y2={base} className="tz-gmeta-vence" />
+        {separadas && <line x1={nx} x2={nx} y1={PAD.t - 10} y2={base} className="tz-gmeta-vence is-nueva" />}
 
         <path d={area} fill={`url(#a${id})`} className="tz-gmeta-area" />
         <path d={linea} className="tz-gmeta-brillo" filter={`url(#b${id})`} />
         <path d={linea} className="tz-gmeta-linea" pathLength="1" />
-        {!llego && <path d={proyeccion} className="tz-gmeta-proy" />}
+        {!llegoActual && <path d={curvaA(hx, hy, mx, my)} className="tz-gmeta-proy" />}
+        {separadas && !llegoNueva && (
+          <path d={llegoActual ? curvaA(hx, hy, nx, ny) : curvaA(mx, my, nx, ny)} className="tz-gmeta-proy is-nueva" />
+        )}
 
-        {metaVieja != null && <circle cx={mx} cy={metaVieja} r="5" className="tz-gmeta-vieja" />}
-        <g className={`tz-gmeta-meta${llego ? " is-llego" : ""}${subiendo ? " is-sube" : ""}`}>
-          <circle cx={mx} cy={my} r="13" className="tz-gmeta-aura" />
-          <circle cx={mx} cy={my} r="7.5" className="tz-gmeta-anillo" />
-          <circle cx={mx} cy={my} r="3" className="tz-gmeta-centro" />
-          <text x={mx + 12} y={my + 4} className="tz-gmeta-num">
-            {Math.round(metaY)}
-          </text>
-        </g>
+        {marcador(mx, my, meta || objetivo, llegoActual ? "is-llego" : "")}
+        {separadas && marcador(nx, ny, Math.round(metaY), "is-sube")}
 
         <g className="tz-gmeta-hoy">
           <circle cx={hx} cy={hy} r="9" className="tz-gmeta-pulso" />
           <circle cx={hx} cy={hy} r="4.5" className="tz-gmeta-punto" />
-          <text x={Math.min(Math.max(hx, 30), mx - 30)} y={Math.max(hy - 12, 12)} textAnchor="middle" className="tz-gmeta-tiene">
+          <text
+            x={pegado ? hx - 12 : Math.min(Math.max(hx, 30), mx - 30)}
+            y={pegado ? hy + 4 : Math.max(hy - 12, 12)}
+            textAnchor={pegado ? "end" : "middle"}
+            className="tz-gmeta-tiene"
+          >
             {tiene}
           </text>
         </g>
@@ -182,6 +207,11 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
         <text x={mx} y={H - 9} textAnchor="middle" className="tz-gmeta-eje is-vence">
           {fecha(tv)}
         </text>
+        {nx - mx > 40 && (
+          <text x={nx} y={H - 9} textAnchor="middle" className="tz-gmeta-eje is-nueva">
+            meta nueva
+          </text>
+        )}
       </svg>
     </div>
   );
@@ -196,6 +226,9 @@ const ESTILO = `
 .tz-gmeta svg { display: block; width: 100%; height: auto; overflow: visible; }
 .tz-gmeta-guia { stroke: rgba(255,255,255,.06); stroke-width: 1; }
 .tz-gmeta-vence { stroke: rgba(var(--gm-rgb), .25); stroke-width: 1; stroke-dasharray: 2 4; }
+.tz-gmeta-vence.is-nueva { stroke: rgba(255,190,80,.35); }
+.tz-gmeta-proy.is-nueva { stroke: rgba(255,190,80,.7); animation: tz-gmeta-corre 1.6s linear infinite; }
+.tz-gmeta-eje.is-nueva { fill: #ffbe50; font-weight: 800; }
 .tz-gmeta-area { animation: tz-gmeta-fade 1.1s ease .25s both; }
 @keyframes tz-gmeta-fade { from { opacity: 0; } to { opacity: 1; } }
 .tz-gmeta-linea { fill: none; stroke: var(--gm); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
@@ -214,7 +247,7 @@ const ESTILO = `
 .tz-gmeta-meta.is-sube .tz-gmeta-anillo { stroke: #ffbe50; filter: drop-shadow(0 0 8px #ffbe50); }
 .tz-gmeta-meta.is-sube .tz-gmeta-aura { fill: rgba(255,190,80,.18); }
 .tz-gmeta-meta.is-sube .tz-gmeta-num { fill: #ffbe50; }
-.tz-gmeta-vieja { fill: none; stroke: rgba(var(--gm-rgb), .45); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.tz-gmeta-meta.is-sube { animation: none; }
 .tz-gmeta-num { fill: var(--gm); font-size: 13px; font-weight: 900; font-family: inherit; }
 @keyframes tz-gmeta-late { 0%,100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.35); opacity: .35; } }
 .tz-gmeta-pulso { fill: rgba(var(--gm-rgb), .25); transform-box: fill-box; transform-origin: center; animation: tz-gmeta-late 1.6s ease-in-out infinite; }
