@@ -131,7 +131,7 @@ export default function RecolectorPage() {
   // Caja de gemas verdes del recolector (fase 3a).
   const [gemasRecolector, setGemasRecolector] = useState(null);
   // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
-  const { abrirMeta, modalMeta } = useMetaGemas({
+  const { abrirMeta, modalMeta, montoMeta } = useMetaGemas({
     rol: "recolector",
     cuentaId: usuario?.id,
     activo: !!gemasRecolector?.activo,
@@ -364,6 +364,7 @@ export default function RecolectorPage() {
                 apartadas={0}
                 tope={gemasRecolector.tope}
                 valor={Number(gemasRecolector.valor) || 0.1}
+                montoMeta={montoMeta}
                 activo={gemasRecolector.activo}
                 clave={usuario?.id ? `tz-gemrec-recolector-${usuario.id}` : null}
                 onMeta={abrirMeta}

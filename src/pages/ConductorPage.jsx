@@ -337,7 +337,7 @@ export default function ConductorPage() {
   // Gemas verdes que le pagaron los pasajeros (fase 2): caja con su tope.
   const [gemasCobradas, setGemasCobradas] = useState(null);
   // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
-  const { abrirMeta, modalMeta } = useMetaGemas({
+  const { abrirMeta, modalMeta, montoMeta } = useMetaGemas({
     rol: "conductor",
     cuentaId: conductor?.id,
     activo: !!gemasCobradas?.activo,
@@ -672,6 +672,7 @@ export default function ConductorPage() {
                 apartadas={gemasCobradas.apartadas}
                 tope={gemasCobradas.tope}
                 valor={Number(gemasCobradas.valor) || 0.1}
+                montoMeta={montoMeta}
                 activo={gemasCobradas.activo}
                 clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
                 onMeta={abrirMeta}
