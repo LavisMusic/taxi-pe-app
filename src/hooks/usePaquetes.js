@@ -34,10 +34,14 @@ export function usePaquetes() {
     setError("");
     // precio = vigente (con el descuento programado); precio_base y descuento_* para mostrar y editar.
     // `destaca` (migración 20261211100000): sin ella, se lee sin esa columna.
+    // `dashboard` (20261218100000): sin ella, se lee sin esa columna.
     let { data, error: fetchError } = await supabase
       .from("paquetes")
-      .select(`${COLS_PAQUETE}, destaca`)
+      .select(`${COLS_PAQUETE}, destaca, dashboard`)
       .order("orden", { ascending: true });
+    if (fetchError && /dashboard/.test(fetchError.message || "")) {
+      ({ data, error: fetchError } = await supabase.from("paquetes").select(`${COLS_PAQUETE}, destaca`).order("orden", { ascending: true }));
+    }
     if (fetchError && /destaca/.test(fetchError.message || "")) {
       ({ data, error: fetchError } = await supabase.from("paquetes").select(COLS_PAQUETE).order("orden", { ascending: true }));
     }
