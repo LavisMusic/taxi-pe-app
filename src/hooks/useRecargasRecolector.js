@@ -25,12 +25,16 @@ export function useRecargasRecolector() {
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
-    const { data, error: fetchError } = await supabase
+    const BASE =
+      "id, recolector_id, paquete_id, paquete_nombre, tipo_item, dias_membresia, cupo_conductores, monto, metodo_pago, comprobante_url, estado, created_at, resuelto_at, gemas_usadas, gemas_monto";
+    // tipo / credito: "Mejorar membresía" (20261220100000); sin ella, sin esas columnas.
+    let { data, error: fetchError } = await supabase
       .from("peticiones_recarga_recolector")
-      .select(
-        "id, recolector_id, paquete_id, paquete_nombre, tipo_item, dias_membresia, cupo_conductores, monto, metodo_pago, comprobante_url, estado, created_at, resuelto_at, gemas_usadas, gemas_monto"
-      )
+      .select(`${BASE}, tipo, credito`)
       .order("created_at", { ascending: false });
+    if (fetchError && /tipo|credito/.test(fetchError.message || "")) {
+      ({ data, error: fetchError } = await supabase.from("peticiones_recarga_recolector").select(BASE).order("created_at", { ascending: false }));
+    }
 
     if (fetchError) {
       setError("No se pudieron cargar las recargas de recolectores.");
@@ -63,7 +67,7 @@ export function useRecargasRecolector() {
   // que distingue la Recarga Rápida del Admin (true) de la Autorecarga
   // del propio recolector (false, queda 'pendiente').
   const crearPeticion = useCallback(
-    async ({ recolector, paquete, metodoPago, comprobanteUrl, usarGemas = false, gemasTramo = null, autoAprobar = false }) => {
+    async ({ recolector, paquete, metodoPago, comprobanteUrl, usarGemas = false, gemasTramo = null, autoAprobar = false, mejora = false }) => {
       // La base copia el paquete, valida que pueda comprar y aparta las
       // gemas si canjea; siempre nace 'pendiente'.
       const row = {
@@ -77,6 +81,8 @@ export function useRecargasRecolector() {
         comprobante_url: comprobanteUrl || null,
         usar_gemas: !!usarGemas,
         ...(usarGemas && gemasTramo ? { gemas_tramo: gemasTramo } : {}),
+        // Mejora: la base cobra la nueva menos el crédito (sin gemas).
+        ...(mejora ? { tipo: "mejora", usar_gemas: false } : {}),
         estado: ESTADO_RECARGA_PENDIENTE,
       };
 

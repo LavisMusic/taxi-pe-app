@@ -502,13 +502,19 @@ function RecargaRecolectorRow({ peticion, recolector, onAprobar, onRechazar }) {
         </div>
 
         <div className="tz-peticion-solicitud">
-          <span className="tz-tag tz-tag-warn">Membresía</span>
+          <span className={`tz-tag ${peticion.tipo === "mejora" ? "tz-tag-ok" : "tz-tag-warn"}`}>{peticion.tipo === "mejora" ? "Mejora" : "Membresía"}</span>
           <strong>{peticion.paquete_nombre}</strong>
           <span className="tz-peticion-solicitud-meta">
             {`${peticion.dias_membresia} días`}
             {peticion.cupo_conductores ? ` · ${peticion.cupo_conductores} conductores` : ""} · {formatSoles(peticion.monto)} ·{" "}
             {peticion.metodo_pago} · {formatDate(peticion.created_at)}
           </span>
+          {peticion.tipo === "mejora" && (
+            <span className="tz-peticion-solicitud-meta" style={{ color: "#2be8ff", fontWeight: 700 }}>
+              Mejora con la membresía vigente: crédito por los días no usados −{formatSoles(Number(peticion.credito) || 0)} = paga{" "}
+              {formatSoles(Number(peticion.monto))}. La nueva empieza al aprobarla.
+            </span>
+          )}
           {Number(peticion.gemas_usadas) > 0 && (
             <span className="tz-peticion-solicitud-meta" style={{ color: "#39ffb0", fontWeight: 700 }}>
               Canjeó {peticion.gemas_usadas} gemas verdes: precio {formatSoles(Number(peticion.monto) + Number(peticion.gemas_monto))} −{" "}
@@ -582,12 +588,20 @@ function RecargaConductorRow({ peticion, conductor, onAprobar, onRechazar }) {
         </div>
 
         <div className="tz-peticion-solicitud">
-          <span className={`tz-tag ${esMembresia ? "tz-tag-warn" : "tz-tag-ok"}`}>{esMembresia ? "Membresía" : "Gemas"}</span>
+          <span className={`tz-tag ${esMembresia && peticion.tipo !== "mejora" ? "tz-tag-warn" : "tz-tag-ok"}`}>
+            {peticion.tipo === "mejora" ? "Mejora" : esMembresia ? "Membresía" : "Gemas"}
+          </span>
           <strong>{peticion.paquete_nombre}</strong>
           <span className="tz-peticion-solicitud-meta">
             {`${peticion.dias_membresia} días`} · {formatSoles(peticion.monto)} ·{" "}
             {peticion.metodo_pago} · {formatDate(peticion.created_at)}
           </span>
+          {peticion.tipo === "mejora" && (
+            <span className="tz-peticion-solicitud-meta" style={{ color: "#2be8ff", fontWeight: 700 }}>
+              Mejora con la membresía vigente: crédito por los días no usados −{formatSoles(Number(peticion.credito) || 0)} = paga{" "}
+              {formatSoles(Number(peticion.monto))}. La nueva empieza al aprobarla.
+            </span>
+          )}
           {Number(peticion.gemas_usadas) > 0 && (
             <span className="tz-peticion-solicitud-meta" style={{ color: "#39ffb0", fontWeight: 700 }}>
               Canjeó {peticion.gemas_usadas} gemas verdes: precio {formatSoles(Number(peticion.monto) + Number(peticion.gemas_monto))} −{" "}

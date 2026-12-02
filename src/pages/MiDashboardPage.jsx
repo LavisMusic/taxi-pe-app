@@ -14,6 +14,7 @@ import { HorasPico, TarjetaDesglose, DIAS_SEMANA, PALETA, ESTILO_PIEZAS } from "
 import GemasRecolectadas from "../components/GemasRecolectadas";
 import { formatMinutos, useEstadisticasConductor } from "../hooks/useTurnoConductor";
 import { downloadXLSX } from "../lib/xlsxExport";
+import { sugerirMembresia } from "../lib/mejoraMembresia";
 
 /* Fase 11 — dashboard personal: /conductor/dashboard y /recolector/dashboard.
    Mismo aspecto que el de los negocios (Caja). Lo que se ve depende de la
@@ -58,7 +59,36 @@ function rellenar(serie, desde, hasta, valor) {
   return out;
 }
 
-function Bloqueado({ titulo, texto, onMejorar }) {
+const TITULO_REQ = {
+  dashboard: "Tu membresía no incluye el dashboard",
+  ganancias: "Tu membresía no incluye Ganancias",
+  calificaciones: "Tu membresía no incluye Calificaciones",
+  gemas: "Tu membresía no incluye Gemas",
+  exportar: "Tu membresía no incluye Exportar",
+};
+
+// Membresías del rol (con su dashboard) y la que tiene hoy.
+function useMembresias(rol) {
+  const [lista, setLista] = useState(null);
+  const [actualId, setActualId] = useState(null);
+  useEffect(() => {
+    let vigente = true;
+    const tabla = rol === "recolector" ? "paquetes_recolectores" : "paquetes";
+    const cols = "id, nombre, precio, dias_membresia, tipo_item, activo, orden";
+    supabase
+      .from(tabla)
+      .select(`${cols}, dashboard`)
+      .then(({ data, error }) => (error ? supabase.from(tabla).select(cols) : { data }))
+      .then(({ data }) => vigente && setLista(data || []));
+    supabase.rpc("taxi_mi_dashboard", { p_rol: rol }).then(({ data }) => vigente && setActualId(data?.paquete_id || null));
+    return () => {
+      vigente = false;
+    };
+  }, [rol]);
+  return { lista, actualId };
+}
+
+function Bloqueado({ titulo, texto, onMejorar, sugerido = null, cargando = false }) {
   return (
     <div className="tz-dn-bloqueado">
       <div className="tz-dn-borroso" aria-hidden="true">
@@ -76,9 +106,21 @@ function Bloqueado({ titulo, texto, onMejorar }) {
         <span className="tz-dn-candado-icono"><Lock size={26} /></span>
         <h2>{titulo}</h2>
         {texto && <p>{texto}</p>}
-        <button type="button" className="tz-dn-mejorar" onClick={onMejorar}>
-          <Sparkles size={15} /> Mejorar membresía
-        </button>
+        {cargando ? (
+          <Loader2 size={18} className="tz-spin" />
+        ) : sugerido ? (
+          <>
+            <p className="tz-dn-recomendado">
+              Te recomendamos <b>{sugerido.nombre}</b> · {soles(sugerido.precio)}
+              <small>Si tu membresía sigue vigente, lo que no usaste se descuenta del precio.</small>
+            </p>
+            <button type="button" className="tz-dn-mejorar" onClick={onMejorar}>
+              <Sparkles size={15} /> Mejorar membresía
+            </button>
+          </>
+        ) : (
+          <p className="tz-dn-recomendado">Por ahora ninguna membresía lo incluye. Escríbenos a soporte si lo necesitas.</p>
+        )}
       </div>
     </div>
   );
@@ -130,7 +172,14 @@ function EstadisticasGratis({ conductorId }) {
 export default function MiDashboardPage({ rol = "conductor" }) {
   const navigate = useNavigate();
   const volver = () => navigate(`/${rol}`);
-  const mejorar = () => navigate(`/${rol}`, { state: { mejorar: true } });
+  // "Mejorar membresía": la más barata que da eso; vuelve y abre la mejora.
+  const { lista: membresias, actualId } = useMembresias(rol);
+  const sugerido = (req) => (membresias ? sugerirMembresia(membresias, actualId, req) : null);
+  const mejorar = (req = "dashboard") => {
+    const s = sugerido(req);
+    if (!s) return;
+    navigate(`/${rol}`, { state: { mejorar: true, paqueteId: s.id, motivo: TITULO_REQ[req] || "" } });
+  };
   const [periodo, setPeriodo] = useState("mes");
   const [rangoDesde, setRangoDesde] = useState(null);
   const [rangoHasta, setRangoHasta] = useState(null);
@@ -184,7 +233,7 @@ export default function MiDashboardPage({ rol = "conductor" }) {
   const idx = Math.max(0, pestanas.findIndex((x) => x.id === pestana));
 
   const exportar = async () => {
-    if (!modulos.has("exportar")) return mejorar();
+    if (!modulos.has("exportar")) return mejorar("exportar");
     setExportando(true);
     try {
       const { data, error: err } = await supabase.rpc("taxi_dashboard_detalle", {
@@ -257,7 +306,9 @@ export default function MiDashboardPage({ rol = "conductor" }) {
                   ? "Mira cuánto ganas por hora, tus mejores días y horas, tus calificaciones y tus gemas, con una membresía que lo incluya."
                   : "Mira cuánto cobras, a qué horas vendes más y qué conductores te compran, con una membresía que lo incluya."
               }
-              onMejorar={mejorar}
+              onMejorar={() => mejorar("dashboard")}
+              sugerido={sugerido("dashboard")}
+              cargando={membresias == null}
             />
           </>
         ) : (
@@ -342,7 +393,12 @@ export default function MiDashboardPage({ rol = "conductor" }) {
             ) : (
               <div className="tz-dn-panel" key={pestana}>
                 {pestana !== "resumen" && !modulos.has(pestana) ? (
-                  <Bloqueado titulo={`Tu membresía no incluye ${pestanas[idx]?.label}`} onMejorar={mejorar} />
+                  <Bloqueado
+                    titulo={`Tu membresía no incluye ${pestanas[idx]?.label}`}
+                    onMejorar={() => mejorar(pestana)}
+                    sugerido={sugerido(pestana)}
+                    cargando={membresias == null}
+                  />
                 ) : rol === "recolector" ? (
                   pestana === "gemas" ? <GemasRecolector d={d} /> : <ResumenRecolector d={d} />
                 ) : pestana === "ganancias" ? (

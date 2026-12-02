@@ -303,8 +303,10 @@ export default function ConductorPage() {
   // (y el botón "Dashboard" del pie lleva a /conductor/dashboard).
   const irA = useNavigate();
   const ubicacion = useLocation();
+  const [mejoraMembresia, setMejoraMembresia] = useState(null); // { paqueteId, motivo }
   useEffect(() => {
     if (!ubicacion.state?.mejorar) return;
+    setMejoraMembresia({ paqueteId: ubicacion.state.paqueteId || null, motivo: ubicacion.state.motivo || "" });
     irA(ubicacion.pathname, { replace: true, state: null });
     setModalTurno("recargar");
   }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -906,7 +908,15 @@ export default function ConductorPage() {
         <EstadisticasModal conductorId={conductor.id} onClose={() => setModalTurno(null)} />
       )}
       {modalTurno === "recargar" && conductor && (
-        <RecargarConductorModal conductor={conductor} onClose={() => setModalTurno(null)} />
+        <RecargarConductorModal
+          conductor={conductor}
+          mejorarA={mejoraMembresia?.paqueteId || null}
+          motivo={mejoraMembresia?.motivo || ""}
+          onClose={() => {
+            setModalTurno(null);
+            setMejoraMembresia(null);
+          }}
+        />
       )}
       {modalTurno === "meta" && conductor && (
         <MetaDiaModal

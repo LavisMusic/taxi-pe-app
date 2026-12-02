@@ -175,8 +175,10 @@ export default function RecolectorPage() {
   // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga.
   const irA = useNavigate();
   const ubicacion = useLocation();
+  const [mejoraMembresia, setMejoraMembresia] = useState(null); // { paqueteId, motivo }
   useEffect(() => {
     if (!ubicacion.state?.mejorar) return;
+    setMejoraMembresia({ paqueteId: ubicacion.state.paqueteId || null, motivo: ubicacion.state.motivo || "" });
     irA(ubicacion.pathname, { replace: true, state: null });
     setAutorecargaOpen(true);
   }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -436,8 +438,11 @@ export default function RecolectorPage() {
           paquetes={paquetesRecolectores}
           glowPaquetes={glowPaquetesRecolectores}
           crearPeticion={crearAutorecarga}
+          mejorarA={mejoraMembresia?.paqueteId || null}
+          motivo={mejoraMembresia?.motivo || ""}
           onClose={() => {
             setAutorecargaOpen(false);
+            setMejoraMembresia(null);
             refreshUsuarios();
           }}
         />
