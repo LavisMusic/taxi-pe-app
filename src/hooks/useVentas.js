@@ -29,10 +29,17 @@ export function useVentas() {
     setError("");
     const BASE = "id, codigo_venta, conductor_id, recolector_id, tipo_item, detalle, monto, metodo_pago, voucher_url, anulado, created_at";
     // recolector_comprador: membresías que compra un recolector (20261223100000).
+    // anulado_*: quién, cuándo y por qué se anuló (20261226100000).
     let { data, error: fetchError } = await supabase
       .from("ventas")
-      .select(`${BASE}, recolector_comprador`)
+      .select(`${BASE}, recolector_comprador, anulado_at, anulado_por_nombre, anulado_motivo`)
       .order("created_at", { ascending: false });
+    if (fetchError && /anulado_/.test(fetchError.message || "")) {
+      ({ data, error: fetchError } = await supabase
+        .from("ventas")
+        .select(`${BASE}, recolector_comprador`)
+        .order("created_at", { ascending: false }));
+    }
     if (fetchError && /recolector_comprador/.test(fetchError.message || "")) {
       ({ data, error: fetchError } = await supabase.from("ventas").select(BASE).order("created_at", { ascending: false }));
     }

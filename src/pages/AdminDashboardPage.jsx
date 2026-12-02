@@ -278,6 +278,7 @@ export default function AdminDashboardPage() {
   const inicioTurno = turnoDesde ? new Date(turnoDesde) : null;
   const enTurno = (fecha) => !inicioTurno || (fecha && new Date(fecha) > inicioTurno);
   const ventasTurnoAdmin = ventasVigentes.filter((v) => !v.recolector_id && enTurno(v.created_at));
+  const anuladasTurnoAdmin = ventas.filter((v) => v.anulado && !v.recolector_id && enTurno(v.anulado_at || v.created_at));
   const gastosTurnoAdmin = gastos.filter((g) => enTurno(g.created_at));
   const totalGastosTurnoAdmin = gastosTurnoAdmin.reduce((sum, g) => sum + Number(g.monto || 0), 0);
   const [membresiasOpen, setMembresiasOpen] = useState(false);
@@ -669,6 +670,7 @@ export default function AdminDashboardPage() {
       {cierreVisible && (
         <CierreCajaModal
           ventasHoy={ventasTurnoAdmin}
+          anuladasTurno={anuladasTurnoAdmin}
           gastosHoy={gastosTurnoAdmin}
           totalGastosHoy={totalGastosTurnoAdmin}
           cierres={cierres}

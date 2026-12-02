@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { History, Ban, AlertTriangle, X, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { formatSoles, formatDate, formatTime } from "../../utils/format";
+import ConfirmarAnulacion from "./ConfirmarAnulacion";
 import { METODOS_PAGO, TIPO_ITEM_MEMBRESIA } from "../../lib/taxiEnums";
 
 // Historial de ventas — mismo diseño que el Historial de ventas del
@@ -28,7 +29,8 @@ const normalizar = (t) =>
     .replace(/[̀-ͯ]/g, "");
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
-export default function HistorialVentasModal({ ventas, conductores, usuarios, anular, busyId, onClose, puedeAnular = true }) {
+// pinDesde: el recolector confirma con su PIN las ventas de más de ese monto.
+export default function HistorialVentasModal({ ventas, conductores, usuarios, anular, busyId, onClose, puedeAnular = true, pinDesde = null }) {
   const hoy = new Date();
   const [anio, setAnio] = useState(hoy.getFullYear());
   const [mes, setMes] = useState(hoy.getMonth());
@@ -75,10 +77,13 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
   const esMesActual = anio === hoy.getFullYear() && mes === hoy.getMonth();
   const labelMetodo = (key) => METODOS_PAGO.find((m) => m.key === key)?.label ?? key;
 
-  const handleAnular = async (venta) => {
+  const handleAnular = async (venta, datos) => {
     const conductor = conductoresById.get(venta.conductor_id);
     const cliente = usuariosById.get(venta.cliente_id);
-    const { error, message, eraFiado, fiadoEncontrado } = await anular(venta, conductor, cliente);
+    const r = await anular(venta, conductor, cliente, datos);
+    const { error, message, eraFiado, fiadoEncontrado, estado } = r;
+    // Motivo o PIN que corregir: el panel sigue abierto y lo muestra.
+    if (error && ["falta_motivo", "pide_pin", "pin_incorrecto", "pin_bloqueado"].includes(estado)) return { estado, message };
     setConfirmandoId(null);
     if (error) {
       setAviso(message || "No se pudo anular la venta.");
@@ -89,6 +94,7 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
         } y ajústala a mano.`
       );
     }
+    return {};
   };
 
   return (
@@ -208,24 +214,26 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                     </button>
                   )}
                   {v.anulado ? (
-                    <p className="tz-tag tz-tag-danger" style={{ marginTop: 10, textAlign: "center" }}>
-                      Anulada
-                    </p>
+                    <>
+                      <p className="tz-tag tz-tag-danger" style={{ marginTop: 10, textAlign: "center" }}>
+                        Anulada
+                      </p>
+                      {(v.anulado_motivo || v.anulado_por_nombre) && (
+                        <p className="tz-plan-pagos-nota" style={{ margin: "6px 0 0", textAlign: "center", fontSize: 12 }}>
+                          {v.anulado_por_nombre ? `${v.anulado_por_nombre}` : ""}
+                          {v.anulado_at ? ` · ${formatDate(v.anulado_at)} ${formatTime(v.anulado_at)}` : ""}
+                          {v.anulado_motivo ? ` · «${v.anulado_motivo}»` : ""}
+                        </p>
+                      )}
+                    </>
                   ) : !puedeAnular ? null : confirmando ? (
-                    <div className="tz-plan-pago-confirmar" style={{ marginTop: 10 }}>
-                      {compraRecolector ? "¿Anular? Vuelve su membresía anterior y sus gemas." : "¿Anular? Se revierte el saldo."}
-                      <button
-                        type="button"
-                        className="tz-cliente-action-btn tz-cliente-action-deuda"
-                        disabled={busyId === v.id}
-                        onClick={() => handleAnular(v)}
-                      >
-                        <Ban size={13} /> Anular
-                      </button>
-                      <button type="button" className="tz-cliente-action-btn" onClick={() => setConfirmandoId(null)}>
-                        Cancelar
-                      </button>
-                    </div>
+                    <ConfirmarAnulacion
+                      texto={compraRecolector ? "¿Anular? Vuelve su membresía anterior y sus gemas." : "¿Anular? Se revierte el saldo."}
+                      pedirPin={pinDesde != null && Number(v.monto) > pinDesde}
+                      busy={busyId === v.id}
+                      onConfirmar={(datos) => handleAnular(v, datos)}
+                      onCancelar={() => setConfirmandoId(null)}
+                    />
                   ) : (
                     <div className="tz-cliente-actions" style={{ marginTop: 10 }}>
                       <button

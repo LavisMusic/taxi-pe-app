@@ -23,6 +23,8 @@ import { buildWhatsappLink } from "../../lib/whatsapp";
 // "Descargar Excel" en cualquier momento.
 export default function CierreCajaModal({
   ventasHoy,
+  // Ventas anuladas en el turno (20261226100000): se muestran aparte.
+  anuladasTurno = [],
   gastosHoy,
   totalGastosHoy,
   cierres = [],
@@ -61,6 +63,7 @@ export default function CierreCajaModal({
   const [efectivoContado, setEfectivoContado] = useState("");
 
   const recaudadoHoy = ventasHoy.reduce((sum, v) => sum + Number(v.monto || 0), 0);
+  const montoAnulado = anuladasTurno.reduce((sum, v) => sum + Number(v.monto || 0), 0);
   const balanceNeto = recaudadoHoy - totalGastosHoy;
   const ticketGeneral = ventasHoy.length > 0 ? recaudadoHoy / ventasHoy.length : 0;
 
@@ -97,6 +100,8 @@ export default function CierreCajaModal({
       ["Gastos operativos (S/)", Number(Number(totalGastosHoy).toFixed(2))],
       ["Balance neto (S/)", Number(balanceNeto.toFixed(2))],
       ["Ventas registradas", ventasHoy.length],
+      ["Anulaciones del turno", anuladasTurno.length],
+      ["Monto anulado (S/)", Number(montoAnulado.toFixed(2))],
       ["Ticket promedio (S/)", Number(ticketGeneral.toFixed(2))],
       [],
       ["Por tipo de venta", ""],
@@ -212,6 +217,7 @@ export default function CierreCajaModal({
       `Gastos: ${formatSoles(totalGastosHoy)}`,
       `Balance Neto: ${formatSoles(balanceNeto)}`,
       `Ventas registradas: ${ventasHoy.length}`,
+      `Anulaciones del turno: ${anuladasTurno.length} (${formatSoles(montoAnulado)})`,
     ];
     const mensaje = lineas.join("\n");
     const link = telefonoDestino ? buildWhatsappLink(telefonoDestino, mensaje) : null;
@@ -286,6 +292,21 @@ export default function CierreCajaModal({
               <span>Ventas registradas</span>
               <strong>{ventasHoy.length}</strong>
             </div>
+            <div className={`tz-receipt-row${anuladasTurno.length ? " tz-cierre-anuladas" : ""}`}>
+              <span>Anulaciones del turno</span>
+              <strong>
+                {anuladasTurno.length} · {formatSoles(montoAnulado)}
+              </strong>
+            </div>
+            {anuladasTurno.map((v) => (
+              <div key={v.id} className="tz-receipt-row tz-plan-pagos-nota">
+                <span>
+                  · {v.codigo_venta || "Venta"}
+                  {v.anulado_motivo ? ` — ${v.anulado_motivo}` : ""}
+                </span>
+                <span>{formatSoles(v.monto)}</span>
+              </div>
+            ))}
             <div className="tz-receipt-row">
               <span>Gastos operativos</span>
               <strong>{formatSoles(totalGastosHoy)}</strong>
@@ -403,6 +424,14 @@ export default function CierreCajaModal({
                       <span>Gastos</span>
                       <strong>{formatSoles(c.total_gastos)}</strong>
                     </div>
+                    {Number(c.anulaciones_n) > 0 && (
+                      <div className="tz-receipt-row tz-cierre-anuladas">
+                        <span>Anulaciones</span>
+                        <strong>
+                          {c.anulaciones_n} · {formatSoles(c.anulaciones_monto)}
+                        </strong>
+                      </div>
+                    )}
                     <div className="tz-receipt-row">
                       <span>Balance neto</span>
                       <strong>{formatSoles(c.balance_neto)}</strong>

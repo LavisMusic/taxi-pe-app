@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft, BarChart3, Wallet, Car, Package, Timer, Target, CheckCircle2, Clock, Flame, Loader2, Lock, Sparkles,
-  CalendarRange, LayoutDashboard, TrendingUp, Star, Gem, Download, Receipt, Users, Crown, MessageSquare, ShieldAlert, CalendarDays,
+  CalendarRange, LayoutDashboard, TrendingUp, Star, Gem, Download, Receipt, Users, Crown, MessageSquare, ShieldAlert, CalendarDays, Ban,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import Styles from "../components/Styles";
@@ -671,6 +671,11 @@ function ResumenRecolector({ d }) {
         <Kpi i={1} icono={Receipt} titulo="Ventas" valor={d.ventas} formato={entero} anterior={d.ventas_ant} tono="green" nota="recargas y membresías" />
         <Kpi i={2} icono={Users} titulo="Conductores atendidos" valor={d.conductores} formato={entero} anterior={d.conductores_ant} tono="pink" nota="distintos" />
         <Kpi i={3} icono={TrendingUp} titulo="Ticket promedio" valor={ticket} anterior={ticketAnt} tono="yellow" nota="por venta" />
+        {d.anulaciones && (
+          <Kpi i={4} icono={Ban} titulo="Ventas anuladas" valor={Number(d.anulaciones.monto || 0)}
+            anterior={Number(d.anulaciones.monto_ant || 0)} invertido tono="danger"
+            nota={`${entero(d.anulaciones.n)} anulada${Number(d.anulaciones.n) === 1 ? "" : "s"}`} />
+        )}
       </div>
       <div className="tz-dc-fila">
         <div className="tz-dc-tarjeta tz-dc-ancha">

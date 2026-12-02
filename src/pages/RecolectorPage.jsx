@@ -225,6 +225,9 @@ export default function RecolectorPage() {
   const ventasDelTurno = ventasVigentes.filter(
     (v) => v.recolector_id === usuario?.id && v.created_at && new Date(v.created_at) > new Date(turnoInicio)
   );
+  const anuladasDelTurno = ventas.filter(
+    (v) => v.anulado && v.recolector_id === usuario?.id && new Date(v.anulado_at || v.created_at) > new Date(turnoInicio)
+  );
   // Gastos operativos del turno = sus compras de créditos aprobadas en el
   // turno (si no compró, no hay gastos).
   const gastosDelTurno = misCompras
@@ -499,6 +502,7 @@ export default function RecolectorPage() {
       {cierreVisible && (
         <CierreCajaModal
           ventasHoy={ventasDelTurno}
+          anuladasTurno={anuladasDelTurno}
           gastosHoy={gastosDelTurno}
           totalGastosHoy={totalGastosDelTurno}
           cierres={cierres}
@@ -529,6 +533,7 @@ export default function RecolectorPage() {
           usuarios={usuarios}
           anular={anular}
           busyId={anulandoId}
+          pinDesde={25}
           onClose={() => setHistorialOpen(false)}
         />
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import ConfirmarAnulacion from "./ConfirmarAnulacion";
 import { X, Zap, Loader2, CalendarClock, Trash2, Receipt, AlertTriangle, Check, CreditCard, Camera, ImagePlus } from "lucide-react";
 import PanelVentaRegistrada from "../PanelVentaRegistrada";
 import { formatSoles, formatDate, formatTime } from "../../utils/format";
@@ -396,11 +397,15 @@ export default function GestorRecargaConductorModal({
     if (ok) setAviso("Corrección guardada.");
   };
 
-  const handleAnular = async (venta) => {
+  const handleAnular = async (venta, datos) => {
     setAviso("");
-    const { error: err, eraFiado, fiadoEncontrado } = await anular(venta, conductor, null);
+    const { error: err, eraFiado, fiadoEncontrado, estado, message } = await anular(venta, conductor, null, datos);
+    if (err && ["falta_motivo", "pide_pin", "pin_incorrecto", "pin_bloqueado"].includes(estado)) return { estado, message };
     setConfirmandoId(null);
-    if (err) return setError("No se pudo anular la venta.");
+    if (err) {
+      setError(message || "No se pudo anular la venta.");
+      return {};
+    }
     if (eraFiado && !fiadoEncontrado) {
       setAviso(`Esta venta era Fiado pero no encontramos la deuda vinculada — revisa la Libreta de Fiados de ${conductor.nombre}.`);
     }
@@ -563,20 +568,12 @@ export default function GestorRecargaConductorModal({
                       Anulado
                     </p>
                   ) : confirmandoId === v.id ? (
-                    <div className="tz-plan-pago-confirmar" style={{ marginTop: 10 }}>
-                      ¿Anular? Se revierte el saldo.
-                      <button
-                        type="button"
-                        className="tz-cliente-action-btn tz-cliente-action-deuda"
-                        disabled={busyId === v.id}
-                        onClick={() => handleAnular(v)}
-                      >
-                        {busyId === v.id ? <Loader2 size={13} className="tz-spin" /> : <Trash2 size={13} />} Anular
-                      </button>
-                      <button type="button" className="tz-cliente-action-btn" onClick={() => setConfirmandoId(null)}>
-                        Cancelar
-                      </button>
-                    </div>
+                    <ConfirmarAnulacion
+                      texto="¿Anular? Se revierte el saldo."
+                      busy={busyId === v.id}
+                      onConfirmar={(datos) => handleAnular(v, datos)}
+                      onCancelar={() => setConfirmandoId(null)}
+                    />
                   ) : (
                     <div className="tz-cliente-actions" style={{ marginTop: 10 }}>
                       <button
