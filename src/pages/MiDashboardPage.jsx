@@ -15,6 +15,7 @@ import GemasRecolectadas from "../components/GemasRecolectadas";
 import { formatMinutos, useEstadisticasConductor } from "../hooks/useTurnoConductor";
 import { downloadXLSX } from "../lib/xlsxExport";
 import { sugerirMembresia } from "../lib/mejoraMembresia";
+import PreguntaDonPeje from "../components/PreguntaDonPeje";
 
 /* Fase 11 — dashboard personal: /conductor/dashboard y /recolector/dashboard.
    Mismo aspecto que el de los negocios (Caja). Lo que se ve depende de la
@@ -65,6 +66,7 @@ const TITULO_REQ = {
   calificaciones: "Tu membresía no incluye Calificaciones",
   gemas: "Tu membresía no incluye Gemas",
   exportar: "Tu membresía no incluye Exportar",
+  donpeje: "Tu membresía no incluye preguntas a Don Peje",
 };
 
 // Membresías del rol (con su dashboard) y la que tiene hoy.
@@ -341,6 +343,19 @@ export default function MiDashboardPage({ rol = "conductor" }) {
                 </button>
               </div>
             </div>
+            {/* Fase 12: cupo de preguntas a Don Peje (la IA llega en otra fase). */}
+            <PreguntaDonPeje
+              leer={() => supabase.rpc("taxi_donpeje_cupo", { p_rol: rol })}
+              planTexto="membresía"
+              sugerido={sugerido("donpeje")}
+              onMejorar={() => mejorar("donpeje")}
+              precio={(n) => soles(n)}
+              ejemplos={
+                rol === "recolector"
+                  ? ["¿Cuánto cobré esta semana?", "¿Qué conductor me compra más?", "¿A qué hora vendo más?"]
+                  : ["¿Cuánto gané esta semana?", "¿A qué hora me conviene salir?", "¿Cuánto gano por hora?"]
+              }
+            />
             <div className={`tz-dn-despliega${periodo === "rango" ? " is-abierta" : ""}`}>
               <div>
                 <CalendarioRango
