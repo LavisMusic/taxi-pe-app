@@ -489,6 +489,8 @@ function PeticionPinRow({ peticion, onEnviarCodigo, onDescartar }) {
 // este flujo.
 function RecargaRecolectorRow({ peticion, recolector, onAprobar, onRechazar }) {
   const [busy, setBusy] = useState(false);
+  // Comprobante en el bucket privado (enlace firmado) o, los de antes, publico.
+  const comprobante = useUrlVisible(peticion.comprobante_url);
 
   return (
     <li className="tz-history-row">
@@ -523,9 +525,9 @@ function RecargaRecolectorRow({ peticion, recolector, onAprobar, onRechazar }) {
           )}
         </div>
 
-        {peticion.comprobante_url ? (
-          <a href={peticion.comprobante_url} target="_blank" rel="noreferrer" className="tz-comprobante-preview">
-            <img src={peticion.comprobante_url} alt="Comprobante" />
+        {comprobante ? (
+          <a href={comprobante} target="_blank" rel="noreferrer" className="tz-comprobante-preview">
+            <img src={comprobante} alt="Comprobante" />
             <span>
               Comprobante · toca para ampliar <ExternalLink size={11} style={{ verticalAlign: "-1px" }} />
             </span>

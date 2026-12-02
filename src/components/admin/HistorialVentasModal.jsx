@@ -211,13 +211,9 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                     <p className="tz-tag tz-tag-danger" style={{ marginTop: 10, textAlign: "center" }}>
                       Anulada
                     </p>
-                  ) : !puedeAnular ? null : compraRecolector ? (
-                    <p className="tz-plan-pagos-nota" style={{ marginTop: 10, textAlign: "center", fontSize: 12 }}>
-                      Para corregirla usa «Corregir membresía» en la tarjeta del recolector.
-                    </p>
-                  ) : confirmando ? (
+                  ) : !puedeAnular ? null : confirmando ? (
                     <div className="tz-plan-pago-confirmar" style={{ marginTop: 10 }}>
-                      ¿Anular? Se revierte el saldo.
+                      {compraRecolector ? "¿Anular? Vuelve su membresía anterior y sus gemas." : "¿Anular? Se revierte el saldo."}
                       <button
                         type="button"
                         className="tz-cliente-action-btn tz-cliente-action-deuda"

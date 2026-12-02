@@ -19,7 +19,8 @@ const MENSAJES = {
   no_existe: "No se encontró la venta.",
   ya_anulada: "Esta venta ya estaba anulada.",
   ya_cerrada: "Esta venta ya entró en un cierre de caja: ya no se puede anular.",
-  membresia_recolector: "La membresía de un recolector se corrige desde su tarjeta (Corregir membresía).",
+  membresia_recolector: "Corre la migración 20261224100000 para anular membresías de recolectores.",
+  no_es_ultima: "Solo se puede anular la última membresía que compró este recolector.",
 };
 
 export function useAnularVenta({ onDone }) {

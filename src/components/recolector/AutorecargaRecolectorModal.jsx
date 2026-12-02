@@ -111,6 +111,7 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
       paquete,
       metodoPago,
       comprobanteUrl: comprobante.voucherUrl,
+      archivo: comprobante.archivo || null,
       usarGemas: descuento > 0,
       gemasTramo: descuento > 0 ? canjeActual.indice : null,
       autoAprobar: false,

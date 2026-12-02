@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { subscribeTable } from "../lib/realtime";
 import { ESTADO_RECARGA_PENDIENTE, ESTADO_RECARGA_RECHAZADO } from "../lib/taxiEnums";
+import { copiarComprobantePrivado, subirComprobantePrivado } from "../lib/comprobantes";
 
 // Saldo/membresía de un Recolector (columnas nuevas en `usuarios`):
 // dos caminos posibles llegan acá con la MISMA lógica de "aplicar
@@ -55,8 +56,16 @@ export function useRecargasRecolector() {
 
   // Fase 3b: la membresía del recolector (días + cupo) la aplica la base
   // al aprobar (taxi_aprobar_peticion_recolector), nunca la pantalla.
-  const aplicarBeneficio = async (peticionId) => {
-    const { data, error: rpcError } = await supabase.rpc("taxi_aprobar_peticion_recolector", { p_id: String(peticionId) });
+  // voucherUrl: el comprobante ya copiado a ventas-comprobantes (para la venta).
+  const aplicarBeneficio = async (peticionId, voucherUrl = null) => {
+    let { data, error: rpcError } = await supabase.rpc("taxi_aprobar_peticion_recolector", {
+      p_id: String(peticionId),
+      ...(voucherUrl ? { p_voucher_url: voucherUrl } : {}),
+    });
+    // Sin la migracion 20261224100000: la version de un solo parametro.
+    if (rpcError && voucherUrl && /p_voucher_url|function|PGRST202/i.test(`${rpcError.code} ${rpcError.message}`)) {
+      ({ data, error: rpcError } = await supabase.rpc("taxi_aprobar_peticion_recolector", { p_id: String(peticionId) }));
+    }
     if (rpcError) return { error: rpcError };
     if (data?.estado !== "ok") return { error: new Error(data?.estado === "ya_resuelta" ? "Esa petición ya fue resuelta." : "No se pudo aprobar.") };
     return { error: null, vence: data?.vence || null };
@@ -67,7 +76,14 @@ export function useRecargasRecolector() {
   // que distingue la Recarga Rápida del Admin (true) de la Autorecarga
   // del propio recolector (false, queda 'pendiente').
   const crearPeticion = useCallback(
-    async ({ recolector, paquete, metodoPago, comprobanteUrl, usarGemas = false, gemasTramo = null, autoAprobar = false, mejora = false }) => {
+    async ({ recolector, paquete, metodoPago, comprobanteUrl, archivo = null, usarGemas = false, gemasTramo = null, autoAprobar = false, mejora = false }) => {
+      // La foto del comprobante que escaneo: al bucket privado (solo la ven
+      // el admin y quien la subio), como en las recargas de conductores.
+      if (!comprobanteUrl && archivo) {
+        const { valor, error: errSubida } = await subirComprobantePrivado(archivo, `comprobantes/recolector-${recolector.id}`);
+        if (errSubida) return { error: new Error("No se pudo subir el comprobante. Intenta de nuevo.") };
+        comprobanteUrl = valor;
+      }
       // La base copia el paquete, valida que pueda comprar y aparta las
       // gemas si canjea; siempre nace 'pendiente'.
       const row = {
@@ -112,7 +128,9 @@ export function useRecargasRecolector() {
   // PeticionesModal (no hace falta un fetch aparte).
   const aprobarPeticion = useCallback(
     async (peticion) => {
-      const { error: beneficioError, vence } = await aplicarBeneficio(peticion.id);
+      // El comprobante privado se copia a los de ventas (Historial de ventas).
+      const { url } = await copiarComprobantePrivado(peticion.comprobante_url, `admin/recolector-${peticion.recolector_id}`);
+      const { error: beneficioError, vence } = await aplicarBeneficio(peticion.id, url || null);
       if (beneficioError) return { error: beneficioError };
 
       await refresh();
