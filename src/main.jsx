@@ -17,6 +17,7 @@ import AdminDashboardPage from './pages/AdminDashboardPage'
 import AdminDashboardMetricasPage from "./pages/AdminDashboardMetricasPage";
 import RecolectorPage from './pages/RecolectorPage'
 import ConductorPage from './pages/ConductorPage'
+import MiDashboardPage from "./pages/MiDashboardPage";
 import AccesoRecolectorPage from './pages/AccesoRecolectorPage'
 import PerfilConductorPage from './pages/PerfilConductorPage'
 import { instalarDespliegueBotones } from './lib/despliegueBotones'
@@ -84,6 +85,23 @@ createRoot(document.getElementById('root')).render(
             element={
               <RequireUsuarioRol rol="conductor">
                 <ConductorPage />
+              </RequireUsuarioRol>
+            }
+          />
+          {/* Fase 11: dashboard personal del conductor y del recolector. */}
+          <Route
+            path="/conductor/dashboard"
+            element={
+              <RequireUsuarioRol rol="conductor">
+                <MiDashboardPage rol="conductor" />
+              </RequireUsuarioRol>
+            }
+          />
+          <Route
+            path="/recolector/dashboard"
+            element={
+              <RequireUsuarioRol rol="recolector" sinSesion={<AccesoRecolectorPage />}>
+                <MiDashboardPage rol="recolector" />
               </RequireUsuarioRol>
             }
           />

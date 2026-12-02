@@ -69,7 +69,7 @@ function MontoAnimado({ valor, formato }) {
 }
 
 // Un total con sus partes. partes: [{ key, label, monto, ant, cantidad, detalle, color }]
-export function TarjetaDesglose({ icono: Icono, titulo, partes, formato = solesDp, nota, i = 0, maxPartes = 4 }) {
+export function TarjetaDesglose({ icono: Icono, titulo, partes, formato = solesDp, nota, i = 0, maxPartes = 4, sinComparar = false }) {
   const [dibujado, setDibujado] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setDibujado(true), 160);
@@ -100,7 +100,7 @@ export function TarjetaDesglose({ icono: Icono, titulo, partes, formato = solesD
       </div>
       <div className="tz-dp-desglose-total">
         <strong><MontoAnimado valor={total} formato={formato} /></strong>
-        <Delta actual={total} anterior={totalAnt} />
+        {!sinComparar && <Delta actual={total} anterior={totalAnt} />}
         {nota && <span className="tz-dp-nota">{nota}</span>}
       </div>
       <div className="tz-dp-desglose-barra">
@@ -132,7 +132,7 @@ export function TarjetaDesglose({ icono: Icono, titulo, partes, formato = solesD
               <MontoAnimado valor={p.monto} formato={formato} />
               {total > 0 && <small>{Math.round((Number(p.monto || 0) / total) * 100)}%</small>}
             </span>
-            <Delta actual={p.monto} anterior={p.ant} chico />
+            {!sinComparar && <Delta actual={p.monto} anterior={p.ant} chico />}
           </li>
         ))}
       </ul>

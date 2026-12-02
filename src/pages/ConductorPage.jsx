@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   LogOut,
   Pencil,
@@ -298,6 +299,14 @@ export default function ConductorPage() {
   const [cambiandoDelivery, setCambiandoDelivery] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
   const [modalTurno, setModalTurno] = useState(null); // "cerrar" | "historial" | "estadisticas" | "recargar" | "meta"
+  // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga.
+  const irA = useNavigate();
+  const ubicacion = useLocation();
+  useEffect(() => {
+    if (!ubicacion.state?.mejorar) return;
+    irA(ubicacion.pathname, { replace: true, state: null });
+    setModalTurno("recargar");
+  }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const turno = useTurnoConductor(conductor?.id);
   // Aviso de las 23:30 (migración 20261105130000): se abre solo "Cerrar
   // turno", con hasta 3 extensiones de 30 min. Nunca a mitad de una carrera
@@ -847,8 +856,10 @@ export default function ConductorPage() {
           <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => setModalTurno("historial")}>
             <History size={14} /> Historial
           </button>
-          <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => setModalTurno("estadisticas")}>
-            <BarChart3 size={14} /> Estadísticas
+          {/* Fase 11: "Estadísticas" pasó a ser su dashboard (las de siempre
+              siguen gratis adentro). */}
+          <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => irA("/conductor/dashboard")}>
+            <BarChart3 size={14} /> Dashboard
           </button>
           <button className="tz-footer-btn tz-footer-btn-catalogo" onClick={() => setModalTurno("recargar")}>
             <Wallet size={14} /> Recargar

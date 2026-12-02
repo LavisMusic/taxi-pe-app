@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X } from "lucide-react";
+import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X, BarChart3 } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import { useVentas } from "../hooks/useVentas";
@@ -171,6 +172,14 @@ export default function RecolectorPage() {
   // Desplegable de venta registrada (imprimir / resumen / boleta / copiar).
   const [ventaPanel, setVentaPanel] = useState(null);
   const [autorecargaOpen, setAutorecargaOpen] = useState(false);
+  // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga.
+  const irA = useNavigate();
+  const ubicacion = useLocation();
+  useEffect(() => {
+    if (!ubicacion.state?.mejorar) return;
+    irA(ubicacion.pathname, { replace: true, state: null });
+    setAutorecargaOpen(true);
+  }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turno de caja (en la base, ver useTurnoCaja): empieza al cerrar el
   // anterior y debe cerrarse a las 00:00 (hora de Perú). Si ya venció, el
@@ -409,6 +418,10 @@ export default function RecolectorPage() {
         <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => setAutorecargaOpen(true)}>
           <Wallet size={18} />
           Recargar
+        </button>
+        <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => irA("/recolector/dashboard")}>
+          <BarChart3 size={18} />
+          Dashboard
         </button>
         {/* Cerrar sesión: al final del pie. */}
         <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>

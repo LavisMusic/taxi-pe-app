@@ -19,6 +19,10 @@ export const MODULOS_CONDUCTOR = [
   { key: "gemas", label: "Gemas", desc: "Las que cobró y su meta" },
   { key: "exportar", label: "Exportar", desc: "Descargar a Excel" },
 ];
+export const MODULOS_RECOLECTOR = [
+  { key: "gemas", label: "Gemas", desc: "Las que recibió de los conductores" },
+  { key: "exportar", label: "Exportar", desc: "Descargar a Excel" },
+];
 const HISTORIAL = [
   ["30d", "30 días"],
   ["6m", "6 meses"],
