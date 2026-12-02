@@ -59,7 +59,11 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
     if (filtro === "anuladas" && !v.anulado) return false;
     const q = normalizar(busqueda.trim());
     if (!q) return true;
-    const nombre = v.cliente_id ? usuariosById.get(v.cliente_id)?.nombre : conductoresById.get(v.conductor_id)?.nombre;
+    const nombre = v.cliente_id
+      ? usuariosById.get(v.cliente_id)?.nombre
+      : v.recolector_comprador
+        ? usuariosById.get(v.recolector_comprador)?.nombre
+        : conductoresById.get(v.conductor_id)?.nombre;
     return normalizar([v.codigo_venta, nombre, v.detalle, v.metodo_pago].join(" ")).includes(q);
   });
 
@@ -157,6 +161,9 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
               const conductor = conductoresById.get(v.conductor_id);
               const cliente = usuariosById.get(v.cliente_id);
               const esVentaCliente = !!v.cliente_id;
+              // Membresía que compró un recolector (la vende el admin).
+              const compraRecolector = v.tipo_item === "membresia_recolector";
+              const comprador = compraRecolector ? usuariosById.get(v.recolector_comprador) : null;
               const recolector = usuariosById.get(v.recolector_id);
               const confirmando = confirmandoId === v.id;
               const esMembresia = v.tipo_item === TIPO_ITEM_MEMBRESIA;
@@ -172,18 +179,22 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                   <div className="tz-receipt-row">
                     <span>
                       <strong>
-                        {esVentaCliente ? (cliente?.nombre ?? "Cliente eliminado") : (conductor?.nombre ?? "Conductor eliminado")}
+                        {compraRecolector
+                          ? (comprador?.nombre ?? "Recolector")
+                          : esVentaCliente
+                            ? (cliente?.nombre ?? "Cliente eliminado")
+                            : (conductor?.nombre ?? "Conductor eliminado")}
                       </strong>{" "}
-                      · {esVentaCliente ? "Cliente" : "Conductor"}
+                      · {compraRecolector ? "Recolector" : esVentaCliente ? "Cliente" : "Conductor"}
                     </span>
                   </div>
                   <div className="tz-receipt-row">
-                    <span>{v.detalle || (esMembresia ? "Membresía" : "Créditos")}</span>
+                    <span>{v.detalle || (esMembresia || compraRecolector ? "Membresía" : "Créditos")}</span>
                     <strong>{formatSoles(v.monto)}</strong>
                   </div>
                   <div className="tz-receipt-row tz-plan-pagos-nota">
-                    <span>Recolector</span>
-                    <span>{recolector?.nombre ?? "Admin"}</span>
+                    <span>{compraRecolector ? "Vendió" : "Recolector"}</span>
+                    <span>{compraRecolector ? "Admin" : (recolector?.nombre ?? "Admin")}</span>
                   </div>
                   <div className="tz-receipt-divider" />
                   <div className="tz-receipt-row tz-receipt-total">
@@ -200,7 +211,11 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                     <p className="tz-tag tz-tag-danger" style={{ marginTop: 10, textAlign: "center" }}>
                       Anulada
                     </p>
-                  ) : !puedeAnular ? null : confirmando ? (
+                  ) : !puedeAnular ? null : compraRecolector ? (
+                    <p className="tz-plan-pagos-nota" style={{ marginTop: 10, textAlign: "center", fontSize: 12 }}>
+                      Para corregirla usa «Corregir membresía» en la tarjeta del recolector.
+                    </p>
+                  ) : confirmando ? (
                     <div className="tz-plan-pago-confirmar" style={{ marginTop: 10 }}>
                       ¿Anular? Se revierte el saldo.
                       <button
