@@ -123,12 +123,25 @@ export default function RecolectorPage() {
     leer();
     const t = setInterval(leer, 30000);
     window.addEventListener("tz-cupo-cambio", leer);
+    // Al volver a la pestaña y cuando el admin cambia su cuenta (aprobar,
+    // anular o corregir su membresia): al instante, sin esperar 30 s.
+    const alVolver = () => document.visibilityState === "visible" && leer();
+    document.addEventListener("visibilitychange", alVolver);
+    const uid = usuario?.id;
+    const canal = uid
+      ? supabase
+          .channel(`membresia-recolector-${uid}`)
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "usuarios", filter: `id=eq.${uid}` }, leer)
+          .subscribe()
+      : null;
     return () => {
       vigente = false;
       clearInterval(t);
       window.removeEventListener("tz-cupo-cambio", leer);
+      document.removeEventListener("visibilitychange", alVolver);
+      if (canal) supabase.removeChannel(canal);
     };
-  }, []);
+  }, [usuario?.id]);
   // Caja de gemas verdes del recolector (fase 3a).
   const [gemasRecolector, setGemasRecolector] = useState(null);
   // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
