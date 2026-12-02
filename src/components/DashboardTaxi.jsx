@@ -4,7 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
   Wallet, Car, PackageCheck, Radio, Crown, CalendarClock, MessageCircle, Loader2, BarChart3, Flame,
-  MapPinned, Users, Repeat, UserMinus, PieChart,
+  MapPinned, Users, Repeat, UserMinus, PieChart, Ban,
 } from "lucide-react";
 import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../lib/mapboxConfig";
 import IconoGema from "./IconoGema";
@@ -327,6 +327,11 @@ export default function DashboardTaxi({ leer, titulo = "Taxi-PE", conectadosAhor
             `hoy ${entero(d.pasajeros_hoy)} de ${entero(d.pasajeros_total)}`,
             `${entero(d.pasajeros_nuevos)} nuevos`,
           ].filter(Boolean).join(" · ")} />
+        {d.anulaciones && (
+          <Kpi i={7} icono={Ban} titulo="Ventas anuladas" valor={Number(d.anulaciones.monto || 0)}
+            anterior={Number(d.anulaciones.monto_ant || 0)} invertido tono="danger"
+            nota={`${entero(d.anulaciones.n)} anulada${Number(d.anulaciones.n) === 1 ? "" : "s"} · ventas del admin`} />
+        )}
       </div>
 
       <div className="tz-dt-fila is-ancha-primero">

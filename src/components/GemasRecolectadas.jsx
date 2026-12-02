@@ -12,6 +12,8 @@ import IconoGema from "./IconoGema";
 // MetaGemasModal para verla o subirla.
 // `apartadas`: en viajes/pedidos en curso, ocupan lugar pero aún no son
 // suyas.
+// `montoMeta`: el descuento (S/) del tramo de su meta. Con él, el pie dice
+// cuánto le descuentan al renovar (los tramos no valen gemas × valor).
 const COLORES = {
   verde: { a: "#39ffb0", b: "#2be8ff", rgb: "57,255,176", nombre: "verdes" },
   celeste: { a: "#2be8ff", b: "#8fd8ff", rgb: "43,232,255", nombre: "celestes" },
@@ -48,6 +50,7 @@ export default function GemasRecolectadas({
   activo = true,
   clave = null,
   onMeta = null,
+  montoMeta = null,
 }) {
   const c = COLORES[color] || COLORES.verde;
   const lleno = tope > 0 && recolectadas + apartadas >= tope;
@@ -114,11 +117,22 @@ export default function GemasRecolectadas({
           />
         )}
       </div>
-      <p className="tz-gemrec-pie">
-        S/ {(recolectadas * valor).toFixed(2)} de S/ {(tope * valor).toFixed(2)}
-        {apartadas > 0 ? ` · ${apartadas} en curso` : ""}
-        {!activo ? " · gemas en pausa" : lleno ? " · ¡Llegaste a tu meta! Canjéalas al renovar" : ` · tu meta: ${tope} gemas`}
-      </p>
+      {montoMeta != null ? (
+        <p className="tz-gemrec-pie">
+          {!activo
+            ? "Gemas en pausa"
+            : lleno
+              ? `¡Llegaste a tu meta! S/ ${Number(montoMeta).toFixed(2)} de descuento al renovar`
+              : `Tu meta: ${tope} gemas = S/ ${Number(montoMeta).toFixed(2)} de descuento al renovar`}
+          {apartadas > 0 ? ` · ${apartadas} en curso` : ""}
+        </p>
+      ) : (
+        <p className="tz-gemrec-pie">
+          S/ {(recolectadas * valor).toFixed(2)} de S/ {(tope * valor).toFixed(2)}
+          {apartadas > 0 ? ` · ${apartadas} en curso` : ""}
+          {!activo ? " · gemas en pausa" : lleno ? " · ¡Llegaste a tu meta! Canjéalas al renovar" : ` · tu meta: ${tope} gemas`}
+        </p>
+      )}
     </div>
   );
 }

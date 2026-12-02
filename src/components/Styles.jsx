@@ -2966,6 +2966,7 @@ export default function Styles() {
         font-family: inherit;
         font-size: 12px;
       }
+      .tz-cierre-anuladas, .tz-cierre-anuladas strong { color: #ff8fa3; }
       .tz-plan-pago-confirmar { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--yellow); }
       .tz-receipt.tz-plan-pago-anulado .tz-receipt-row { text-decoration: line-through; }
       .tz-receipt .tz-plan-pago-ver { margin-top: 8px; }

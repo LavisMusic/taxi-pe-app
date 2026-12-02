@@ -12,8 +12,16 @@ import { ESTADO_RECARGA_APROBADO, ESTADO_RECARGA_PENDIENTE, ESTADO_RECARGA_RECHA
 // copia el paquete de `paquetes` (precio incluido) y rechaza la petición
 // con membresía vigente (migración 20261014170000).
 
-const CAMPOS =
+const CAMPOS_BASE =
   "id, conductor_id, paquete_id, paquete_nombre, tipo_item, creditos, dias_membresia, monto, metodo_pago, comprobante_url, estado, created_at, resuelto_at, gemas_usadas, gemas_monto";
+// tipo / credito: "Mejorar membresía" (20261220100000).
+const CAMPOS = `${CAMPOS_BASE}, tipo, credito`;
+// Lee con tipo/credito; sin la migración, sin esas columnas.
+async function leerPeticiones(armar) {
+  let r = await armar(CAMPOS);
+  if (r.error && /tipo|credito/.test(r.error.message || "")) r = await armar(CAMPOS_BASE);
+  return r;
+}
 
 // Lado conductor: su última petición (para mostrar "en revisión",
 // "aprobada" o "rechazada") y crear una nueva.
@@ -23,13 +31,15 @@ export function useMiRecargaConductor(conductorId) {
 
   const refresh = useCallback(async () => {
     if (!conductorId) return;
-    const { data } = await supabase
-      .from("peticiones_recarga_conductor")
-      .select(CAMPOS)
-      .eq("conductor_id", conductorId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const { data } = await leerPeticiones((campos) =>
+      supabase
+        .from("peticiones_recarga_conductor")
+        .select(campos)
+        .eq("conductor_id", conductorId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    );
     setUltima(data ?? null);
     setCargando(false);
   }, [conductorId]);
@@ -43,7 +53,7 @@ export function useMiRecargaConductor(conductorId) {
   );
 
   const crear = useCallback(
-    async ({ paquete, metodoPago, archivo, usarGemas = false, gemasTramo = null }) => {
+    async ({ paquete, metodoPago, archivo, usarGemas = false, gemasTramo = null, mejora = false }) => {
       const { valor, error: errSubida } = await subirComprobantePrivado(archivo, `comprobantes/${conductorId}`);
       if (errSubida) return { error: errSubida, message: "No se pudo subir el comprobante. Intenta de nuevo." };
       const { error } = await supabase.from("peticiones_recarga_conductor").insert({
@@ -55,6 +65,8 @@ export function useMiRecargaConductor(conductorId) {
         usar_gemas: !!usarGemas,
         // Tramo elegido en la píldora (gemas, fase 2).
         ...(usarGemas && gemasTramo ? { gemas_tramo: gemasTramo } : {}),
+        // Mejora: la base cobra la nueva menos el crédito (sin gemas).
+        ...(mejora ? { tipo: "mejora", usar_gemas: false } : {}),
       });
       if (error) {
         const message =
@@ -80,11 +92,13 @@ export function useRecargasConductorAdmin() {
   const [pendientes, setPendientes] = useState([]);
 
   const refresh = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("peticiones_recarga_conductor")
-      .select(CAMPOS)
-      .eq("estado", ESTADO_RECARGA_PENDIENTE)
-      .order("created_at", { ascending: true });
+    const { data, error } = await leerPeticiones((campos) =>
+      supabase
+        .from("peticiones_recarga_conductor")
+        .select(campos)
+        .eq("estado", ESTADO_RECARGA_PENDIENTE)
+        .order("created_at", { ascending: true })
+    );
     if (!error) setPendientes(data ?? []);
   }, []);
 
@@ -100,6 +114,17 @@ export function useRecargasConductorAdmin() {
       if (!conductor) return { error: new Error("No se encontró al conductor.") };
       const { url, error: errCopia } = await copiarComprobantePrivado(peticion.comprobante_url, `admin/${conductor.id}`);
       if (errCopia) return { error: errCopia, message: "No se pudo copiar el comprobante." };
+      // Mejora de membresía: la aprueba la base (venta + membresía nueva desde hoy).
+      if (peticion.tipo === "mejora") {
+        const { data, error: e } = await supabase.rpc("taxi_aprobar_mejora_conductor", {
+          p_peticion_id: peticion.id,
+          p_voucher_url: url || null,
+        });
+        if (e) return { error: e, message: e.message };
+        if (data?.estado !== "ok") return { error: new Error(data?.estado === "ya_resuelta" ? "Esa petición ya fue resuelta." : "No se pudo aprobar la mejora.") };
+        await refresh();
+        return { error: null, venta: data.venta || null };
+      }
       const r = await registrarRecarga({
         conductor,
         tipoItem: peticion.tipo_item,

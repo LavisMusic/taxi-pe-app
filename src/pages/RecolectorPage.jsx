@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X } from "lucide-react";
+import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X, BarChart3 } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import { useVentas } from "../hooks/useVentas";
@@ -122,16 +123,29 @@ export default function RecolectorPage() {
     leer();
     const t = setInterval(leer, 30000);
     window.addEventListener("tz-cupo-cambio", leer);
+    // Al volver a la pestaña y cuando el admin cambia su cuenta (aprobar,
+    // anular o corregir su membresia): al instante, sin esperar 30 s.
+    const alVolver = () => document.visibilityState === "visible" && leer();
+    document.addEventListener("visibilitychange", alVolver);
+    const uid = usuario?.id;
+    const canal = uid
+      ? supabase
+          .channel(`membresia-recolector-${uid}`)
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "usuarios", filter: `id=eq.${uid}` }, leer)
+          .subscribe()
+      : null;
     return () => {
       vigente = false;
       clearInterval(t);
       window.removeEventListener("tz-cupo-cambio", leer);
+      document.removeEventListener("visibilitychange", alVolver);
+      if (canal) supabase.removeChannel(canal);
     };
-  }, []);
+  }, [usuario?.id]);
   // Caja de gemas verdes del recolector (fase 3a).
   const [gemasRecolector, setGemasRecolector] = useState(null);
   // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
-  const { abrirMeta, modalMeta } = useMetaGemas({
+  const { abrirMeta, modalMeta, montoMeta } = useMetaGemas({
     rol: "recolector",
     cuentaId: usuario?.id,
     activo: !!gemasRecolector?.activo,
@@ -171,6 +185,16 @@ export default function RecolectorPage() {
   // Desplegable de venta registrada (imprimir / resumen / boleta / copiar).
   const [ventaPanel, setVentaPanel] = useState(null);
   const [autorecargaOpen, setAutorecargaOpen] = useState(false);
+  // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga.
+  const irA = useNavigate();
+  const ubicacion = useLocation();
+  const [mejoraMembresia, setMejoraMembresia] = useState(null); // { paqueteId, motivo }
+  useEffect(() => {
+    if (!ubicacion.state?.mejorar) return;
+    setMejoraMembresia({ paqueteId: ubicacion.state.paqueteId || null, motivo: ubicacion.state.motivo || "" });
+    irA(ubicacion.pathname, { replace: true, state: null });
+    setAutorecargaOpen(true);
+  }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turno de caja (en la base, ver useTurnoCaja): empieza al cerrar el
   // anterior y debe cerrarse a las 00:00 (hora de Perú). Si ya venció, el
@@ -184,11 +208,14 @@ export default function RecolectorPage() {
     obligatorio: turnoObligatorio,
     extender: extenderTurno,
     refresh: refreshTurno,
+    avisar: avisarTurno,
+    descartarAviso: descartarAvisoTurno,
   } = useTurnoCaja();
   const turnoInicio = turnoDesde ?? startOfTodayISO();
+  // Una vez por vencimiento: si lo cierra, no vuelve solo al regresar del dashboard.
   useEffect(() => {
-    if (turnoVencido) setCierreOpen(true);
-  }, [turnoVencido]);
+    if (avisarTurno) setCierreOpen(true);
+  }, [avisarTurno]);
   // Sin extensiones: el cierre queda encima y no se puede cerrar.
   const cierreVisible = cierreOpen || turnoObligatorio;
 
@@ -197,6 +224,9 @@ export default function RecolectorPage() {
   // nocturno) y el corte real es `turnoInicio`, no la medianoche.
   const ventasDelTurno = ventasVigentes.filter(
     (v) => v.recolector_id === usuario?.id && v.created_at && new Date(v.created_at) > new Date(turnoInicio)
+  );
+  const anuladasDelTurno = ventas.filter(
+    (v) => v.anulado && v.recolector_id === usuario?.id && new Date(v.anulado_at || v.created_at) > new Date(turnoInicio)
   );
   // Gastos operativos del turno = sus compras de créditos aprobadas en el
   // turno (si no compró, no hay gastos).
@@ -364,6 +394,7 @@ export default function RecolectorPage() {
                 apartadas={0}
                 tope={gemasRecolector.tope}
                 valor={Number(gemasRecolector.valor) || 0.1}
+                montoMeta={montoMeta}
                 activo={gemasRecolector.activo}
                 clave={usuario?.id ? `tz-gemrec-recolector-${usuario.id}` : null}
                 onMeta={abrirMeta}
@@ -409,6 +440,10 @@ export default function RecolectorPage() {
           <Wallet size={18} />
           Recargar
         </button>
+        <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => irA("/recolector/dashboard")}>
+          <BarChart3 size={18} />
+          Dashboard
+        </button>
         {/* Cerrar sesión: al final del pie. */}
         <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>
           <LogOut size={18} />
@@ -422,8 +457,11 @@ export default function RecolectorPage() {
           paquetes={paquetesRecolectores}
           glowPaquetes={glowPaquetesRecolectores}
           crearPeticion={crearAutorecarga}
+          mejorarA={mejoraMembresia?.paqueteId || null}
+          motivo={mejoraMembresia?.motivo || ""}
           onClose={() => {
             setAutorecargaOpen(false);
+            setMejoraMembresia(null);
             refreshUsuarios();
           }}
         />
@@ -464,13 +502,17 @@ export default function RecolectorPage() {
       {cierreVisible && (
         <CierreCajaModal
           ventasHoy={ventasDelTurno}
+          anuladasTurno={anuladasDelTurno}
           gastosHoy={gastosDelTurno}
           totalGastosHoy={totalGastosDelTurno}
           cierres={cierres}
           crearCierre={crearCierre}
           esAdmin={false}
           cajeroNombre={usuario?.nombre || "Recolector"}
-          onClose={() => setCierreOpen(false)}
+          onClose={() => {
+            if (turnoVencido) descartarAvisoTurno();
+            setCierreOpen(false);
+          }}
           onCerrado={refreshTurno}
           vencido={turnoVencido}
           extensiones={turnoExtensiones}
@@ -491,6 +533,7 @@ export default function RecolectorPage() {
           usuarios={usuarios}
           anular={anular}
           busyId={anulandoId}
+          pinDesde={25}
           onClose={() => setHistorialOpen(false)}
         />
       )}

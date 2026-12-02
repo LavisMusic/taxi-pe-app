@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   LogOut,
   Pencil,
@@ -298,6 +299,17 @@ export default function ConductorPage() {
   const [cambiandoDelivery, setCambiandoDelivery] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
   const [modalTurno, setModalTurno] = useState(null); // "cerrar" | "historial" | "estadisticas" | "recargar" | "meta"
+  // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga
+  // (y el botón "Dashboard" del pie lleva a /conductor/dashboard).
+  const irA = useNavigate();
+  const ubicacion = useLocation();
+  const [mejoraMembresia, setMejoraMembresia] = useState(null); // { paqueteId, motivo }
+  useEffect(() => {
+    if (!ubicacion.state?.mejorar) return;
+    setMejoraMembresia({ paqueteId: ubicacion.state.paqueteId || null, motivo: ubicacion.state.motivo || "" });
+    irA(ubicacion.pathname, { replace: true, state: null });
+    setModalTurno("recargar");
+  }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const turno = useTurnoConductor(conductor?.id);
   // Aviso de las 23:30 (migración 20261105130000): se abre solo "Cerrar
   // turno", con hasta 3 extensiones de 30 min. Nunca a mitad de una carrera
@@ -307,9 +319,11 @@ export default function ConductorPage() {
     extenderRpc: "taxi_extender_turno_conductor",
   });
   const enOperacion = enCarrera || repartiendo;
+  // Se abre solo una vez por vencimiento (si lo cierra, no vuelve al
+  // regresar de su dashboard); obligatorio, sigue encima.
   useEffect(() => {
-    if (avisoTurno.vencido && !enOperacion) setModalTurno("cerrar");
-  }, [avisoTurno.vencido, enOperacion]);
+    if (avisoTurno.avisar && !enOperacion) setModalTurno("cerrar");
+  }, [avisoTurno.avisar, enOperacion]);
   const cierreTurnoObligatorio = avisoTurno.obligatorio && !enOperacion;
   const { estadisticas, refrescar: refrescarEstadisticas } = useEstadisticasConductor(conductor?.id);
 
@@ -337,7 +351,7 @@ export default function ConductorPage() {
   // Gemas verdes que le pagaron los pasajeros (fase 2): caja con su tope.
   const [gemasCobradas, setGemasCobradas] = useState(null);
   // Meta de gemas (20261214100000): tarjeta "Mi meta" y explicación inicial.
-  const { abrirMeta, modalMeta } = useMetaGemas({
+  const { abrirMeta, modalMeta, montoMeta } = useMetaGemas({
     rol: "conductor",
     cuentaId: conductor?.id,
     activo: !!gemasCobradas?.activo,
@@ -672,6 +686,7 @@ export default function ConductorPage() {
                 apartadas={gemasCobradas.apartadas}
                 tope={gemasCobradas.tope}
                 valor={Number(gemasCobradas.valor) || 0.1}
+                montoMeta={montoMeta}
                 activo={gemasCobradas.activo}
                 clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
                 onMeta={abrirMeta}
@@ -846,8 +861,10 @@ export default function ConductorPage() {
           <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => setModalTurno("historial")}>
             <History size={14} /> Historial
           </button>
-          <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => setModalTurno("estadisticas")}>
-            <BarChart3 size={14} /> Estadísticas
+          {/* Fase 11: "Estadísticas" pasó a ser su dashboard (las de siempre
+              siguen gratis adentro). */}
+          <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => irA("/conductor/dashboard")}>
+            <BarChart3 size={14} /> Dashboard
           </button>
           <button className="tz-footer-btn tz-footer-btn-catalogo" onClick={() => setModalTurno("recargar")}>
             <Wallet size={14} /> Recargar
@@ -872,7 +889,10 @@ export default function ConductorPage() {
             refrescarEstadisticas();
             avisoTurno.refresh();
           }}
-          onClose={() => setModalTurno(null)}
+          onClose={() => {
+            if (avisoTurno.vencido) avisoTurno.descartarAviso();
+            setModalTurno(null);
+          }}
           vencido={avisoTurno.vencido && !enOperacion}
           extensiones={avisoTurno.extensiones}
           maxExtensiones={avisoTurno.maxExtensiones}
@@ -893,7 +913,15 @@ export default function ConductorPage() {
         <EstadisticasModal conductorId={conductor.id} onClose={() => setModalTurno(null)} />
       )}
       {modalTurno === "recargar" && conductor && (
-        <RecargarConductorModal conductor={conductor} onClose={() => setModalTurno(null)} />
+        <RecargarConductorModal
+          conductor={conductor}
+          mejorarA={mejoraMembresia?.paqueteId || null}
+          motivo={mejoraMembresia?.motivo || ""}
+          onClose={() => {
+            setModalTurno(null);
+            setMejoraMembresia(null);
+          }}
+        />
       )}
       {modalTurno === "meta" && conductor && (
         <MetaDiaModal

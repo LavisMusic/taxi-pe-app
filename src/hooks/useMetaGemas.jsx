@@ -10,6 +10,24 @@ import MetaGemasModal from "../components/MetaGemasModal";
 // menos (o está en días de gracia), el modal muestra "Canjear mis gemas".
 export function useMetaGemas({ rol, cuentaId, activo, onCanjear, diasCanje = 3 }) {
   const [modo, setModo] = useState(null); // "ver" | "intro" | null
+  // Descuento (S/) del tramo de su meta, para la tarjeta de gemas.
+  const [montoMeta, setMontoMeta] = useState(null);
+  useEffect(() => {
+    if (!cuentaId || !activo) return undefined;
+    let vigente = true;
+    const leer = () =>
+      supabase.rpc("taxi_gemas_meta", { p_rol: rol }).then(({ data, error }) => {
+        if (!vigente) return;
+        const t = !error && data ? (data.tramos || []).find((x) => Number(x.gemas) === Number(data.meta)) : null;
+        setMontoMeta(t ? Number(t.monto) : null);
+      });
+    leer();
+    window.addEventListener("tz-gemas-cambio", leer);
+    return () => {
+      vigente = false;
+      window.removeEventListener("tz-gemas-cambio", leer);
+    };
+  }, [rol, cuentaId, activo]);
   const clave = cuentaId ? `tz-meta-gemas-intro-${rol}-${cuentaId}` : null;
 
   useEffect(() => {
@@ -64,5 +82,5 @@ export function useMetaGemas({ rol, cuentaId, activo, onCanjear, diasCanje = 3 }
     />
   ) : null;
 
-  return { abrirMeta: () => setModo("ver"), modalMeta };
+  return { abrirMeta: () => setModo("ver"), modalMeta, montoMeta };
 }

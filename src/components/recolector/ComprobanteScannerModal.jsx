@@ -103,7 +103,11 @@ export default function ComprobanteScannerModal({ precioEsperado, onConfirm, onC
   // Restricción de Recolector: el `blob` capturado vive solo acá adentro
   // — se le pasa al OCR y se descarta apenas termina, nunca se sube a
   // ningún lado. Sin `Promise.all` con un upload (ya no hay ninguno).
+  // La foto leida: se entrega en onConfirm({ archivo }) por si quien abrio
+  // el lector la quiere guardar (la autorecarga del recolector la sube).
+  const fotoRef = useRef(null);
   const processImage = async (blob) => {
+    fotoRef.current = blob;
     setView("processing");
     setOcrError("");
     try {
@@ -278,7 +282,7 @@ export default function ComprobanteScannerModal({ precioEsperado, onConfirm, onC
                 <button
                   type="button"
                   className="tz-btn-solido-verde tz-image-manager-btn"
-                  onClick={() => onConfirm({ opId: opId.trim(), fecha, hora })}
+                  onClick={() => onConfirm({ opId: opId.trim(), fecha, hora, archivo: fotoRef.current })}
                   disabled={
                     !opId.trim() || (precioEsperado > 0 && Number(montoVerificado) !== Number(precioEsperado))
                   }

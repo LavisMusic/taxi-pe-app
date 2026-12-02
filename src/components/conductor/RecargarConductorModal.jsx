@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { X, Wallet, Loader2, Check, Clock, XCircle } from "lucide-react";
+import { X, Wallet, Loader2, Check, Clock, XCircle, Rocket } from "lucide-react";
+import { membresiasMayores } from "../../lib/mejoraMembresia";
+import { useCotizacionMejora, DesgloseMejora, ESTILO_MEJORA } from "../MejoraMembresia";
 import { formatSoles, formatDate } from "../../utils/format";
 import {
   TIPO_ITEM_MEMBRESIA,
@@ -32,11 +34,15 @@ const METODOS = [
   { key: METODO_PAGO_OTROS, label: "Otros" },
 ];
 
-export default function RecargarConductorModal({ conductor, onClose }) {
+// `mejorarA` (paquete) + `motivo`: viene de "Mejorar membresía" (dashboard).
+// Con la membresía vigente, la mejora paga la nueva menos el crédito de los
+// días no usados (igual que Caja); sin ella, es la recarga de siempre con
+// esa membresía ya elegida.
+export default function RecargarConductorModal({ conductor, onClose, mejorarA = null, motivo = "" }) {
   const { paquetes } = usePaquetes();
   const { ultima, pendiente, cargando, crear } = useMiRecargaConductor(conductor.id);
   const [tipo, setTipo] = useState(TIPO_ITEM_MEMBRESIA);
-  const [paqueteId, setPaqueteId] = useState("");
+  const [paqueteId, setPaqueteId] = useState(mejorarA ? String(mejorarA) : "");
   const [metodo, setMetodo] = useState("");
   const [archivo, setArchivo] = useState(null);
   const [preview, setPreview] = useState("");
@@ -47,8 +53,14 @@ export default function RecargarConductorModal({ conductor, onClose }) {
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
   const vigente = conductor.vencimiento_suscripcion && new Date(conductor.vencimiento_suscripcion) > new Date();
-  const activos = paquetes.filter((p) => p.activo !== false && p.tipo_item === tipo);
+  // Mejorar membresía: con la vigente, a una que cuesta más por día.
+  const [quiereMejorar, setQuiereMejorar] = useState(!!mejorarA);
+  const modoMejora = !!vigente && quiereMejorar;
+  const actual = paquetes.find((p) => String(p.id) === String(conductor.membresia_paquete_id)) || null;
+  const mayores = membresiasMayores(paquetes, conductor.membresia_paquete_id);
+  const activos = modoMejora ? mayores : paquetes.filter((p) => p.activo !== false && p.tipo_item === tipo);
   const paquete = activos.find((p) => String(p.id) === String(paqueteId)) || null;
+  const { cot, cargando: cotizando } = useCotizacionMejora("conductor", modoMejora ? paquete?.id : null, modoMejora);
 
   // Fase 3a: canjear sus gemas verdes cobradas (solo membresía), encendido
   // por defecto. La base aparta las gemas al enviar y descuenta el monto.
@@ -58,7 +70,7 @@ export default function RecargarConductorModal({ conductor, onClose }) {
   useEffect(() => {
     setCanje(null);
     setTramo(null);
-    if (!paquete || paquete.tipo_item !== TIPO_ITEM_MEMBRESIA) return undefined;
+    if (!paquete || paquete.tipo_item !== TIPO_ITEM_MEMBRESIA || modoMejora) return undefined;
     let vigente = true;
     supabase
       .rpc("taxi_gemas_canje_conductor", { p_conductor_id: conductor.id, p_paquete_id: String(paquete.id) })
@@ -73,8 +85,12 @@ export default function RecargarConductorModal({ conductor, onClose }) {
     };
   }, [paquete?.id, paquete?.tipo_item, conductor.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const canjeActual = canjeElegido(canje, tramo);
-  const descuentoGemas = usarGemas && canjeActual.n > 0 ? canjeActual.monto : 0;
-  const montoAPagar = paquete ? Math.max(Math.round((Number(paquete.precio) - descuentoGemas) * 100) / 100, 0) : 0;
+  const descuentoGemas = !modoMejora && usarGemas && canjeActual.n > 0 ? canjeActual.monto : 0;
+  const montoAPagar = modoMejora
+    ? Number(cot?.monto) || 0
+    : paquete
+      ? Math.max(Math.round((Number(paquete.precio) - descuentoGemas) * 100) / 100, 0)
+      : 0;
 
   const elegirArchivo = (e) => {
     const f = e.target.files?.[0];
@@ -90,6 +106,7 @@ export default function RecargarConductorModal({ conductor, onClose }) {
     if (!paquete) return setError("Elige un paquete.");
     if (!metodo) return setError("Elige cómo pagaste.");
     if (!archivo) return setError("Toma la foto o adjunta tu comprobante.");
+    if (modoMejora && !(Number(cot?.monto) > 0)) return setError(cot?.error || "Espera a que se calcule la mejora.");
     setEnviando(true);
     const r = await crear({
       paquete,
@@ -97,6 +114,7 @@ export default function RecargarConductorModal({ conductor, onClose }) {
       archivo,
       usarGemas: descuentoGemas > 0,
       gemasTramo: descuentoGemas > 0 ? canjeActual.indice : null,
+      mejora: modoMejora,
     });
     setEnviando(false);
     if (r.error) return setError(r.message);
@@ -123,6 +141,7 @@ export default function RecargarConductorModal({ conductor, onClose }) {
         </span>
         <h3 className="tz-recarga-bloqueada">Solicitud en revisión</h3>
         <p className="tz-stock-editor-sub">
+          {pendiente.tipo === "mejora" ? "Mejora a " : ""}
           {pendiente.paquete_nombre} · {formatSoles(pendiente.monto)} · enviada el {formatDate(pendiente.created_at)}.
           {Number(pendiente.gemas_usadas) > 0 && (
             <>
@@ -135,7 +154,7 @@ export default function RecargarConductorModal({ conductor, onClose }) {
         </p>
       </div>
     );
-  } else if (vigente) {
+  } else if (vigente && !modoMejora) {
     contenido = (
       <div className="tz-renovar-estado">
         <span className="tz-renovar-estado-icono">
@@ -147,6 +166,11 @@ export default function RecargarConductorModal({ conductor, onClose }) {
           hasta el {formatDate(conductor.vencimiento_suscripcion)}
         </h3>
         <p className="tz-stock-editor-sub">Podrás renovar tu membresía cuando termine.</p>
+        {mayores.length > 0 && (
+          <button type="button" className="tz-mejora-btn" onClick={() => setQuiereMejorar(true)}>
+            <Rocket size={16} /> Mejorar mi membresía
+          </button>
+        )}
       </div>
     );
   } else {
@@ -160,22 +184,28 @@ export default function RecargarConductorModal({ conductor, onClose }) {
         {ultima?.estado === ESTADO_RECARGA_APROBADO && (
           <p className="tz-success">Tu última solicitud ({ultima.paquete_nombre}) fue aprobada.</p>
         )}
-        <label className="tz-field-label">1. Elige tu membresía</label>
+        {modoMejora && motivo && <p className="tz-mejora-motivo">{motivo}</p>}
+        <label className="tz-field-label">{modoMejora ? "1. Elige tu nueva membresía" : "1. Elige tu membresía"}</label>
         {/* Mismo selector que la renovación del negocio y el recolector
             (TarjetasPlanes.jsx): píldora "Por mes | Por año" y tarjetas. */}
         <TarjetasPlanes
           items={itemsDeMembresias(activos, (p) => `${p.dias_membresia} días`)}
           seleccionado={paqueteId}
           onElegir={(id) => setPaqueteId(String(id))}
-          vacio={<p className="tz-stock-editor-sub">No hay membresías disponibles por ahora.</p>}
+          vacio={
+            <p className="tz-stock-editor-sub">
+              {modoMejora ? "Ya tienes la membresía más alta." : "No hay membresías disponibles por ahora."}
+            </p>
+          }
         />
+        {modoMejora && paquete && <DesgloseMejora cot={cot} cargando={cotizando} actualNombre={actual?.nombre} />}
         {paquete?.descripcion && (
           <p className="tz-camera-note" style={{ margin: "6px 0 0" }}>
             {paquete.descripcion}
           </p>
         )}
 
-        {paquete && (
+        {paquete && !modoMejora && (
           <CanjeGemas
             color="verde"
             canje={canje}
@@ -188,8 +218,8 @@ export default function RecargarConductorModal({ conductor, onClose }) {
           />
         )}
 
-        {/* Paso 2 recién con una membresía elegida. */}
-        {paquete && (
+        {/* Paso 2 recién con una membresía elegida (y, en la mejora, cotizada). */}
+        {paquete && (!modoMejora || Number(cot?.monto) > 0) && (
           <div className="tz-paso" key={paqueteId}>
             <label className="tz-field-label" style={{ marginTop: 12 }}>
               2. ¿Cómo pagas?
@@ -252,8 +282,9 @@ export default function RecargarConductorModal({ conductor, onClose }) {
           <X size={18} />
         </button>
         <div className="tz-payment-modal">
+          <style>{ESTILO_MEJORA}</style>
           <h2>
-            <Wallet size={17} /> Recargar
+            {modoMejora ? <Rocket size={17} /> : <Wallet size={17} />} {modoMejora ? "Mejorar membresía" : "Recargar"}
           </h2>
           {contenido}
         </div>

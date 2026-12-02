@@ -266,15 +266,19 @@ export default function AdminDashboardPage() {
     obligatorio: turnoObligatorio,
     extender: extenderTurno,
     refresh: refreshTurno,
+    avisar: avisarTurno,
+    descartarAviso: descartarAvisoTurno,
   } = useTurnoCaja();
+  // Una vez por vencimiento: si lo cierra, no vuelve solo al regresar del dashboard.
   useEffect(() => {
-    if (turnoVencido) setCierreOpen(true);
-  }, [turnoVencido]);
+    if (avisarTurno) setCierreOpen(true);
+  }, [avisarTurno]);
   // Sin extensiones: el cierre queda encima y no se puede cerrar.
   const cierreVisible = cierreOpen || turnoObligatorio;
   const inicioTurno = turnoDesde ? new Date(turnoDesde) : null;
   const enTurno = (fecha) => !inicioTurno || (fecha && new Date(fecha) > inicioTurno);
   const ventasTurnoAdmin = ventasVigentes.filter((v) => !v.recolector_id && enTurno(v.created_at));
+  const anuladasTurnoAdmin = ventas.filter((v) => v.anulado && !v.recolector_id && enTurno(v.anulado_at || v.created_at));
   const gastosTurnoAdmin = gastos.filter((g) => enTurno(g.created_at));
   const totalGastosTurnoAdmin = gastosTurnoAdmin.reduce((sum, g) => sum + Number(g.monto || 0), 0);
   const [membresiasOpen, setMembresiasOpen] = useState(false);
@@ -666,13 +670,17 @@ export default function AdminDashboardPage() {
       {cierreVisible && (
         <CierreCajaModal
           ventasHoy={ventasTurnoAdmin}
+          anuladasTurno={anuladasTurnoAdmin}
           gastosHoy={gastosTurnoAdmin}
           totalGastosHoy={totalGastosTurnoAdmin}
           cierres={cierres}
           crearCierre={crearCierre}
           esAdmin
           cajeroNombre="Admin"
-          onClose={() => setCierreOpen(false)}
+          onClose={() => {
+            if (turnoVencido) descartarAvisoTurno();
+            setCierreOpen(false);
+          }}
           onCerrado={refreshTurno}
           vencido={turnoVencido}
           extensiones={turnoExtensiones}

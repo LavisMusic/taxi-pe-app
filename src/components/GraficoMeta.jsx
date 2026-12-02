@@ -103,22 +103,29 @@ export default function GraficoMeta({ color = "celeste", desde, vence, inicio = 
       .filter(([t]) => Number.isFinite(t))
       .sort((a, b) => a[0] - b[0]);
     const tieneN = Number(tiene) || 0;
-    // Sin historial en el periodo (gemas de antes o cargadas a mano): una
-    // pendiente suave desde 0 hasta lo que tiene hoy.
-    if (!dias.some(([, n]) => n > 0)) {
-      const pts = [];
-      for (let i = 0; i <= 6; i++) {
-        const f = i / 6;
-        const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
-        pts.push([t0 + (hoy - t0) * f, tieneN * e]);
-      }
-      return pts;
-    }
-    let g = Math.max(0, Number(inicio) || 0);
-    const pts = [[t0, g]];
-    for (const [t, n] of dias) {
-      g += n;
-      if (t > pts[pts.length - 1][0] + DIA / 4 && t < hoy - DIA / 4) pts.push([t, g]);
+    // Las gemas sin historial en el periodo (de periodos anteriores o
+    // cargadas a mano) no se dibujan como una línea plana arriba: suben con
+    // una pendiente suave a lo largo del periodo, y las del historial se
+    // suman en su día. Siempre termina en lo que tiene hoy.
+    const real = dias.reduce((a, [, n]) => a + Math.max(0, n), 0);
+    const base = Math.max(0, tieneN - real); // = inicio cuando el historial cuadra
+    const suave = (f) => (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2);
+    const valor = (t) => {
+      const f = Math.min(1, Math.max(0, (t - t0) / Math.max(hoy - t0, 1)));
+      let g = base * suave(f);
+      for (const [td, n] of dias) if (td <= t) g += Math.max(0, n);
+      return g;
+    };
+    const tiempos = [];
+    for (let i = 0; i <= 6; i++) tiempos.push(t0 + ((hoy - t0) * i) / 6);
+    for (const [t] of dias) if (t > t0 && t < hoy) tiempos.push(t);
+    tiempos.sort((a, b) => a - b);
+    const pts = [];
+    for (const t of tiempos) {
+      // Puntos muy juntos (menos de 6 h) se juntan en uno.
+      if (pts.length && t - pts[pts.length - 1][0] < DIA / 4 && t < hoy) continue;
+      if (pts.length && t >= hoy) break;
+      pts.push([t, valor(t)]);
     }
     pts.push([hoy, tieneN]);
     return pts;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { History, Ban, AlertTriangle, X, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { formatSoles, formatDate, formatTime } from "../../utils/format";
+import ConfirmarAnulacion from "./ConfirmarAnulacion";
 import { METODOS_PAGO, TIPO_ITEM_MEMBRESIA } from "../../lib/taxiEnums";
 
 // Historial de ventas — mismo diseño que el Historial de ventas del
@@ -28,7 +29,8 @@ const normalizar = (t) =>
     .replace(/[̀-ͯ]/g, "");
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
-export default function HistorialVentasModal({ ventas, conductores, usuarios, anular, busyId, onClose, puedeAnular = true }) {
+// pinDesde: el recolector confirma con su PIN las ventas de más de ese monto.
+export default function HistorialVentasModal({ ventas, conductores, usuarios, anular, busyId, onClose, puedeAnular = true, pinDesde = null }) {
   const hoy = new Date();
   const [anio, setAnio] = useState(hoy.getFullYear());
   const [mes, setMes] = useState(hoy.getMonth());
@@ -59,7 +61,11 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
     if (filtro === "anuladas" && !v.anulado) return false;
     const q = normalizar(busqueda.trim());
     if (!q) return true;
-    const nombre = v.cliente_id ? usuariosById.get(v.cliente_id)?.nombre : conductoresById.get(v.conductor_id)?.nombre;
+    const nombre = v.cliente_id
+      ? usuariosById.get(v.cliente_id)?.nombre
+      : v.recolector_comprador
+        ? usuariosById.get(v.recolector_comprador)?.nombre
+        : conductoresById.get(v.conductor_id)?.nombre;
     return normalizar([v.codigo_venta, nombre, v.detalle, v.metodo_pago].join(" ")).includes(q);
   });
 
@@ -71,10 +77,13 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
   const esMesActual = anio === hoy.getFullYear() && mes === hoy.getMonth();
   const labelMetodo = (key) => METODOS_PAGO.find((m) => m.key === key)?.label ?? key;
 
-  const handleAnular = async (venta) => {
+  const handleAnular = async (venta, datos) => {
     const conductor = conductoresById.get(venta.conductor_id);
     const cliente = usuariosById.get(venta.cliente_id);
-    const { error, message, eraFiado, fiadoEncontrado } = await anular(venta, conductor, cliente);
+    const r = await anular(venta, conductor, cliente, datos);
+    const { error, message, eraFiado, fiadoEncontrado, estado } = r;
+    // Motivo o PIN que corregir: el panel sigue abierto y lo muestra.
+    if (error && ["falta_motivo", "pide_pin", "pin_incorrecto", "pin_bloqueado"].includes(estado)) return { estado, message };
     setConfirmandoId(null);
     if (error) {
       setAviso(message || "No se pudo anular la venta.");
@@ -85,6 +94,7 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
         } y ajústala a mano.`
       );
     }
+    return {};
   };
 
   return (
@@ -157,6 +167,9 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
               const conductor = conductoresById.get(v.conductor_id);
               const cliente = usuariosById.get(v.cliente_id);
               const esVentaCliente = !!v.cliente_id;
+              // Membresía que compró un recolector (la vende el admin).
+              const compraRecolector = v.tipo_item === "membresia_recolector";
+              const comprador = compraRecolector ? usuariosById.get(v.recolector_comprador) : null;
               const recolector = usuariosById.get(v.recolector_id);
               const confirmando = confirmandoId === v.id;
               const esMembresia = v.tipo_item === TIPO_ITEM_MEMBRESIA;
@@ -172,18 +185,22 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                   <div className="tz-receipt-row">
                     <span>
                       <strong>
-                        {esVentaCliente ? (cliente?.nombre ?? "Cliente eliminado") : (conductor?.nombre ?? "Conductor eliminado")}
+                        {compraRecolector
+                          ? (comprador?.nombre ?? "Recolector")
+                          : esVentaCliente
+                            ? (cliente?.nombre ?? "Cliente eliminado")
+                            : (conductor?.nombre ?? "Conductor eliminado")}
                       </strong>{" "}
-                      · {esVentaCliente ? "Cliente" : "Conductor"}
+                      · {compraRecolector ? "Recolector" : esVentaCliente ? "Cliente" : "Conductor"}
                     </span>
                   </div>
                   <div className="tz-receipt-row">
-                    <span>{v.detalle || (esMembresia ? "Membresía" : "Créditos")}</span>
+                    <span>{v.detalle || (esMembresia || compraRecolector ? "Membresía" : "Créditos")}</span>
                     <strong>{formatSoles(v.monto)}</strong>
                   </div>
                   <div className="tz-receipt-row tz-plan-pagos-nota">
-                    <span>Recolector</span>
-                    <span>{recolector?.nombre ?? "Admin"}</span>
+                    <span>{compraRecolector ? "Vendió" : "Recolector"}</span>
+                    <span>{compraRecolector ? "Admin" : (recolector?.nombre ?? "Admin")}</span>
                   </div>
                   <div className="tz-receipt-divider" />
                   <div className="tz-receipt-row tz-receipt-total">
@@ -197,24 +214,26 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                     </button>
                   )}
                   {v.anulado ? (
-                    <p className="tz-tag tz-tag-danger" style={{ marginTop: 10, textAlign: "center" }}>
-                      Anulada
-                    </p>
+                    <>
+                      <p className="tz-tag tz-tag-danger" style={{ marginTop: 10, textAlign: "center" }}>
+                        Anulada
+                      </p>
+                      {(v.anulado_motivo || v.anulado_por_nombre) && (
+                        <p className="tz-plan-pagos-nota" style={{ margin: "6px 0 0", textAlign: "center", fontSize: 12 }}>
+                          {v.anulado_por_nombre ? `${v.anulado_por_nombre}` : ""}
+                          {v.anulado_at ? ` · ${formatDate(v.anulado_at)} ${formatTime(v.anulado_at)}` : ""}
+                          {v.anulado_motivo ? ` · «${v.anulado_motivo}»` : ""}
+                        </p>
+                      )}
+                    </>
                   ) : !puedeAnular ? null : confirmando ? (
-                    <div className="tz-plan-pago-confirmar" style={{ marginTop: 10 }}>
-                      ¿Anular? Se revierte el saldo.
-                      <button
-                        type="button"
-                        className="tz-cliente-action-btn tz-cliente-action-deuda"
-                        disabled={busyId === v.id}
-                        onClick={() => handleAnular(v)}
-                      >
-                        <Ban size={13} /> Anular
-                      </button>
-                      <button type="button" className="tz-cliente-action-btn" onClick={() => setConfirmandoId(null)}>
-                        Cancelar
-                      </button>
-                    </div>
+                    <ConfirmarAnulacion
+                      texto={compraRecolector ? "¿Anular? Vuelve su membresía anterior y sus gemas." : "¿Anular? Se revierte el saldo."}
+                      pedirPin={pinDesde != null && Number(v.monto) > pinDesde}
+                      busy={busyId === v.id}
+                      onConfirmar={(datos) => handleAnular(v, datos)}
+                      onCancelar={() => setConfirmandoId(null)}
+                    />
                   ) : (
                     <div className="tz-cliente-actions" style={{ marginTop: 10 }}>
                       <button

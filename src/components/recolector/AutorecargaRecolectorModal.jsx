@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Wallet, X, Loader2, Camera, RotateCcw } from "lucide-react";
+import { Wallet, X, Loader2, Camera, RotateCcw, Rocket } from "lucide-react";
+import { membresiasMayores } from "../../lib/mejoraMembresia";
+import { useCotizacionMejora, DesgloseMejora, ESTILO_MEJORA } from "../MejoraMembresia";
 import BotonPegarComprobante from "../BotonPegarComprobante";
 import ComprobanteScannerModal from "./ComprobanteScannerModal";
 import { formatSoles } from "../../utils/format";
@@ -19,8 +21,11 @@ const METODOS_AUTORECARGA = METODOS_PAGO.filter((m) => m.key !== METODO_PAGO_EFE
 // pendiente que el Admin aprueba en el Centro de Peticiones. Puede
 // comprar cuando su membresía venció o se le acabó el cupo (empieza un
 // periodo nuevo). Canjea sus gemas verdes, encendido por defecto.
-export default function AutorecargaRecolectorModal({ recolector, paquetes, glowPaquetes = false, crearPeticion, onClose }) {
-  const [paqueteId, setPaqueteId] = useState("");
+// `mejorarA` + `motivo`: "Mejorar membresía" (dashboard). Con la membresía
+// vigente, paga la nueva menos el crédito de los días no usados (igual que
+// Caja), sin gemas.
+export default function AutorecargaRecolectorModal({ recolector, paquetes, glowPaquetes = false, crearPeticion, onClose, mejorarA = null, motivo = "" }) {
+  const [paqueteId, setPaqueteId] = useState(mejorarA ? String(mejorarA) : "");
   const [metodoPago, setMetodoPago] = useState("");
   const [comprobante, setComprobante] = useState(null);
   // El botón de comprobante aparece después de copiar el número (+8 s).
@@ -31,15 +36,21 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
   const [successMsg, setSuccessMsg] = useState("");
   const contacto = useContactoPlataforma();
 
-  const paquetesActivos = paquetes.filter((p) => p.tipo_item === TIPO_ITEM_MEMBRESIA && p.activo !== false);
+  const vigente = !!recolector?.membresia_vencimiento && new Date(recolector.membresia_vencimiento) > new Date();
+  const [quiereMejorar, setQuiereMejorar] = useState(!!mejorarA);
+  const modoMejora = vigente && quiereMejorar;
+  const actual = paquetes.find((p) => String(p.id) === String(recolector?.membresia_paquete_id)) || null;
+  const mayores = membresiasMayores(paquetes, recolector?.membresia_paquete_id);
+  const paquetesActivos = modoMejora ? mayores : paquetes.filter((p) => p.tipo_item === TIPO_ITEM_MEMBRESIA && p.activo !== false);
   const paquete = paquetesActivos.find((p) => String(p.id) === String(paqueteId)) || null;
+  const { cot, cargando: cotizando } = useCotizacionMejora("recolector", modoMejora ? paquete?.id : null, modoMejora);
 
   // Canje de gemas (y si ya puede comprar).
   const [canje, setCanje] = useState(null);
   const [usarGemas, setUsarGemas] = useState(true);
   useEffect(() => {
     setCanje(null);
-    if (!paquete || !recolector?.id) return undefined;
+    if (!paquete || !recolector?.id || modoMejora) return undefined;
     let vigente = true;
     supabase
       .rpc("taxi_gemas_canje_recolector", { p_recolector_id: recolector.id, p_paquete_id: String(paquete.id) })
@@ -52,8 +63,12 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
   }, [paquete?.id, recolector?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tramo, setTramo] = useState(null);
   const canjeActual = canjeElegido(canje, tramo);
-  const descuento = usarGemas && canjeActual.n > 0 ? canjeActual.monto : 0;
-  const aPagar = paquete ? Math.max(Math.round((Number(paquete.precio) - descuento) * 100) / 100, 0) : 0;
+  const descuento = !modoMejora && usarGemas && canjeActual.n > 0 ? canjeActual.monto : 0;
+  const aPagar = modoMejora
+    ? Number(cot?.monto) || 0
+    : paquete
+      ? Math.max(Math.round((Number(paquete.precio) - descuento) * 100) / 100, 0)
+      : 0;
   // ¿Ya puede comprar? Se consulta al abrir (con la primera membresía): con
   // una vigente y con cupo no se muestran las opciones ni se puede seguir.
   const [bloqueo, setBloqueo] = useState(null); // null = consultando
@@ -73,7 +88,7 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
       vivo = false;
     };
   }, [primeraId, recolector?.id]);
-  const noPuede = bloqueo === true || (canje && canje.puede === false);
+  const noPuede = !modoMejora && (bloqueo === true || (canje && canje.puede === false));
   // Imagen pegada: va directo al lector del comprobante.
   const [archivoPegado, setArchivoPegado] = useState(null);
 
@@ -89,15 +104,18 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
     if (noPuede) return setError("Tu membresía sigue vigente y con cupo.");
     if (!metodoPago) return setError("Elige cómo vas a pagar.");
     if (!comprobante) return setError("Escanea el comprobante antes de enviar la solicitud.");
+    if (modoMejora && !(Number(cot?.monto) > 0)) return setError(cot?.error || "Espera a que se calcule la mejora.");
     setSaving(true);
     const { error: submitError } = await crearPeticion({
       recolector,
       paquete,
       metodoPago,
       comprobanteUrl: comprobante.voucherUrl,
+      archivo: comprobante.archivo || null,
       usarGemas: descuento > 0,
       gemasTramo: descuento > 0 ? canjeActual.indice : null,
       autoAprobar: false,
+      mejora: modoMejora,
     });
     setSaving(false);
     if (submitError) {
@@ -122,33 +140,48 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
           <X size={18} />
         </button>
         <div className="tz-payment-modal">
+          <style>{ESTILO_MEJORA}</style>
           <h2>
-            <Wallet size={17} /> Mi membresía
+            {modoMejora ? <Rocket size={17} /> : <Wallet size={17} />} {modoMejora ? "Mejorar membresía" : "Mi membresía"}
           </h2>
+          {modoMejora && motivo && <p className="tz-mejora-motivo">{motivo}</p>}
 
-          <label className="tz-field-label">1. Elige tu membresía</label>
+          <label className="tz-field-label">{modoMejora ? "1. Elige tu nueva membresía" : "1. Elige tu membresía"}</label>
           {/* Mismo selector que la renovación del negocio y el conductor
               (TarjetasPlanes.jsx): píldora "Por mes | Por año" y tarjetas. */}
-          {bloqueo === false && !noPuede && (
+          {(modoMejora || (bloqueo === false && !noPuede)) && (
             <TarjetasPlanes
               items={itemsDeMembresias(paquetesActivos, (p) => `${p.dias_membresia} días · ${p.cupo_conductores || 0} conductores`)}
               seleccionado={paqueteId}
               onElegir={(id) => setPaqueteId(String(id))}
-              vacio={<p className="tz-stock-editor-sub">Ninguna membresía configurada todavía.</p>}
+              vacio={
+                <p className="tz-stock-editor-sub">
+                  {modoMejora ? "Ya tienes la membresía más alta." : "Ninguna membresía configurada todavía."}
+                </p>
+              }
             />
           )}
+          {modoMejora && paquete && <DesgloseMejora cot={cot} cargando={cotizando} actualNombre={actual?.nombre} />}
           {glowPaquetes && (
             <p className="tz-camera-note" style={{ margin: "4px 0 0", color: "var(--pink)" }}>
               ✨ El Admin actualizó el catálogo — revisa las opciones.
             </p>
           )}
           {noPuede && (
-            <p className="tz-error">Tu membresía sigue vigente y con cupo: podrás comprar otra cuando se te acabe el cupo o venza.</p>
+            <>
+              <p className="tz-error">Tu membresía sigue vigente y con cupo: podrás comprar otra cuando se te acabe el cupo o venza.</p>
+              {vigente && mayores.length > 0 && (
+                <button type="button" className="tz-mejora-btn" style={{ display: "flex" }} onClick={() => setQuiereMejorar(true)}>
+                  <Rocket size={16} /> Mejorar mi membresía
+                </button>
+              )}
+            </>
           )}
 
           {/* Paso 2 recién con una membresía elegida (y si puede comprar). */}
-          {paquete && !noPuede && (
+          {paquete && !noPuede && (!modoMejora || Number(cot?.monto) > 0) && (
             <div className="tz-paso" key={paqueteId}>
+              {!modoMejora && (
               <CanjeGemas
                 color="verde"
                 canje={canje}
@@ -159,6 +192,7 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
                 onTramo={setTramo}
                 plan={{ nombre: paquete.nombre, lista: paquete.precio_base }}
               />
+              )}
 
               <label className="tz-field-label" style={{ marginTop: 12 }}>
                 2. ¿Cómo vas a pagar?
