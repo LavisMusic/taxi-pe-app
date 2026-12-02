@@ -299,7 +299,8 @@ export default function ConductorPage() {
   const [cambiandoDelivery, setCambiandoDelivery] = useState(false);
   const [deliveryError, setDeliveryError] = useState("");
   const [modalTurno, setModalTurno] = useState(null); // "cerrar" | "historial" | "estadisticas" | "recargar" | "meta"
-  // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga.
+  // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga
+  // (y el botón "Dashboard" del pie lleva a /conductor/dashboard).
   const irA = useNavigate();
   const ubicacion = useLocation();
   useEffect(() => {
