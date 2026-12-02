@@ -319,9 +319,11 @@ export default function ConductorPage() {
     extenderRpc: "taxi_extender_turno_conductor",
   });
   const enOperacion = enCarrera || repartiendo;
+  // Se abre solo una vez por vencimiento (si lo cierra, no vuelve al
+  // regresar de su dashboard); obligatorio, sigue encima.
   useEffect(() => {
-    if (avisoTurno.vencido && !enOperacion) setModalTurno("cerrar");
-  }, [avisoTurno.vencido, enOperacion]);
+    if (avisoTurno.avisar && !enOperacion) setModalTurno("cerrar");
+  }, [avisoTurno.avisar, enOperacion]);
   const cierreTurnoObligatorio = avisoTurno.obligatorio && !enOperacion;
   const { estadisticas, refrescar: refrescarEstadisticas } = useEstadisticasConductor(conductor?.id);
 
@@ -887,7 +889,10 @@ export default function ConductorPage() {
             refrescarEstadisticas();
             avisoTurno.refresh();
           }}
-          onClose={() => setModalTurno(null)}
+          onClose={() => {
+            if (avisoTurno.vencido) avisoTurno.descartarAviso();
+            setModalTurno(null);
+          }}
           vencido={avisoTurno.vencido && !enOperacion}
           extensiones={avisoTurno.extensiones}
           maxExtensiones={avisoTurno.maxExtensiones}

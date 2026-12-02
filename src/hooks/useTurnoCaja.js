@@ -55,7 +55,32 @@ export function useTurnoCaja({ estadoRpc = "taxi_estado_caja", extenderRpc = "ta
   const maxExtensiones = estado?.max_extensiones ?? 0;
   const obligatorio = vencido && extensiones >= maxExtensiones;
 
+  // El aviso que abre solo "Cerrar turno": si la persona lo cierra, no se
+  // vuelve a abrir solo en esta sesión (p. ej. al volver de su dashboard)
+  // hasta que el turno venza otra vez (otro límite, tras extenderlo). Se lee
+  // al dibujar, así nunca se abre "un instante" antes de saberlo.
+  const [, setDescartes] = useState(0);
+  const claveAviso = limite != null ? `tz-aviso-turno-${estadoRpc}-${limite}` : null;
+  let descartado = false;
+  try {
+    descartado = !!claveAviso && window.sessionStorage.getItem(claveAviso) === "1";
+  } catch {
+    descartado = false;
+  }
+  const avisar = vencido && !descartado;
+  const descartarAviso = useCallback(() => {
+    if (!claveAviso) return;
+    try {
+      window.sessionStorage.setItem(claveAviso, "1");
+    } catch {
+      // Sin almacenamiento: el aviso puede volver a abrirse al recargar.
+    }
+    setDescartes((n) => n + 1);
+  }, [claveAviso]);
+
   return {
+    avisar,
+    descartarAviso,
     estado,
     desde: estado?.desde ?? null,
     limite,

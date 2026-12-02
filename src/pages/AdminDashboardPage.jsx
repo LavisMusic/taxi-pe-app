@@ -266,10 +266,13 @@ export default function AdminDashboardPage() {
     obligatorio: turnoObligatorio,
     extender: extenderTurno,
     refresh: refreshTurno,
+    avisar: avisarTurno,
+    descartarAviso: descartarAvisoTurno,
   } = useTurnoCaja();
+  // Una vez por vencimiento: si lo cierra, no vuelve solo al regresar del dashboard.
   useEffect(() => {
-    if (turnoVencido) setCierreOpen(true);
-  }, [turnoVencido]);
+    if (avisarTurno) setCierreOpen(true);
+  }, [avisarTurno]);
   // Sin extensiones: el cierre queda encima y no se puede cerrar.
   const cierreVisible = cierreOpen || turnoObligatorio;
   const inicioTurno = turnoDesde ? new Date(turnoDesde) : null;
@@ -672,7 +675,10 @@ export default function AdminDashboardPage() {
           crearCierre={crearCierre}
           esAdmin
           cajeroNombre="Admin"
-          onClose={() => setCierreOpen(false)}
+          onClose={() => {
+            if (turnoVencido) descartarAvisoTurno();
+            setCierreOpen(false);
+          }}
           onCerrado={refreshTurno}
           vencido={turnoVencido}
           extensiones={turnoExtensiones}
