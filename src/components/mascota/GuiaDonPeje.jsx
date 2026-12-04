@@ -50,6 +50,22 @@ function usePantalla() {
   return p;
 }
 
+// Safari del iPhone/iPad en el navegador (no la app instalada): lo fijo en
+// pantalla termina donde empieza su barra flotante de la dirección, y lo
+// que baja de ahí se corta en el aire. Ahí Don Peje no se asoma desde
+// abajo: queda entero por encima de la barra.
+const SAFARI_IOS = (() => {
+  if (typeof navigator === "undefined") return false;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let instalada = !!navigator.standalone;
+  try {
+    instalada = instalada || window.matchMedia("(display-mode: standalone)").matches;
+  } catch {
+    /* sin matchMedia */
+  }
+  return ios && !instalada;
+})();
+
 // Pitidos de robot mientras escribe (Web Audio; recién tras un toque).
 function usePitidos(activo) {
   const ctx = useRef(null);
@@ -313,12 +329,13 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   // ---- Posiciones.
   const donPos = useMemo(() => {
     const { w, h } = pantalla;
-    if (modo === "dormido") return { x: Math.round(-tam * 0.28), y: Math.round(h - tamH * 0.74) };
+    if (modo === "dormido") return { x: Math.round(-tam * 0.28), y: Math.round(h - tamH * (SAFARI_IOS ? 0.94 : 0.74)) };
     const corte = movil ? 0.12 : 0; // en el celular, un poco fuera de la pantalla
+    const corteAbajo = SAFARI_IOS ? 0 : corte; // en Safari, entero sobre la barra
     const margen = movil ? 0 : 8;
     const esquina = (der, arriba) => ({
       x: Math.round(der ? w - tam * (1 - corte) - margen : -tam * corte + margen),
-      y: Math.round(arriba ? margen : h - tamH * (1 - corte) - margen),
+      y: Math.round(arriba ? margen : h - tamH * (1 - corteAbajo) - margen),
     });
     if (!rect) return esquina(false, false);
     if (!movil) {

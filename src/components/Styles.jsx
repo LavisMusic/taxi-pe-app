@@ -7802,7 +7802,10 @@ export default function Styles() {
         background: none; cursor: pointer; pointer-events: auto;
         touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
       .tz-donpeje.is-oculto { opacity: 0; transform: scale(.4); }
-      .tz-donpeje-lienzo { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+      /* Abajo se desvanece suave: si algo lo corta (borde de la pantalla o la
+         barra de Safari) no queda una línea dura. */
+      .tz-donpeje-lienzo { position: relative; z-index: 1; display: block; width: 100%; height: 100%;
+        -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent 100%); mask-image: linear-gradient(to bottom, #000 90%, transparent 100%); }
       .tz-donpeje-sombra { position: absolute; left: 18%; right: 18%; bottom: 3%; height: 9%; border-radius: 50%;
         background: radial-gradient(closest-side, rgba(0,0,0,.45), transparent); filter: blur(2px); }
       .tz-guia-foco { position: fixed; z-index: 3650; pointer-events: none; border-radius: 14px;
