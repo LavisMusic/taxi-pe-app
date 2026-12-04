@@ -277,6 +277,10 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const [historial, setHistorial] = useState([]);
   const [pensando, setPensando] = useState(false);
   const claveHist = useRef(null);
+  const historialRef = useRef([]);
+  historialRef.current = historial;
+  // IA del mes (0213: donpeje_ia_mi_uso). null = sin IA (responde lo local).
+  const [ia, setIa] = useState(null);
   const motor = useRef(null);
   const { despertar: despertarAudio, pitido } = usePitidos(sonido);
   const primerNombre = (nombre || "").split(" ")[0] || "amigo";
@@ -315,6 +319,18 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const enChat = !!(chatAbierto && anclaChat);
   const tam = enChat ? anclaChat.w : modo === "dormido" ? dormidoTam : trabajando || asomado ? observaTam : despierto.tam;
   const tamH = Math.round(tam * 1.15);
+
+  const leerIa = useCallback(
+    () =>
+      supabase
+        .rpc("donpeje_ia_mi_uso")
+        .then(({ data, error }) => setIa(!error && data && typeof data.limite === "number" ? data : null))
+        .catch(() => setIa(null)),
+    []
+  );
+  useEffect(() => {
+    leerIa();
+  }, [leerIa]);
 
   // ---- Cargar progreso, si se muestra y lo que ya tiene el negocio.
   useEffect(() => {
@@ -841,10 +857,12 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   // simples. Devuelve la respuesta y, si hace falta, qué hacer después.
   const interpretar = (dicho, { imagen } = {}) => {
     if (imagen && !dicho)
-      return {
-        texto: "¡Buena foto! Todavía no puedo ver imágenes, pero muy pronto podré leerlas (por ejemplo tus boletas) y ayudarte con ellas.",
-        accion: "sorpresa",
-      };
+      return ia?.activa
+        ? { texto: "Ups, no pude ver bien tu foto ahora. ¿Me la mandas otra vez en un ratito?", emocion: "triste" }
+        : {
+            texto: "¡Buena foto! Todavía no puedo ver imágenes, pero muy pronto podré leerlas (por ejemplo tus boletas) y ayudarte con ellas.",
+            accion: "sorpresa",
+          };
     if (dicho === null) return { texto: "No pude usar el micrófono. Revisa que la app tenga permiso para escucharte.", emocion: "triste" };
     if (!dicho) return { texto: "No te escuché bien… ¿lo intentas otra vez?" };
     const orden = entenderOrden(dicho);
@@ -859,10 +877,87 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       return { texto: "Soy Don Peje, tu robot asistente. Estoy aquí para ayudarte con todo lo que necesites en la app.", accion: "saludar", emocion: "feliz" };
     if (orden === "hola") return { texto: `¡Hola, ${primerNombre}! ¿En qué te ayudo?`, accion: "saludar", emocion: "feliz" };
     if (orden === "gracias") return { texto: "¡De nada! Para eso estoy.", accion: "asentir", emocion: "feliz" };
+    if (ia?.activa) return { texto: "Se me cruzaron los cables 🤖 ¿Me lo repites en un ratito?", emocion: "triste" };
     return {
       texto: "Todavía estoy aprendiendo a entender todo lo que me dices. Muy pronto podré responderte y hacer cosas por ti. Por ahora puedo guiarte o echarme una siesta.",
       accion: "negar",
     };
+  };
+
+  // ---- IA (DeepSeek, por la Edge Function donpeje-ia). Las órdenes cortas
+  // (dormir, siguiente, la guía) se hacen aquí mismo, sin gastar consultas.
+  // Devuelve la respuesta, { fallo: true } (usa lo local) o null (no aplica).
+  const ordenCorta = (dicho) =>
+    !!dicho && dicho.trim().split(/\s+/).length <= 3 && ["dormir", "siguiente", "saltar", "guia"].includes(entenderOrden(dicho));
+  const contextoIA = () => {
+    const e = estadoAhora || estado;
+    return {
+      nombre: primerNombre,
+      pantalla: window.location.pathname,
+      modo,
+      paso: paso?.id || null,
+      pasos: pasosRol.map((p) => ({
+        id: p.id,
+        texto: (p.texto || "").replace("{nombre}", primerNombre),
+        hecho: !!(e && p.hecho && p.hecho(e)),
+      })),
+    };
+  };
+  const preguntarIA = async (dicho, { imagen, voz } = {}) => {
+    if (!ia?.activa || (!imagen && (!dicho || ordenCorta(dicho)))) return null;
+    if (ia.restantes <= 0) return preguntarIA.cupo(ia.limite);
+    const mensajes = [
+      ...historialRef.current
+        .filter((m) => m.texto)
+        .slice(-11)
+        .map((m) => ({ de: m.de, texto: m.texto })),
+      { de: "yo", texto: dicho || "" },
+    ];
+    try {
+      const { data, error } = await supabase.functions.invoke("donpeje-ia", {
+        body: { mensajes, imagen: imagen || null, voz: !!voz, contexto: contextoIA() },
+      });
+      if (error || !data) return { fallo: true };
+      if (data.fuera === "cupo") {
+        setIa((a) => a && { ...a, restantes: 0 });
+        return preguntarIA.cupo(data.limite);
+      }
+      if (data.fuera) {
+        if (data.fuera === "apagada") leerIa();
+        return { fallo: true };
+      }
+      if (data.uso)
+        setIa((a) => a && { ...a, consultas: data.uso.consultas, restantes: Math.max(data.uso.limite - data.uso.consultas, 0) });
+      return data;
+    } catch {
+      return { fallo: true };
+    }
+  };
+  preguntarIA.cupo = (limite) => ({
+    texto: `Ya usaste tus ${limite} consultas de este mes 🙈. Hasta el próximo mes entiendo órdenes simples: la guía, siguiente o dormir.`,
+    emocion: "triste",
+  });
+
+  // La IA lo manda a un paso de la guía: si ya lo hizo, solo abre esa
+  // pantalla; si no, la guía sigue desde ese paso.
+  const irAPaso = async (id) => {
+    const p = pasosRol.find((x) => x.id === id);
+    if (!p) return;
+    const e = await leerEstado(rol, negocioId);
+    if (p.hecho?.(e)) {
+      if (p.abrir) abrir(p.abrir);
+      return;
+    }
+    despertarAudio();
+    setMensaje(null);
+    setOido("");
+    setEstado(e);
+    setEstadoAhora(e);
+    celebrado.current = null;
+    const lista = pasosRol.filter((x) => !x.hecho || !x.hecho(e));
+    setIndice(Math.max(0, lista.findIndex((x) => x.id === id)));
+    guardar({ terminada: false, paso: id, dormido: false });
+    setModo("guia");
   };
 
   // Todo lo conversado (globo o chat) queda en el historial.
@@ -884,7 +979,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     }
   };
 
-  const hacerEfecto = (efecto) => {
+  const hacerEfecto = (efecto, pasoId) => {
+    if (efecto === "paso") irAPaso(pasoId);
     if (efecto === "dormir") setTimeout(dormir, 2600);
     if (efecto === "siguiente") {
       setMensaje(null);
@@ -899,19 +995,22 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const chatAbiertoRef = useRef(false);
   chatAbiertoRef.current = chatAbierto;
   const cerrarChatRef = useRef(null);
-  const responderEnChat = (dicho, extra = {}) => {
-    const r = interpretar(dicho, extra);
+  const responderEnChat = async (dicho, extra = {}) => {
     setPensando(true);
+    const t0 = performance.now();
+    const ai = await preguntarIA(dicho, extra);
+    const r = ai && !ai.fallo ? ai : interpretar(dicho, extra);
+    // Lo local piensa un momento (para que se sienta natural); la IA ya tardó.
     setTimeout(() => {
       setPensando(false);
       anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion });
       if (r.efecto) {
         setTimeout(() => {
           cerrarChatRef.current?.();
-          setTimeout(() => (r.efecto === "dormir" ? dormir() : hacerEfecto(r.efecto)), 700);
+          setTimeout(() => (r.efecto === "dormir" ? dormir() : hacerEfecto(r.efecto, r.paso)), 700);
         }, 1400);
       }
-    }, 650 + Math.random() * 500);
+    }, Math.max(0, 650 + Math.random() * 500 - (performance.now() - t0)));
   };
   const enviarChat = ({ texto: t, imagen }) => {
     despertarAudio();
@@ -920,21 +1019,29 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   };
 
   // ---- Micrófono.
-  const alOir = (dicho) => {
+  const alOir = async (dicho) => {
     if (dicho) anotar({ de: "yo", texto: dicho, via: "voz" });
     if (chatAbiertoRef.current) {
-      if (dicho) responderEnChat(dicho);
+      if (dicho) responderEnChat(dicho, { voz: true });
       return;
     }
-    const r = interpretar(dicho);
     if (dicho) setOido(dicho);
-    if (r.efecto === "siguiente" || r.efecto === "guia") {
-      hacerEfecto(r.efecto);
+    let r = null;
+    if (dicho && ia?.activa && !ordenCorta(dicho)) {
+      decir("Déjame pensar…", { emocion: "normal", accion: null });
+      const ai = await preguntarIA(dicho, { voz: true });
+      if (ai && !ai.fallo) r = ai;
+    }
+    const deIA = !!r;
+    if (!r) r = interpretar(dicho);
+    if (r.efecto === "siguiente" || r.efecto === "guia" || r.efecto === "paso") {
+      if (deIA) anotar({ de: "peje", texto: r.texto });
+      hacerEfecto(r.efecto, r.paso);
       return;
     }
     if (dicho) anotar({ de: "peje", texto: r.texto });
     decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion });
-    if (r.efecto) hacerEfecto(r.efecto);
+    if (r.efecto) hacerEfecto(r.efecto, r.paso);
   };
   const escucha = useEscucha(alOir);
 
@@ -1157,6 +1264,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
           sonido={sonido}
           onSonido={alternarSonido}
           escucha={escucha}
+          ia={ia}
+          onLeerIa={leerIa}
           registrarCerrar={(f) => (cerrarChatRef.current = f)}
         />
       )}

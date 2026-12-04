@@ -53,9 +53,11 @@ export default function ChatDonPeje({
   sonido,
   onSonido,
   escucha,
-  iaConectada = false,
+  ia = null, // uso de la IA del mes (donpeje_ia_mi_uso) o null
+  onLeerIa,
   registrarCerrar,
 }) {
+  const iaConectada = !!ia?.activa;
   const [vista, setVista] = useState("chat"); // 'chat' | 'detalles'
   const [saliendo, setSaliendo] = useState(false);
   const [texto, setTexto] = useState("");
@@ -186,7 +188,10 @@ export default function ChatDonPeje({
               <button
                 type="button"
                 className="tz-dp-chat-nombre"
-                onClick={() => setVista((v) => (v === "chat" ? "detalles" : "chat"))}
+                onClick={() => {
+                  if (vista === "chat") onLeerIa?.();
+                  setVista((v) => (v === "chat" ? "detalles" : "chat"));
+                }}
                 title={vista === "chat" ? "Ver detalles" : "Volver al chat"}
               >
                 <strong className="tz-guia-glitch" data-texto="DON PEJE">
@@ -299,10 +304,10 @@ export default function ChatDonPeje({
                 <div className="tz-dp-ia">
                   <Sparkles size={18} />
                   <span>
-                    <strong>{iaConectada ? "IA conectada" : "IA todavía no conectada"}</strong>
+                    <strong>{iaConectada ? "IA conectada" : ia ? "IA apagada por ahora" : "IA todavía no conectada"}</strong>
                     <small>
                       {iaConectada
-                        ? "Respondo tus preguntas y puedo hacer tareas por ti."
+                        ? "Respondo tus preguntas, veo tus fotos y te llevo a cada paso de la guía."
                         : "Por ahora entiendo órdenes simples (la guía, dormir, siguiente…). Pronto podré responderte de todo y leer tus fotos."}
                     </small>
                   </span>
@@ -314,18 +319,19 @@ export default function ChatDonPeje({
                     <small>mensajes</small>
                   </span>
                   <span>
-                    <b>{porVoz}</b>
+                    <b>{ia ? ia.por_voz : porVoz}</b>
                     <small>por voz</small>
                   </span>
                   <span>
-                    <b>{fotos}</b>
+                    <b>{ia ? ia.fotos : fotos}</b>
                     <small>fotos</small>
                   </span>
                   <span>
-                    <b>{iaConectada ? "—" : "0"}</b>
+                    <b>{ia ? ia.consultas : 0}</b>
                     <small>consultas a la IA</small>
                   </span>
                 </div>
+                {iaConectada && <CupoIA ia={ia} />}
                 <p className="tz-dp-titulo">Ajustes</p>
                 <button type="button" className="tz-dp-opcion" onClick={onSonido}>
                   {sonido ? <Volume2 size={16} /> : <VolumeX size={16} />}
@@ -379,5 +385,32 @@ export default function ChatDonPeje({
       )}
     </>,
     document.body
+  );
+}
+
+// Cuánto le queda del mes: consultas y tokens aproximados (los mismos
+// números que ve el superadmin al poner el límite).
+const miles = (n) => {
+  const f = (x) => x.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  return n >= 1e6 ? `${f(n / 1e6)} M` : n >= 1e4 ? `${Math.round(n / 1000)} mil` : n >= 1000 ? `${f(n / 1000)} mil` : `${Math.round(n)}`;
+};
+function CupoIA({ ia }) {
+  const pct = ia.limite > 0 ? Math.min(1, ia.consultas / ia.limite) : 0;
+  return (
+    <div className="tz-dp-cupo">
+      <div className="tz-dp-cupo-fila">
+        <strong>
+          {ia.consultas} de {ia.limite} consultas
+        </strong>
+        <small>{ia.restantes > 0 ? `te quedan ${ia.restantes}` : "se acabaron este mes"}</small>
+      </div>
+      <div className="tz-dp-cupo-barra">
+        <i style={{ transform: `scaleX(${pct})` }} className={pct >= 0.9 ? "is-casi" : ""} />
+      </div>
+      <small className="tz-dp-cupo-nota">
+        ≈ {miles(ia.tokens)} de {miles(ia.tokens_limite)} tokens · cada consulta ≈ {miles(ia.tokens_por_consulta)} tokens (una foto suma ≈ 1 mil). Se
+        renueva el 1 de cada mes.
+      </small>
+    </div>
   );
 }
