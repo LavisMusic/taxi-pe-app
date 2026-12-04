@@ -272,6 +272,9 @@ function NubeSvg({ ancho, alto, puntos }) {
 // 'plan' | 'membresia' }; lo escucha la pantalla que sabe abrir el pago).
 export const EVENTO_CHAT_DONPEJE = "tz-donpeje-chat";
 export const EVENTO_MEJORAR_DONPEJE = "tz-donpeje-mejorar";
+// Otra pantalla le hace decir algo (y lo anota en la conversación):
+// detail { texto, yo?: lo que hizo el usuario, emocion?, accion? }.
+export const EVENTO_DECIR_DONPEJE = "tz-donpeje-decir";
 const SIN_PASOS = [];
 
 // sinGuia: solo charla y chat (p. ej. en el dashboard), sin pasos de guía.
@@ -1172,6 +1175,25 @@ export default function GuiaDonPeje({
     const f = (e) => desdeFuera.current?.(e.detail?.texto || "");
     window.addEventListener(EVENTO_CHAT_DONPEJE, f);
     return () => window.removeEventListener(EVENTO_CHAT_DONPEJE, f);
+  }, []);
+  const decirFuera = useRef(null);
+  decirFuera.current = ({ texto, yo, emocion = "feliz", accion = "asentir" }) => {
+    if (yo) anotar({ de: "yo", texto: yo });
+    if (!texto) return;
+    anotar({ de: "peje", texto });
+    if (chatAbiertoRef.current) return;
+    const dormido = modo === "dormido";
+    if (dormido) {
+      motor.current?.hacer("despertar");
+      guardar({ dormido: false });
+      setModo("charla");
+    }
+    setTimeout(() => decir(texto, { emocion, accion }), dormido ? 650 : 0);
+  };
+  useEffect(() => {
+    const f = (e) => decirFuera.current?.(e.detail || {});
+    window.addEventListener(EVENTO_DECIR_DONPEJE, f);
+    return () => window.removeEventListener(EVENTO_DECIR_DONPEJE, f);
   }, []);
   // El aura sale justo donde estaba el texto de la guía, del tamaño de ese
   // espacio (el globo NO cambia de tamaño al escuchar).
