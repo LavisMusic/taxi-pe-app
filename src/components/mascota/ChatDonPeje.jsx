@@ -5,8 +5,8 @@ import PuntosEscribiendo from "../PuntosEscribiendo";
 import CamaraFoto from "../chat/CamaraFoto";
 
 // Chat con Don Peje (mismo archivo en Caja Tonazo y Taxi-PE).
-//   * Al abrirse, el Don Peje grande "salta" adentro: un mini Don Peje 3D
-//     vuela desde donde estaba hasta la cabecera y saluda. Piensa mirando
+//   * Al abrirse, Don Peje "salta" adentro: él mismo (no otro modelo 3D)
+//     vuela desde donde estaba hasta la cabecera, se achica y saluda. Piensa mirando
 //     hacia arriba, mueve la boca al responder, asiente, y si le mandas una
 //     foto se sorprende y la mira. Al cerrar vuela de vuelta y el grande
 //     reaparece.
@@ -17,9 +17,6 @@ import CamaraFoto from "../chat/CamaraFoto";
 // Las respuestas las da GuiaDonPeje (`onEnviar`); hasta que llegue la IA,
 // entiende órdenes simples.
 
-const MINI_W = 66;
-const MINI_H = Math.round(MINI_W * 1.15);
-const facil = (p) => 1 - (1 - p) ** 3;
 
 // Foto chica (para guardarla en el dispositivo sin llenarlo).
 export function comprimirImagen(file, lado = 560) {
@@ -45,19 +42,13 @@ export function comprimirImagen(file, lado = 560) {
 
 const hora = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
 
-// Dónde está el Don Peje grande (aunque esté escondido con transform).
-function rectRobot() {
-  const el = document.querySelector(".tz-donpeje");
-  if (!el) return null;
-  return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
-}
-
 export default function ChatDonPeje({
   historial,
   pensando,
   onEnviar,
   onCerrar,
-  onRobotVuelve,
+  onAncla,
+  motor,
   onBorrar,
   sonido,
   onSonido,
@@ -76,80 +67,28 @@ export default function ChatDonPeje({
   const fileRef = useRef(null);
   const listaRef = useRef(null);
   const anclaRef = useRef(null);
-  const miniRef = useRef(null);
-  const lienzoRef = useRef(null);
-  const motor = useRef(null);
-  const vuelo = useRef(null); // { desde, hacia: 'ancla' | 'robot', inicio, dur, fin }
 
-  // ---- Mini Don Peje 3D.
-  useEffect(() => {
-    let vivo = true;
-    let m = null;
-    import("./motorDonPeje.js")
-      .then((mod) => mod.crearDonPeje(lienzoRef.current))
-      .then((creado) => {
-        if (!vivo) return creado.destruir();
-        m = creado;
-        motor.current = creado;
-        creado.redimensionar(MINI_W, MINI_H);
-        creado.girar(0.2);
-        return null;
-      })
-      .catch(() => {
-        /* sin WebGL: el chat igual funciona */
-      });
-    return () => {
-      vivo = false;
-      m?.destruir();
-      motor.current = null;
-    };
-  }, []);
-
-  // Sigue a su lugar en la cabecera (que entra con animación) y hace los
-  // vuelos desde / hacia el Don Peje grande.
+  // Su lugar en la cabecera: el mismo Don Peje (sin cargar otro) vuela
+  // hasta aquí y se achica; al cerrar vuelve a su sitio.
   useLayoutEffect(() => {
-    let cuadro = 0;
-    const r0 = rectRobot();
-    vuelo.current = r0 ? { desde: r0, hacia: "ancla", inicio: performance.now(), dur: 650, fin: () => motor.current?.hacer("saludar") } : null;
-    const paso = () => {
+    const medir = () => {
       const a = anclaRef.current?.getBoundingClientRect();
-      const el = miniRef.current;
-      if (el && a) {
-        const ancla = { x: a.left, y: a.top + a.height - MINI_H, w: MINI_W, h: MINI_H };
-        let r = ancla;
-        const v = vuelo.current;
-        if (v) {
-          const p = Math.min(1, (performance.now() - v.inicio) / v.dur);
-          const e = facil(p);
-          const ini = v.hacia === "ancla" ? v.desde : ancla;
-          const fin = v.hacia === "ancla" ? ancla : v.desde;
-          r = { x: ini.x + (fin.x - ini.x) * e, y: ini.y + (fin.y - ini.y) * e - Math.sin(Math.PI * p) * 40, w: ini.w + (fin.w - ini.w) * e };
-          if (p >= 1) {
-            vuelo.current = null;
-            v.fin?.();
-          }
-        }
-        el.style.transform = `translate(${r.x}px, ${r.y}px) scale(${r.w / MINI_W})`;
-      }
-      cuadro = requestAnimationFrame(paso);
+      if (a) onAncla?.({ x: a.left, y: a.top, w: a.width, h: a.height });
     };
-    paso();
-    return () => cancelAnimationFrame(cuadro);
-  }, []);
+    medir();
+    window.addEventListener("resize", medir);
+    const saludo = setTimeout(() => motor?.current?.hacer("saludar"), 900);
+    return () => {
+      window.removeEventListener("resize", medir);
+      clearTimeout(saludo);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cerrar = () => {
     if (saliendo) return;
     escucha?.escuchando && escucha.cancelar();
     setSaliendo(true);
-    const r = rectRobot();
-    if (!r) {
-      onRobotVuelve?.();
-      setTimeout(onCerrar, 300);
-      return;
-    }
-    motor.current?.hacer("saltar");
-    vuelo.current = { desde: r, hacia: "robot", inicio: performance.now(), dur: 560, fin: onCerrar };
-    setTimeout(() => onRobotVuelve?.(), 390);
+    setTimeout(onCerrar, 280);
   };
   const cerrarRef = useRef(cerrar);
   cerrarRef.current = cerrar;
@@ -163,10 +102,10 @@ export default function ChatDonPeje({
     return () => window.removeEventListener("keydown", f);
   }, []);
 
-  // ---- Reacciones del mini.
+  // ---- Reacciones (el mismo Don Peje, chiquito en la cabecera).
   const ultimo = historial[historial.length - 1];
   useEffect(() => {
-    const m = motor.current;
+    const m = motor?.current;
     if (!m) return undefined;
     if (pensando) {
       m.emocion("normal");
@@ -423,12 +362,6 @@ export default function ChatDonPeje({
             )}
           </div>
         </div>
-      </div>
-
-      {/* El mini Don Peje vive fuera del modal: así puede volar desde / hacia el grande. */}
-      <div className="tz-dp-mini" ref={miniRef} style={{ width: MINI_W, height: MINI_H }}>
-        <canvas ref={lienzoRef} width={MINI_W} height={MINI_H} />
-        <button type="button" className="tz-dp-mini-toque" onClick={() => motor.current?.hacer("molesto")} aria-label="Don Peje" />
       </div>
 
       {camara && (

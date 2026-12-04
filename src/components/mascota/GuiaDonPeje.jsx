@@ -273,7 +273,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const [sonido, setSonido] = useState(leerSonido);
   // Chat con Don Peje.
   const [chatAbierto, setChatAbierto] = useState(false);
-  const [enChat, setEnChat] = useState(false); // el grande está "adentro" del chat (escondido)
+  const [anclaChat, setAnclaChat] = useState(null); // su lugar en la cabecera del chat
   const [historial, setHistorial] = useState([]);
   const [pensando, setPensando] = useState(false);
   const claveHist = useRef(null);
@@ -311,7 +311,9 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const alCostado =
     conMarco && !movil && (rect.x + rect.w + 14 + despierto.tam <= pantalla.w - 8 || rect.x - despierto.tam - 14 >= 8);
   const asomado = conMarco && !alCostado && espRegion < altoTexto + 8 + altoEntero * 0.72;
-  const tam = modo === "dormido" ? dormidoTam : trabajando || asomado ? observaTam : despierto.tam;
+  // En el chat: chiquito en la cabecera (el mismo robot, sin cargar otro).
+  const enChat = !!(chatAbierto && anclaChat);
+  const tam = enChat ? anclaChat.w : modo === "dormido" ? dormidoTam : trabajando || asomado ? observaTam : despierto.tam;
   const tamH = Math.round(tam * 1.15);
 
   // ---- Cargar progreso, si se muestra y lo que ya tiene el negocio.
@@ -563,6 +565,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   // ---- Posiciones.
   const donPos = useMemo(() => {
     const { w, h } = pantalla;
+    if (enChat) return { x: Math.round(anclaChat.x), y: Math.round(anclaChat.y + anclaChat.h - tamH) };
     if (modo === "dormido") return { x: Math.round(-tam * 0.28), y: Math.round(h - tamH * (SAFARI_IOS ? 0.94 : 0.74)) };
     const corte = movil ? 0.12 : 0; // en el celular, un poco fuera de la pantalla
     const corteAbajo = SAFARI_IOS ? 0 : corte; // en Safari, entero sobre la barra
@@ -614,10 +617,10 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     const { x } = esquina(der, false);
     const y = regionAbajo ? rect.y + rect.h + 18 + altoReal - tamH * 0.16 : rect.y - 18 - altoReal - tamH * 0.93;
     return { x, y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.72, y))) };
-  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo]);
+  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo, enChat, anclaChat]);
 
   // La pose de "observando", mirando hacia el marco.
-  const ladoObserva = (trabajando || asomado) && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
+  const ladoObserva = !enChat && (trabajando || asomado) && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
   useEffect(() => {
     motor.current?.observar?.(ladoObserva);
   }, [ladoObserva]);
@@ -625,7 +628,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   // Mira hacia el objetivo.
   useEffect(() => {
     const m = motor.current;
-    if (!m) return;
+    if (!m || enChat) return;
     if (!rect) {
       m.mirar(0, 0);
       return;
@@ -633,7 +636,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     const cx = rect.x + rect.w / 2 - (donPos.x + tam / 2);
     const cy = rect.y + rect.h / 2 - (donPos.y + tamH * 0.4);
     m.mirar(cx / (pantalla.w / 2), cy / (pantalla.h / 2));
-  }, [rect, donPos, pantalla, tam, tamH]);
+  }, [rect, donPos, pantalla, tam, tamH, enChat]);
 
   // Globo: sobre su cabeza (o debajo si no cabe), con la cola hacia él.
   // Celular: lo justo para que Siguiente, Saltar y el micrófono vayan en una fila.
@@ -938,7 +941,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const abrirChat = () => {
     despertarAudio();
     if (escucha.escuchando) escucha.cancelar();
-    setEnChat(true);
+    setAnclaChat(null);
     setChatAbierto(true);
   };
   // El aura sale justo donde estaba el texto de la guía, del tamaño de ese
@@ -1007,7 +1010,6 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
         pos={donPos}
         tam={tam}
         dormido={modo === "dormido"}
-        oculto={enChat}
         onListo={(m) => {
           motor.current = m;
           if (m && paso?.accion) m.hacer(paso.accion);
@@ -1145,11 +1147,12 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
           historial={historial}
           pensando={pensando}
           onEnviar={enviarChat}
-          onCerrar={() => setChatAbierto(false)}
-          onRobotVuelve={() => {
-            setEnChat(false);
-            motor.current?.hacer("saltar");
+          onCerrar={() => {
+            setChatAbierto(false);
+            setAnclaChat(null);
           }}
+          onAncla={setAnclaChat}
+          motor={motor}
           onBorrar={borrarHistorial}
           sonido={sonido}
           onSonido={alternarSonido}

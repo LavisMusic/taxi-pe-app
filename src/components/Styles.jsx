@@ -7905,17 +7905,12 @@ export default function Styles() {
       @keyframes tz-dp-fondo-in { from { opacity: 0; } to { opacity: 1; } }
       @keyframes tz-dp-fondo-out { to { opacity: 0; } }
       @keyframes tz-dp-chat-out { to { opacity: 0; transform: translateY(24px) scale(.94); filter: blur(3px); } }
-      .tz-dp-chat { animation: tz-dp-chat-in .55s cubic-bezier(.34,1.4,.64,1) both;
+      .tz-dp-chat { animation: tz-dp-chat-in .45s ease both !important;
         box-shadow: 0 0 0 1px rgba(var(--cyan-rgb), .35), 0 0 34px rgba(var(--cyan-rgb), .25); }
-      @keyframes tz-dp-chat-in { from { opacity: 0; transform: translateY(30px) scale(.9); } to { opacity: 1; transform: none; } }
+      @keyframes tz-dp-chat-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
       .tz-dp-chat-cabecera { min-height: 64px; }
       /* Su lugar en la cabecera (el mini vive fuera del modal para volar). */
-      .tz-dp-mini-ancla { flex: 0 0 66px; height: 58px; }
-      .tz-dp-mini { position: fixed; left: 0; top: 0; z-index: 3720; transform-origin: 0 0; pointer-events: none; will-change: transform;
-        filter: drop-shadow(0 0 10px rgba(var(--cyan-rgb), .45)); }
-      .tz-dp-mini canvas { display: block; width: 100%; height: 100%; }
-      .tz-dp-mini-toque { position: absolute; inset: 18% 14% 6%; border: 0; border-radius: 40%; background: none; cursor: pointer; pointer-events: auto;
-        -webkit-tap-highlight-color: transparent; }
+      .tz-dp-mini-ancla { flex: 0 0 66px; height: 66px; margin: -8px 0 -4px; }
       .tz-dp-chat-nombre { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; }
       .tz-dp-chat-nombre strong { font-family: 'Orbitron', 'Rajdhani', monospace; font-size: 14px !important; font-weight: 800; letter-spacing: .16em;
         color: var(--cyan); text-shadow: 0 0 6px rgba(var(--cyan-rgb), .9); }
