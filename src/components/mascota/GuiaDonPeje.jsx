@@ -55,6 +55,24 @@ function guardarHistorial(clave, lista) {
 }
 const PISTA_VENTANA = "Te observo… cuando termines, ciérrala y seguimos.";
 
+// Antes de llevarlo a un paso: cierra TODAS las ventanas abiertas (de la de
+// arriba hacia abajo, con su propio botón de cerrar), menos el chat. Así el
+// paso queda a la vista y, si vive en una ventana, se abre esa sola.
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function cerrarVentanas() {
+  window.dispatchEvent(new CustomEvent("tz-guia-abrir", { detail: { cerrar: true } }));
+  for (let i = 0; i < 12; i += 1) {
+    const abiertas = [...document.querySelectorAll(".tz-modal, .tz-fid-carrusel, .tz-fid-escena")].filter(
+      (m) => !m.classList.contains("tz-dp-chat") && m.getClientRects().length
+    );
+    const ultima = abiertas[abiertas.length - 1];
+    const boton = ultima?.querySelector(":scope > .tz-modal-close, :scope > .tz-fid-cerrar, .tz-modal-close, .tz-fid-cerrar");
+    if (!boton) return;
+    boton.click();
+    await esperar(140);
+  }
+}
+
 // Lo enfocado: el primer elemento visible de cada selector.
 const buscar = (sel) =>
   (Array.isArray(sel) ? sel : sel ? [sel] : []).map((s) => document.querySelector(s)).filter((el) => el && el.getClientRects().length);
@@ -257,7 +275,20 @@ export const EVENTO_MEJORAR_DONPEJE = "tz-donpeje-mejorar";
 const SIN_PASOS = [];
 
 // sinGuia: solo charla y chat (p. ej. en el dashboard), sin pasos de guía.
-export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pausada = false, sinGuia = false }) {
+// Modo tienda (Caja, cliente dentro de una tienda):
+//   contextoExtra(dicho) → { nombre, productos, pendiente, carrito } para la IA.
+//   onPedido({ agregar, preguntas, abrir_carrito }) → la tienda lo aplica.
+//   buscarLocal(dicho) → { texto, pedido } sin IA (o sin consultas), o null.
+export default function GuiaDonPeje({
+  rol = "admin",
+  negocioId,
+  nombre = "",
+  pausada = false,
+  sinGuia = false,
+  contextoExtra = null,
+  onPedido = null,
+  buscarLocal = null,
+}) {
   const pasosRol = sinGuia ? SIN_PASOS : PASOS[rol] || SIN_PASOS;
   const pantalla = usePantalla();
   const movil = pantalla.w < 640;
@@ -885,6 +916,10 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     if (dicho === null) return { texto: "No pude usar el micrófono. Revisa que la app tenga permiso para escucharte.", emocion: "triste" };
     if (!dicho) return { texto: "No te escuché bien… ¿lo intentas otra vez?" };
     const orden = entenderOrden(dicho);
+    if (onPedido && modo !== "guia" && orden === "siguiente")
+      return { texto: "¡Listo! Aquí está tu pedido: revísalo y confírmalo.", accion: "asentir", emocion: "feliz", pedido: { abrir_carrito: true } };
+    if (sinGuia && orden === "guia")
+      return { texto: "Aquí solo conversamos 😊. La guía está en la pantalla principal; pregúntame lo que quieras.", accion: "asentir" };
     if (orden === "dormir") return { texto: "¡Hasta luego! Me echo una siestita. Tócame cuando me necesites.", emocion: "feliz", efecto: "dormir" };
     if (orden === "siguiente" || orden === "saltar")
       return modo === "guia" ? { texto: "¡Vamos con el siguiente paso!", accion: "asentir", efecto: "siguiente" } : { texto: "Ahora no estamos en la guía. Si quieres, te la muestro." };
@@ -908,9 +943,16 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   // Devuelve la respuesta, { fallo: true } (usa lo local) o null (no aplica).
   const ordenCorta = (dicho) =>
     !!dicho && dicho.trim().split(/\s+/).length <= 3 && ["dormir", "siguiente", "saltar", "guia"].includes(entenderOrden(dicho));
-  const contextoIA = () => {
+  const contextoIA = (dicho) => {
     const e = estadoAhora || estado;
+    let tienda = null;
+    try {
+      tienda = contextoExtra ? contextoExtra(dicho || "") : null;
+    } catch {
+      tienda = null;
+    }
     return {
+      ...(tienda ? { tienda } : {}),
       nombre: primerNombre,
       pantalla: window.location.pathname,
       modo,
@@ -937,7 +979,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     ];
     try {
       const { data, error } = await supabase.functions.invoke("donpeje-ia", {
-        body: { mensajes, imagen: imagen || null, voz: !!voz, contexto: contextoIA() },
+        body: { mensajes, imagen: imagen || null, voz: !!voz, contexto: contextoIA(dicho) },
       });
       if (error || !data) return { fallo: true };
       if (data.fuera === "cupo") {
@@ -973,8 +1015,18 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
           ? `Ya usaste tus ${limite} consultas de este mes 🙈.${como ? ` ${como} y seguimos conversando de todo lo que necesites.` : ""} Mientras tanto entiendo órdenes simples: la guía, siguiente o dormir.`
           : `Tu ${que} todavía no incluye consultas conmigo.${como ? ` ${como} y te respondo todo lo que quieras.` : ""}`,
       emocion: "triste",
+      cupo: true,
       mejorar: mejorar === "plan" || mejorar === "membresia" ? mejorar : null,
     };
+  };
+  // Sin IA (o sin consultas) en una tienda: busca los productos aquí mismo.
+  const conBusquedaLocal = (r, dicho) => {
+    if (!buscarLocal || !dicho || (r && !r.cupo) || entenderOrden(dicho) !== "otra") return r;
+    const loc = buscarLocal(dicho);
+    if (!loc) return r;
+    return r?.cupo
+      ? { ...loc, mejorar: r.mejorar, texto: `${loc.texto} (Ya no te quedan consultas: te ayudo solo buscando en la tienda.)` }
+      : loc;
   };
 
   // La IA lo manda a un paso de la guía: si ya lo hizo, solo abre esa
@@ -982,6 +1034,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const irAPaso = async (id) => {
     const p = pasosRol.find((x) => x.id === id);
     if (!p) return;
+    await cerrarVentanas();
     const e = await leerEstado(rol, negocioId);
     if (p.hecho?.(e)) {
       if (p.abrir) abrir(p.abrir);
@@ -1026,7 +1079,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       setOido("");
       pasarPaso();
     }
-    if (efecto === "guia") empezarGuia();
+    if (efecto === "guia") cerrarVentanas().then(empezarGuia);
   };
 
   // En el chat: piensa un momento, responde ahí y, si la orden lo pide,
@@ -1038,11 +1091,22 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     setPensando(true);
     const t0 = performance.now();
     const ai = await preguntarIA(dicho, extra);
-    const r = ai && !ai.fallo ? ai : interpretar(dicho, extra);
+    const r = conBusquedaLocal(ai && !ai.fallo ? ai : null, dicho) || interpretar(dicho, extra);
     // Lo local piensa un momento (para que se sienta natural); la IA ya tardó.
     setTimeout(() => {
       setPensando(false);
       anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
+      // Pedido en la tienda: lo que se agrega va directo; si hay que elegir o
+      // ver el carrito, se sale del chat para mostrarlo.
+      if (r.pedido && onPedido) {
+        const mostrar = !!(r.pedido.preguntas?.length || r.pedido.abrir_carrito);
+        if (!mostrar) onPedido(r.pedido);
+        else
+          setTimeout(() => {
+            cerrarChatRef.current?.();
+            setTimeout(() => onPedido(r.pedido), 450);
+          }, 1300);
+      }
       if (r.efecto) {
         setTimeout(() => {
           cerrarChatRef.current?.();
@@ -1071,6 +1135,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       const ai = await preguntarIA(dicho, { voz: true });
       if (ai && !ai.fallo) r = ai;
     }
+    if (dicho && (!r || r.cupo)) r = conBusquedaLocal(r, dicho);
     const deIA = !!r;
     if (!r) r = interpretar(dicho);
     if (r.efecto === "siguiente" || r.efecto === "guia" || r.efecto === "paso") {
@@ -1080,6 +1145,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     }
     if (dicho) anotar({ de: "peje", texto: r.texto, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
     decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion });
+    if (r.pedido && onPedido) onPedido(r.pedido);
     if (r.efecto) hacerEfecto(r.efecto, r.paso);
   };
   const escucha = useEscucha(alOir);
