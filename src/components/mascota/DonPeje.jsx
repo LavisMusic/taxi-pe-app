@@ -62,6 +62,8 @@ export default function DonPeje({ pos, tam = 336, dormido = false, onListo, onCl
 
   useEffect(() => {
     motor.current?.dormir(dormido);
+    // Dormido mira siempre al frente (hacia la derecha), nunca de costado.
+    if (dormido) motor.current?.girar(0.35);
   }, [dormido, listo]);
 
   // Despierto: se mueve saltando y mirando hacia donde va.

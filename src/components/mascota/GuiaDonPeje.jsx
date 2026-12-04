@@ -41,10 +41,40 @@ const PISTA_VENTANA = "Te observo… cuando termines, ciérrala y seguimos.";
 const buscar = (sel) =>
   (Array.isArray(sel) ? sel : sel ? [sel] : []).map((s) => document.querySelector(s)).filter((el) => el && el.getClientRects().length);
 
+// Contenedores que recortan al elemento (p. ej. el modal que se desplaza):
+// el marco solo enmarca lo que se ve, sin salirse del modal.
+const recortes = new WeakMap();
+function contenedores(el) {
+  let l = recortes.get(el);
+  if (l) return l;
+  l = [];
+  for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+    const cs = getComputedStyle(a);
+    if (/(auto|scroll|hidden|clip)/.test(`${cs.overflowX} ${cs.overflowY}`)) l.push(a);
+  }
+  recortes.set(el, l);
+  return l;
+}
+function rectVisible(el) {
+  const r = el.getBoundingClientRect();
+  let x0 = r.left;
+  let y0 = r.top;
+  let x1 = r.right;
+  let y1 = r.bottom;
+  contenedores(el).forEach((a) => {
+    const c = a.getBoundingClientRect();
+    x0 = Math.max(x0, c.left);
+    y0 = Math.max(y0, c.top);
+    x1 = Math.min(x1, c.right);
+    y1 = Math.min(y1, c.bottom);
+  });
+  return x1 > x0 && y1 > y0 ? { left: x0, top: y0, right: x1, bottom: y1 } : null;
+}
+
 // Un marco para todo el grupo. Si no entra en la pantalla, solo lo último
 // (el botón que toca ahora); y lo que sobra de la pantalla se recorta.
 function unirRects(els) {
-  const rs = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width || r.height);
+  const rs = els.map(rectVisible).filter(Boolean);
   if (!rs.length) return null;
   let x0 = Math.min(...rs.map((r) => r.left));
   let y0 = Math.min(...rs.map((r) => r.top));
@@ -232,7 +262,32 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   // Haciendo el paso: él se corre al costado y el globo queda en una línea.
   const trabajando = !!(paso && rect && !mensaje && !expandido && fase && (interactuo || fase.clave !== "base"));
   const observaTam = movil ? 150 : 210;
-  const tam = modo === "dormido" ? dormidoTam : trabajando ? observaTam : despierto.tam;
+  // Alto real del globo (para ubicarlo y no salirse de la pantalla).
+  const globoRef = useRef(null);
+  const [altoGlobo, setAltoGlobo] = useState(0);
+  useLayoutEffect(() => {
+    const el = globoRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => setAltoGlobo(el.offsetHeight));
+    ro.observe(el);
+    setAltoGlobo(el.offsetHeight);
+    return () => ro.disconnect();
+  });
+  // Explicando un paso (globo completo) con algo enfocado: el globo va
+  // arriba o abajo del marco, donde haya más lugar, y nunca lo tapa. Don
+  // Peje entra entero solo si cabe junto al globo (o, en la compu, a un
+  // costado del marco); si no, se asoma desde el borde de la pantalla.
+  const conMarco = !!(modo === "guia" && paso && rect && !mensaje && !trabajando);
+  const altoTexto = Math.max(altoGlobo, movil ? 150 : 170);
+  const espArriba = rect ? rect.y - 18 : 0;
+  const espAbajo = rect ? pantalla.h - (rect.y + rect.h) - 18 : 0;
+  const regionAbajo = espAbajo >= espArriba;
+  const espRegion = Math.max(espArriba, espAbajo);
+  const altoEntero = Math.round(despierto.tam * 1.15);
+  const alCostado =
+    conMarco && !movil && (rect.x + rect.w + 14 + despierto.tam <= pantalla.w - 8 || rect.x - despierto.tam - 14 >= 8);
+  const asomado = conMarco && !alCostado && espRegion < altoTexto + 8 + altoEntero * 0.72;
+  const tam = modo === "dormido" ? dormidoTam : trabajando || asomado ? observaTam : despierto.tam;
   const tamH = Math.round(tam * 1.15);
 
   // ---- Cargar progreso, si se muestra y lo que ya tiene el negocio.
@@ -499,18 +554,31 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       const yMax = h - tamH * (SAFARI_IOS ? 1 : 0.9);
       return { x: Math.round(x), y: Math.round(Math.max(-tamH * 0.1, Math.min(yMax, y))) };
     }
-    if (!movil) {
+    if (alCostado) {
       const y = Math.max(8, Math.min(h - tamH - 8, rect.y + rect.h / 2 - tamH * 0.6));
       if (rect.x + rect.w + 14 + tam <= w - 8) return { x: Math.round(rect.x + rect.w + 14), y: Math.round(y) };
-      if (rect.x - tam - 14 >= 8) return { x: Math.round(rect.x - tam - 14), y: Math.round(y) };
+      return { x: Math.round(rect.x - tam - 14), y: Math.round(y) };
     }
-    const der = rect.x + rect.w / 2 < w / 2;
-    const arriba = rect.y + rect.h > h - tamH * 0.85;
-    return esquina(der, arriba);
-  }, [pantalla, rect, modo, movil, tam, tamH, trabajando]);
+    const der = rect.x + rect.w / 2 < w / 2 - 20;
+    if (asomado) {
+      // Se asoma desde el costado: del otro lado del marco si ahí entra; si
+      // no, más allá del globo; y si tampoco, se esconde del todo.
+      const visible = tam * 0.45;
+      const x = der ? w - visible : visible - tam;
+      const espOtro = regionAbajo ? espArriba : espAbajo;
+      const espTrasGlobo = espRegion - altoTexto - 8;
+      let y = null;
+      if (espOtro >= tamH * 0.8) y = regionAbajo ? rect.y - 18 - tamH : rect.y + rect.h + 18;
+      else if (espTrasGlobo >= tamH * 0.55) y = regionAbajo ? rect.y + rect.h + 18 + altoTexto + 8 : rect.y - 18 - altoTexto - 8 - tamH;
+      if (y === null) return { x: der ? w + 20 : -tam - 20, y: Math.round(Math.max(0, Math.min(h - tamH, rect.y))) };
+      return { x: Math.round(x), y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.8, y))) };
+    }
+    // Entero, en la esquina del lado donde va el globo (más allá de él).
+    return esquina(der, !regionAbajo);
+  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto]);
 
   // La pose de "observando", mirando hacia el marco.
-  const ladoObserva = trabajando && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
+  const ladoObserva = (trabajando || asomado) && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
   useEffect(() => {
     motor.current?.observar?.(ladoObserva);
   }, [ladoObserva]);
@@ -536,17 +604,6 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     : movil
       ? Math.min(pantalla.w - 16, 340)
       : 360;
-  // Alto real del globo (para no salirse por arriba de la pantalla).
-  const globoRef = useRef(null);
-  const [altoGlobo, setAltoGlobo] = useState(0);
-  useLayoutEffect(() => {
-    const el = globoRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => setAltoGlobo(el.offsetHeight));
-    ro.observe(el);
-    setAltoGlobo(el.offsetHeight);
-    return () => ro.disconnect();
-  });
   const globo = useMemo(() => {
     const cabezaX = donPos.x + tam * 0.5;
     // El cuadro se corre hacia el lado libre y la cola apunta a la cabeza.
@@ -561,10 +618,30 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       : { left, width: anchoGlobo, top: Math.round(donPos.y + tamH * 0.92) };
     // No cabe encima: se pega arriba (sin salirse de la pantalla).
     if (arriba && altoGlobo && topeCabeza - altoGlobo < 8) estilo = { left, width: anchoGlobo, top: 8 };
-    // Observando: la pista va fuera del marco (encima o debajo), sin tapar
-    // lo que está haciendo.
-    // Si él quedó encima del marco, la pista va debajo (y al revés).
     let enArriba = arriba;
+    const centroDon = donPos.y + tamH / 2;
+    // Explicando: arriba o abajo del marco (donde haya más lugar). En la
+    // compu, si está al costado y su globo no pisa el marco, se queda ahí.
+    if (conMarco) {
+      const g = { x0: left, x1: left + anchoGlobo };
+      const top0 = estilo.top ?? pantalla.h - estilo.bottom - altoTexto;
+      const pisa =
+        g.x0 < rect.x + rect.w + 18 && g.x1 > rect.x - 18 && top0 < rect.y + rect.h + 18 && top0 + altoTexto > rect.y - 18;
+      if (!alCostado || pisa) {
+        if (regionAbajo) {
+          const top = Math.round(Math.min(rect.y + rect.h + 18, pantalla.h - altoTexto - 8));
+          estilo = { left, width: anchoGlobo, top };
+          enArriba = centroDon > top + altoTexto / 2;
+        } else {
+          const bottom = Math.round(Math.min(pantalla.h - rect.y + 18, pantalla.h - altoTexto - 8));
+          estilo = { left, width: anchoGlobo, bottom };
+          enArriba = centroDon > pantalla.h - bottom - altoTexto / 2;
+        }
+      }
+    }
+    // Observando: la pista va fuera del marco (encima o debajo), sin tapar
+    // lo que está haciendo. Si él quedó encima del marco, la pista va debajo
+    // (y al revés).
     if (trabajando && rect) {
       const alto = (altoGlobo || 56) + 18;
       const cabeY = rect.y - 8 >= alto;
@@ -585,7 +662,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       arriba: enArriba,
       puntos: altoGlobo ? puntosNube(anchoGlobo, altoGlobo, colaX, enArriba) : null,
     };
-  }, [donPos, tam, tamH, pantalla, anchoGlobo, altoGlobo, trabajando, rect]);
+  }, [donPos, tam, tamH, pantalla, anchoGlobo, altoGlobo, trabajando, rect, conMarco, alCostado, regionAbajo, altoTexto]);
 
   // ---- Acciones.
   const decir = (texto2, extra = {}) => setMensaje({ id: Date.now(), texto: texto2, ...extra });

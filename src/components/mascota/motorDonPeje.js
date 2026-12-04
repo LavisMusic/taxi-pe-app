@@ -499,7 +499,9 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
       ultimoToque = ahora;
       fuerza = Math.min(1 + (toques - 1) * 0.25, 1.75);
     }
+    const interrumpida = accion;
     accion = { nombre, inicio: ahora, dur, alTerminar, fuerza };
+    interrumpida?.alTerminar?.();
     if (nombre === "celebrar" || nombre === "saludar" || nombre === "voltereta") cara.estado.emocion = "feliz";
     if (nombre === "sorpresa") cara.estado.emocion = "sorpresa";
     if (nombre === "molesto") cara.estado.emocion = "molesto";
