@@ -610,7 +610,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
                 </>
               )}
 
-              <div className="tz-guia-acciones">
+              <div className={`tz-guia-acciones ${escucha.escuchando ? "is-escuchando" : ""}`}>
                 {!escucha.escuchando && (
                   <>
                     {mensaje ? (

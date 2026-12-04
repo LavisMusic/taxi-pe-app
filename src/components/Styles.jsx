@@ -7862,12 +7862,20 @@ export default function Styles() {
       .tz-guia-cursor { display: inline-block; width: 8px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cyan);
         animation: tz-guia-cursor .8s steps(2) infinite; }
       @keyframes tz-guia-cursor { 50% { opacity: 0; } }
-      .tz-guia-escucha { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; margin: -10px 0 6px;
+      .tz-guia-escucha { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; margin: -10px 0 6px; text-align: center;
         animation: tz-guia-escucha-in .5s cubic-bezier(.34,1.56,.64,1) both; }
       @keyframes tz-guia-escucha-in { from { opacity: 0; transform: scale(.6); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
       /* El aura, grande y centrada en un espacio fijo (lo que entiende va abajo). */
-      .tz-guia-aura { height: 200px; width: 100%; display: grid; place-items: center; overflow: visible; }
-      .tz-guia-aura .tz-aura { transform: scale(1.45); flex: none; }
+      .tz-guia-aura { position: relative; z-index: 0; height: 200px; width: 100%; display: grid; place-items: center; overflow: visible; }
+      /* El lienzo (240 px) es más grande que su espacio: centrado exacto
+         (en grilla se alineaba arriba, bajaba y tapaba la transcripción). */
+      .tz-guia-aura .tz-aura { position: absolute; left: 50%; top: 50%; flex: none; transform: translate(-50%, -50%) scale(1.45); }
+      /* Lo que va entendiendo: siempre encima del aura y centrado. */
+      .tz-guia-escucha .tz-guia-oido { position: relative; z-index: 1; max-width: 100%; margin: 2px 0 0; text-align: center;
+        overflow-wrap: anywhere; animation: tz-guia-escucha-in .35s ease both; }
+      /* Escuchando: solo el micrófono, centrado. */
+      .tz-guia-acciones.is-escuchando { justify-content: center; }
+      .tz-guia-acciones.is-escuchando .tz-guia-mic { margin-left: 0; }
       .tz-guia-escucha-texto { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; }
       .tz-guia-acciones { display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
       .tz-guia-mic { margin-left: auto; }
@@ -7879,8 +7887,11 @@ export default function Styles() {
       .tz-guia-globo.is-movil.is-abajo .tz-guia-forma { padding: 22px 12px 11px; }
       .tz-guia-globo.is-movil .tz-guia-texto { font-size: 13.5px; min-height: 2.8em; margin-bottom: 9px; }
       .tz-guia-globo.is-movil .tz-guia-globo-cabeza strong { font-size: 10.5px; }
-      .tz-guia-globo.is-movil .tz-guia-aura { height: 170px; }
-      .tz-guia-globo.is-movil .tz-guia-aura .tz-aura { transform: scale(1.25); }
+      /* Celular: aura compacta (sin espacio vacío) y la transcripción debajo. */
+      .tz-guia-globo.is-movil .tz-guia-escucha { margin: -4px 0 4px; }
+      .tz-guia-globo.is-movil .tz-guia-aura { height: 132px; }
+      .tz-guia-globo.is-movil .tz-guia-aura .tz-aura { transform: translate(-50%, -50%) scale(.82); }
+      .tz-guia-globo.is-movil .tz-guia-escucha .tz-guia-oido { margin-bottom: 2px; }
       .tz-guia-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 13px; border: 1px solid rgba(var(--cyan-rgb), .5);
         cursor: pointer; font-family: 'Orbitron', 'Rajdhani', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
         color: var(--cyan); background: rgba(var(--cyan-rgb), .08);
