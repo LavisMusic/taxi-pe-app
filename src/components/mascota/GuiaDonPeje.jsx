@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Volume2, VolumeX, ChevronRight, SkipForward, Play, Moon, Mic } from "lucide-react";
+import { Volume2, VolumeX, ChevronRight, SkipForward, Play, Moon, Mic, MessageCircle } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import DonPeje from "./DonPeje";
+import ChatDonPeje from "./ChatDonPeje";
 import AuraVoz from "../chat/AuraVoz";
 import { PASOS, leerEstado } from "./pasosGuia";
 import { useEscucha, entenderOrden } from "./useEscucha";
@@ -35,6 +36,23 @@ export const CLAVE_SONIDO_DONPEJE = "tz-donpeje-sonido";
 // guía vuelve a leer el estado y, si el paso quedó hecho, lo celebra.
 export const EVENTO_GUIA_CAMBIO = "tz-guia-cambio";
 const PISTA = "Te observo… tómate tu tiempo.";
+// La conversación con Don Peje se guarda en este dispositivo (por cuenta y
+// rol) hasta que llegue la IA: los últimos mensajes, con fotos chicas.
+const MAX_HISTORIAL = 60;
+const claveChat = (uid, rol) => `tz-donpeje-chat-v1-${uid || "anon"}-${rol}`;
+function guardarHistorial(clave, lista) {
+  let l = lista.slice(-MAX_HISTORIAL);
+  for (let intento = 0; intento < 4; intento += 1) {
+    try {
+      localStorage.setItem(clave, JSON.stringify(l));
+      return;
+    } catch {
+      // Lleno: primero se quitan las fotos más antiguas, después mensajes.
+      const i = l.findIndex((m) => m.imagen);
+      l = i >= 0 ? l.map((m, j) => (j === i ? { ...m, imagen: null, texto: m.texto || "(foto)" } : m)) : l.slice(Math.ceil(l.length / 3));
+    }
+  }
+}
 const PISTA_VENTANA = "Te observo… cuando termines, ciérrala y seguimos.";
 
 // Lo enfocado: el primer elemento visible de cada selector.
@@ -253,6 +271,12 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const [oido, setOido] = useState(""); // lo que entendió del micrófono
   const [escrito, setEscrito] = useState("");
   const [sonido, setSonido] = useState(leerSonido);
+  // Chat con Don Peje.
+  const [chatAbierto, setChatAbierto] = useState(false);
+  const [enChat, setEnChat] = useState(false); // el grande está "adentro" del chat (escondido)
+  const [historial, setHistorial] = useState([]);
+  const [pensando, setPensando] = useState(false);
+  const claveHist = useRef(null);
   const motor = useRef(null);
   const { despertar: despertarAudio, pitido } = usePitidos(sonido);
   const primerNombre = (nombre || "").split(" ")[0] || "amigo";
@@ -298,6 +322,15 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
         supabase.rpc("mi_guia_leer").then(({ data, error }) => (error ? {} : data || {})),
         leerEstado(rol, negocioId),
       ]);
+      if (!vivo) return;
+      try {
+        const { data: s } = await supabase.auth.getSession();
+        claveHist.current = claveChat(s?.session?.user?.id, rol);
+        const guardado = JSON.parse(localStorage.getItem(claveHist.current) || "[]");
+        if (vivo && Array.isArray(guardado)) setHistorial(guardado);
+      } catch {
+        /* sin almacenamiento */
+      }
       if (!vivo) return;
       const mio = g?.[rol] || {};
       setGuia(mio);
@@ -400,7 +433,9 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
         }
       }
       if (!grupo.length && base.length && previas) {
-        const ventanas = [...document.querySelectorAll(".tz-modal")].filter((m) => !previas.has(m) && m.getClientRects().length);
+        const ventanas = [...document.querySelectorAll(".tz-modal")].filter(
+          (m) => !previas.has(m) && !m.classList.contains("tz-dp-chat") && m.getClientRects().length
+        );
         const v = ventanas[ventanas.length - 1];
         if (v && !base.some((b) => v.contains(b))) {
           grupo = [v];
@@ -794,49 +829,118 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
 
   // En la charla, si nadie le hace caso, se vuelve a dormir.
   useEffect(() => {
-    if (modo !== "charla" || mensaje) return undefined;
+    if (modo !== "charla" || mensaje || chatAbierto) return undefined;
     const t = setTimeout(dormir, 30000);
     return () => clearTimeout(t);
-  }, [modo, mensaje, dormir]);
+  }, [modo, mensaje, dormir, chatAbierto]);
+
+  // ---- Lo que entiende (micrófono y chat). Hasta que llegue la IA: órdenes
+  // simples. Devuelve la respuesta y, si hace falta, qué hacer después.
+  const interpretar = (dicho, { imagen } = {}) => {
+    if (imagen && !dicho)
+      return {
+        texto: "¡Buena foto! Todavía no puedo ver imágenes, pero muy pronto podré leerlas (por ejemplo tus boletas) y ayudarte con ellas.",
+        accion: "sorpresa",
+      };
+    if (dicho === null) return { texto: "No pude usar el micrófono. Revisa que la app tenga permiso para escucharte.", emocion: "triste" };
+    if (!dicho) return { texto: "No te escuché bien… ¿lo intentas otra vez?" };
+    const orden = entenderOrden(dicho);
+    if (orden === "dormir") return { texto: "¡Hasta luego! Me echo una siestita. Tócame cuando me necesites.", emocion: "feliz", efecto: "dormir" };
+    if (orden === "siguiente" || orden === "saltar")
+      return modo === "guia" ? { texto: "¡Vamos con el siguiente paso!", accion: "asentir", efecto: "siguiente" } : { texto: "Ahora no estamos en la guía. Si quieres, te la muestro." };
+    if (orden === "guia")
+      return modo === "guia"
+        ? { texto: "¡Ya estamos en la guía! Sigamos con este paso.", accion: "asentir" }
+        : { texto: "¡Claro! Empecemos la guía.", accion: "saludar", emocion: "feliz", efecto: "guia" };
+    if (orden === "quien")
+      return { texto: "Soy Don Peje, tu robot asistente. Estoy aquí para ayudarte con todo lo que necesites en la app.", accion: "saludar", emocion: "feliz" };
+    if (orden === "hola") return { texto: `¡Hola, ${primerNombre}! ¿En qué te ayudo?`, accion: "saludar", emocion: "feliz" };
+    if (orden === "gracias") return { texto: "¡De nada! Para eso estoy.", accion: "asentir", emocion: "feliz" };
+    return {
+      texto: "Todavía estoy aprendiendo a entender todo lo que me dices. Muy pronto podré responderte y hacer cosas por ti. Por ahora puedo guiarte o echarme una siesta.",
+      accion: "negar",
+    };
+  };
+
+  // Todo lo conversado (globo o chat) queda en el historial.
+  const anotar = (...mensajes) => {
+    setHistorial((h) => {
+      const nuevo = [...h, ...mensajes.map((m, i) => ({ id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`, t: Date.now(), ...m }))].slice(
+        -MAX_HISTORIAL
+      );
+      if (claveHist.current) guardarHistorial(claveHist.current, nuevo);
+      return nuevo;
+    });
+  };
+  const borrarHistorial = () => {
+    setHistorial([]);
+    try {
+      if (claveHist.current) localStorage.removeItem(claveHist.current);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
+
+  const hacerEfecto = (efecto) => {
+    if (efecto === "dormir") setTimeout(dormir, 2600);
+    if (efecto === "siguiente") {
+      setMensaje(null);
+      setOido("");
+      pasarPaso();
+    }
+    if (efecto === "guia") empezarGuia();
+  };
+
+  // En el chat: piensa un momento, responde ahí y, si la orden lo pide,
+  // sale del chat para hacerla.
+  const chatAbiertoRef = useRef(false);
+  chatAbiertoRef.current = chatAbierto;
+  const cerrarChatRef = useRef(null);
+  const responderEnChat = (dicho, extra = {}) => {
+    const r = interpretar(dicho, extra);
+    setPensando(true);
+    setTimeout(() => {
+      setPensando(false);
+      anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion });
+      if (r.efecto) {
+        setTimeout(() => {
+          cerrarChatRef.current?.();
+          setTimeout(() => (r.efecto === "dormir" ? dormir() : hacerEfecto(r.efecto)), 700);
+        }, 1400);
+      }
+    }, 650 + Math.random() * 500);
+  };
+  const enviarChat = ({ texto: t, imagen }) => {
+    despertarAudio();
+    anotar({ de: "yo", texto: t, imagen });
+    responderEnChat(t, { imagen });
+  };
 
   // ---- Micrófono.
   const alOir = (dicho) => {
-    if (dicho === null) {
-      decir("No pude usar el micrófono. Revisa que la app tenga permiso para escucharte.", { emocion: "triste" });
+    if (dicho) anotar({ de: "yo", texto: dicho, via: "voz" });
+    if (chatAbiertoRef.current) {
+      if (dicho) responderEnChat(dicho);
       return;
     }
-    if (!dicho) {
-      decir("No te escuché bien… ¿lo intentas otra vez?", { emocion: "normal" });
+    const r = interpretar(dicho);
+    if (dicho) setOido(dicho);
+    if (r.efecto === "siguiente" || r.efecto === "guia") {
+      hacerEfecto(r.efecto);
       return;
     }
-    setOido(dicho);
-    const orden = entenderOrden(dicho);
-    if (orden === "dormir") {
-      decir("¡Hasta luego! Me echo una siestita. Tócame cuando me necesites.", { emocion: "feliz" });
-      setTimeout(dormir, 2600);
-    } else if (orden === "siguiente" || orden === "saltar") {
-      if (modo === "guia") {
-        setMensaje(null);
-        setOido("");
-        pasarPaso();
-      } else decir("Ahora no estamos en la guía. Si quieres, te la muestro.", {});
-    } else if (orden === "guia") {
-      if (modo === "guia") decir("¡Ya estamos en la guía! Sigamos con este paso.", { accion: "asentir" });
-      else empezarGuia();
-    } else if (orden === "quien") {
-      decir("Soy Don Peje, tu robot asistente. Estoy aquí para ayudarte con todo lo que necesites en la app.", { accion: "saludar", emocion: "feliz" });
-    } else if (orden === "hola") {
-      decir(`¡Hola, ${primerNombre}! ¿En qué te ayudo?`, { accion: "saludar", emocion: "feliz" });
-    } else if (orden === "gracias") {
-      decir("¡De nada! Para eso estoy.", { accion: "asentir", emocion: "feliz" });
-    } else {
-      decir(
-        "Todavía estoy aprendiendo a entender todo lo que me dices. Muy pronto podré responderte y hacer cosas por ti. Por ahora puedo guiarte o echarme una siesta.",
-        { accion: "negar" }
-      );
-    }
+    if (dicho) anotar({ de: "peje", texto: r.texto });
+    decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion });
+    if (r.efecto) hacerEfecto(r.efecto);
   };
   const escucha = useEscucha(alOir);
+
+  const abrirChat = () => {
+    despertarAudio();
+    if (escucha.escuchando) escucha.cancelar();
+    setEnChat(true);
+    setChatAbierto(true);
+  };
   // El aura sale justo donde estaba el texto de la guía, del tamaño de ese
   // espacio (el globo NO cambia de tamaño al escuchar).
   const cuerpoRef = useRef(null);
@@ -886,11 +990,11 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   };
 
   if (!modo || oculta || !estado || pausada) return null;
-  const hablando = modo !== "dormido" && (texto || escucha.escuchando);
+  const hablando = modo !== "dormido" && !chatAbierto && (texto || escucha.escuchando);
 
   return (
     <>
-      {paso && rect && !mensaje && !perdido &&
+      {paso && rect && !mensaje && !perdido && !chatAbierto &&
         createPortal(
           <div
             className="tz-guia-foco tz-portal"
@@ -903,6 +1007,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
         pos={donPos}
         tam={tam}
         dormido={modo === "dormido"}
+        oculto={enChat}
         onListo={(m) => {
           motor.current = m;
           if (m && paso?.accion) m.hacer(paso.accion);
@@ -956,6 +1061,9 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
                         ))}
                       </span>
                     )}
+                    <button type="button" className="tz-guia-icono" onClick={abrirChat} aria-label="Chatear con Don Peje" title="Chat">
+                      <MessageCircle size={15} />
+                    </button>
                     <button type="button" className="tz-guia-icono" onClick={alternarSonido} aria-label={sonido ? "Silenciar" : "Activar sonido"}>
                       {sonido ? <Volume2 size={15} /> : <VolumeX size={15} />}
                     </button>
@@ -1032,6 +1140,23 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
           </div>,
           document.body
         )}
+      {chatAbierto && (
+        <ChatDonPeje
+          historial={historial}
+          pensando={pensando}
+          onEnviar={enviarChat}
+          onCerrar={() => setChatAbierto(false)}
+          onRobotVuelve={() => {
+            setEnChat(false);
+            motor.current?.hacer("saltar");
+          }}
+          onBorrar={borrarHistorial}
+          sonido={sonido}
+          onSonido={alternarSonido}
+          escucha={escucha}
+          registrarCerrar={(f) => (cerrarChatRef.current = f)}
+        />
+      )}
     </>
   );
 }

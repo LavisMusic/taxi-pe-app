@@ -7898,6 +7898,64 @@ export default function Styles() {
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
       .tz-guia-pista .tz-guia-glitch { display: inline; }
       .tz-guia-pista .tz-guia-glitch::before, .tz-guia-pista .tz-guia-glitch::after { animation-duration: 6s; }
+      /* ---------- Chat con Don Peje ---------- */
+      .tz-dp-chat-fondo { z-index: 3600; animation: tz-dp-fondo-in .3s ease both; }
+      .tz-dp-chat-fondo.is-saliendo { animation: tz-dp-fondo-out .45s ease both; pointer-events: none; }
+      .tz-dp-chat-fondo.is-saliendo .tz-dp-chat { animation: tz-dp-chat-out .45s cubic-bezier(.5,0,.75,0) both; }
+      @keyframes tz-dp-fondo-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes tz-dp-fondo-out { to { opacity: 0; } }
+      @keyframes tz-dp-chat-out { to { opacity: 0; transform: translateY(24px) scale(.94); filter: blur(3px); } }
+      .tz-dp-chat { animation: tz-dp-chat-in .55s cubic-bezier(.34,1.4,.64,1) both;
+        box-shadow: 0 0 0 1px rgba(var(--cyan-rgb), .35), 0 0 34px rgba(var(--cyan-rgb), .25); }
+      @keyframes tz-dp-chat-in { from { opacity: 0; transform: translateY(30px) scale(.9); } to { opacity: 1; transform: none; } }
+      .tz-dp-chat-cabecera { min-height: 64px; }
+      /* Su lugar en la cabecera (el mini vive fuera del modal para volar). */
+      .tz-dp-mini-ancla { flex: 0 0 66px; height: 58px; }
+      .tz-dp-mini { position: fixed; left: 0; top: 0; z-index: 3720; transform-origin: 0 0; pointer-events: none; will-change: transform;
+        filter: drop-shadow(0 0 10px rgba(var(--cyan-rgb), .45)); }
+      .tz-dp-mini canvas { display: block; width: 100%; height: 100%; }
+      .tz-dp-mini-toque { position: absolute; inset: 18% 14% 6%; border: 0; border-radius: 40%; background: none; cursor: pointer; pointer-events: auto;
+        -webkit-tap-highlight-color: transparent; }
+      .tz-dp-chat-nombre { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; }
+      .tz-dp-chat-nombre strong { font-family: 'Orbitron', 'Rajdhani', monospace; font-size: 14px !important; font-weight: 800; letter-spacing: .16em;
+        color: var(--cyan); text-shadow: 0 0 6px rgba(var(--cyan-rgb), .9); }
+      .tz-dp-chat-nombre small { margin-top: 3px; }
+      .tz-dp-chat-nombre:active { transform: scale(.98); }
+      /* Sus burbujas: el mismo neón de su globo. */
+      .tz-dlv-bubble.tz-dp-burbuja { background: repeating-linear-gradient(0deg, rgba(var(--cyan-rgb), .07) 0 1px, transparent 1px 3px), rgba(4, 12, 20, .9);
+        border-color: rgba(var(--cyan-rgb), .55); box-shadow: 0 0 12px rgba(var(--cyan-rgb), .18); }
+      .tz-dlv-bubble.tz-dp-burbuja p { color: #e8fbff; }
+      .tz-dp-entra { animation: tz-dp-entra .45s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left bottom; }
+      .tz-dlv-bubble-mine.tz-dp-entra { transform-origin: right bottom; }
+      @keyframes tz-dp-entra { from { opacity: 0; transform: translateY(10px) scale(.85); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-dp-chat-foto { display: block; max-width: 100%; max-height: 220px; border-radius: 9px; margin-bottom: 4px; object-fit: cover; }
+      .tz-dp-chat .tz-dlv-bubble-time { display: inline-flex; align-items: center; gap: 3px; }
+      /* Detalles (tocar "DON PEJE"). */
+      .tz-dp-detalles { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+      .tz-dp-ia { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; color: var(--cyan);
+        border: 1px solid rgba(var(--cyan-rgb), .4); background: rgba(var(--cyan-rgb), .07); }
+      .tz-dp-ia strong { display: block; color: var(--text); font-size: 14px; }
+      .tz-dp-ia small { display: block; color: var(--text-dim); font-size: 12px; line-height: 1.4; margin-top: 2px; }
+      .tz-dp-titulo { margin: 6px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-dp-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .tz-dp-cifras span { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); }
+      .tz-dp-cifras b { display: block; font-size: 22px; color: var(--cyan); font-family: 'Orbitron', sans-serif; }
+      .tz-dp-cifras small { color: var(--text-dim); font-size: 11.5px; }
+      .tz-dp-opcion { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border-radius: 12px; cursor: pointer; text-align: left;
+        border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); color: var(--text); font-size: 13.5px; }
+      .tz-dp-opcion span { flex: 1; }
+      .tz-dp-opcion:disabled { opacity: .45; cursor: default; }
+      .tz-dp-interruptor { width: 36px; height: 20px; border-radius: 999px; background: rgba(var(--fg-rgb), .18); position: relative; transition: background .25s ease; }
+      .tz-dp-interruptor::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-dp-interruptor.is-on { background: var(--cyan); }
+      .tz-dp-interruptor.is-on::after { transform: translateX(16px); }
+      .tz-dp-borrar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+        border: 1px solid rgba(255, 80, 110, .45); background: rgba(255, 80, 110, .08); font-size: 13px; animation: tz-dp-entra .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-dp-borrar > span { flex: 1 1 100%; text-align: center; }
+      .tz-dp-borrar-si { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 0; cursor: pointer;
+        background: #ff4d6d; color: #fff; font-weight: 700; }
+      .tz-dp-volver { align-self: center; margin-top: auto; }
       /* El tema del negocio pinta su escena en los .tz-portal: ni el globo ni
          el foco de luz la llevan. */
       :root .tz-portal.tz-guia-globo, :root .tz-portal.tz-guia-foco { background: none !important; }
