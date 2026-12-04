@@ -249,8 +249,16 @@ function NubeSvg({ ancho, alto, puntos }) {
   );
 }
 
-export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pausada = false }) {
-  const pasosRol = PASOS[rol] || [];
+// Abrir el chat desde otra pantalla (detail: { texto } para preguntar algo
+// de una vez) y pedir la mejora del plan o la membresía (detail: { destino:
+// 'plan' | 'membresia' }; lo escucha la pantalla que sabe abrir el pago).
+export const EVENTO_CHAT_DONPEJE = "tz-donpeje-chat";
+export const EVENTO_MEJORAR_DONPEJE = "tz-donpeje-mejorar";
+const SIN_PASOS = [];
+
+// sinGuia: solo charla y chat (p. ej. en el dashboard), sin pasos de guía.
+export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pausada = false, sinGuia = false }) {
+  const pasosRol = sinGuia ? SIN_PASOS : PASOS[rol] || SIN_PASOS;
   const pantalla = usePantalla();
   const movil = pantalla.w < 640;
   const despierto = { tam: movil ? 236 : 336 };
@@ -364,7 +372,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       setOculta(!!g?.mascota?.oculta);
       setEstado(e);
       setEstadoAhora(e);
-      setModo(mio.terminada || mio.dormido ? "dormido" : "guia");
+      setModo(sinGuia || mio.terminada || mio.dormido ? "dormido" : "guia");
     })();
     return () => {
       vivo = false;
@@ -391,11 +399,12 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     (cambios) => {
       setGuia((g) => {
         const nuevo = { ...(g || {}), ...cambios };
-        supabase.rpc("mi_guia_guardar", { p_rol: rol, p_estado: nuevo }).then(() => {});
+        // sinGuia (dashboard): solo charla; no toca el avance de la guía.
+        if (!sinGuia) supabase.rpc("mi_guia_guardar", { p_rol: rol, p_estado: nuevo }).then(() => {});
         return nuevo;
       });
     },
-    [rol]
+    [rol, sinGuia]
   );
 
   // Vuelve a leer lo que tiene el negocio (al guardar algo o al salir de un
@@ -816,6 +825,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   }, [estadoAhora, paso]);
 
   const empezarGuia = async () => {
+    if (sinGuia) return;
     despertarAudio();
     setMensaje(null);
     setOido("");
@@ -832,7 +842,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     despertarAudio();
     motor.current?.hacer("despertar");
     guardar({ dormido: false });
-    setModo(guia?.terminada ? "charla" : "guia");
+    setModo(sinGuia || guia?.terminada ? "charla" : "guia");
     // Lo pudo hacer mientras dormía: si ya está, lo celebra y sigue.
     if (!guia?.terminada) refrescarEstado();
   };
@@ -916,8 +926,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     if (!imagen && (!dicho || ordenCorta(dicho))) return null;
     let uso = ia;
     if (!uso?.activa && Date.now() - iaLeida.current > 10000) uso = await leerIa();
-    if (!uso?.activa) return null;
-    if (uso.restantes <= 0) return preguntarIA.cupo(uso.limite);
+    if (!uso?.activa) return uso?.ia_global && uso.limite === 0 && uso.mejorar ? cupoIA(0, uso.mejorar) : null;
+    if (uso.restantes <= 0) return cupoIA(uso.limite, uso.mejorar);
     const mensajes = [
       ...historialRef.current
         .filter((m) => m.texto)
@@ -932,7 +942,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       if (error || !data) return { fallo: true };
       if (data.fuera === "cupo") {
         setIa((a) => a && { ...a, restantes: 0 });
-        return preguntarIA.cupo(data.limite);
+        return cupoIA(data.limite, data.mejorar);
       }
       if (data.fuera) {
         if (data.fuera === "apagada") leerIa();
@@ -940,15 +950,32 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       }
       if (data.uso)
         setIa((a) => a && { ...a, consultas: data.uso.consultas, restantes: Math.max(data.uso.limite - data.uso.consultas, 0) });
-      return data;
+      // Invita a mejorar (botón en el chat) solo si el que paga es él.
+      return { ...data, mejorar: data.invitar_mejora && (data.mejorar === "plan" || data.mejorar === "membresia") ? data.mejorar : null };
     } catch {
       return { fallo: true };
     }
   };
-  preguntarIA.cupo = (limite) => ({
-    texto: `Ya usaste tus ${limite} consultas de este mes 🙈. Hasta el próximo mes entiendo órdenes simples: la guía, siguiente o dormir.`,
-    emocion: "triste",
-  });
+  // Sin consultas (o su plan no las trae): lo invita a mejorar.
+  const cupoIA = (limite, mejorar) => {
+    const como =
+      mejorar === "plan"
+        ? "Mejora tu plan"
+        : mejorar === "membresia"
+          ? "Mejora tu membresía"
+          : mejorar === "admin"
+            ? "Pídele a tu admin que mejore el plan"
+            : "";
+    const que = mejorar === "membresia" ? "membresía" : "plan";
+    return {
+      texto:
+        limite > 0
+          ? `Ya usaste tus ${limite} consultas de este mes 🙈.${como ? ` ${como} y seguimos conversando de todo lo que necesites.` : ""} Mientras tanto entiendo órdenes simples: la guía, siguiente o dormir.`
+          : `Tu ${que} todavía no incluye consultas conmigo.${como ? ` ${como} y te respondo todo lo que quieras.` : ""}`,
+      emocion: "triste",
+      mejorar: mejorar === "plan" || mejorar === "membresia" ? mejorar : null,
+    };
+  };
 
   // La IA lo manda a un paso de la guía: si ya lo hizo, solo abre esa
   // pantalla; si no, la guía sigue desde ese paso.
@@ -1015,7 +1042,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     // Lo local piensa un momento (para que se sienta natural); la IA ya tardó.
     setTimeout(() => {
       setPensando(false);
-      anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion });
+      anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
       if (r.efecto) {
         setTimeout(() => {
           cerrarChatRef.current?.();
@@ -1047,11 +1074,11 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     const deIA = !!r;
     if (!r) r = interpretar(dicho);
     if (r.efecto === "siguiente" || r.efecto === "guia" || r.efecto === "paso") {
-      if (deIA) anotar({ de: "peje", texto: r.texto });
+      if (deIA) anotar({ de: "peje", texto: r.texto, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
       hacerEfecto(r.efecto, r.paso);
       return;
     }
-    if (dicho) anotar({ de: "peje", texto: r.texto });
+    if (dicho) anotar({ de: "peje", texto: r.texto, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
     decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion });
     if (r.efecto) hacerEfecto(r.efecto, r.paso);
   };
@@ -1064,6 +1091,22 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     setChatAbierto(true);
     leerIa();
   };
+  // Desde otra pantalla: despierta, abre el chat y, si trae texto, lo pregunta.
+  const desdeFuera = useRef(null);
+  desdeFuera.current = (texto) => {
+    if (modo === "dormido") {
+      motor.current?.hacer("despertar");
+      guardar({ dormido: false });
+      setModo("charla");
+    }
+    abrirChat();
+    if (texto) setTimeout(() => enviarChat({ texto }), 700);
+  };
+  useEffect(() => {
+    const f = (e) => desdeFuera.current?.(e.detail?.texto || "");
+    window.addEventListener(EVENTO_CHAT_DONPEJE, f);
+    return () => window.removeEventListener(EVENTO_CHAT_DONPEJE, f);
+  }, []);
   // El aura sale justo donde estaba el texto de la guía, del tamaño de ese
   // espacio (el globo NO cambia de tamaño al escuchar).
   const cuerpoRef = useRef(null);

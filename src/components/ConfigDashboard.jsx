@@ -19,6 +19,13 @@ export const MODULOS_CONDUCTOR = [
   { key: "gemas", label: "Gemas", desc: "Las que cobró y su meta" },
   { key: "exportar", label: "Exportar", desc: "Descargar a Excel" },
 ];
+// "Mi consumo" de los clientes (membresías de Caja, 0214).
+export const MODULOS_CLIENTE = [
+  { key: "productos", label: "Lo que más compra", desc: "Sus productos más comprados" },
+  { key: "pedidos", label: "Pedidos y delivery", desc: "Sus pedidos, envíos y cancelados" },
+  { key: "fiados", label: "Fiados", desc: "Lo que debe en cada tienda" },
+  { key: "gemas", label: "Gemas", desc: "Las que ganó y usó" },
+];
 export const MODULOS_RECOLECTOR = [
   { key: "gemas", label: "Gemas", desc: "Las que recibió de los conductores" },
   { key: "exportar", label: "Exportar", desc: "Descargar a Excel" },
@@ -29,15 +36,16 @@ const HISTORIAL = [
   ["todo", "Sin límite"],
 ];
 export const limpiarDashboard = (v) => ({ ...DASHBOARD_VACIO, ...(v && typeof v === "object" ? v : {}) });
-export const resumenDashboard = (v, modulos) => {
+export const resumenDashboard = (v, modulos, conDonPeje = true) => {
   const d = limpiarDashboard(v);
   if (!d.activo) return "sin dashboard";
   const n = (d.modulos || []).filter((m) => modulos.some((x) => x.key === m)).length;
   const h = HISTORIAL.find(([k]) => k === d.historial)?.[1] || "30 días";
-  return `dashboard${n ? ` + ${n} módulo${n === 1 ? "" : "s"}` : ""} · ${h}${d.donpeje ? ` · Don Peje ${d.donpeje}/día` : ""}`;
+  return `dashboard${n ? ` + ${n} módulo${n === 1 ? "" : "s"}` : ""} · ${h}${conDonPeje && d.donpeje ? ` · Don Peje ${d.donpeje}/día` : ""}`;
 };
 
-export default function ConfigDashboard({ valor, onCambiar, modulos = MODULOS_NEGOCIO, base = "Resumen y Ventas" }) {
+// conDonPeje = false: las preguntas a Don Peje van aparte (Caja, 0214).
+export default function ConfigDashboard({ valor, onCambiar, modulos = MODULOS_NEGOCIO, base = "Resumen y Ventas", conDonPeje = true }) {
   const d = limpiarDashboard(valor);
   const poner = (cambio) => onCambiar({ ...d, ...cambio });
   const tiene = (k) => (d.modulos || []).includes(k);
@@ -94,6 +102,7 @@ export default function ConfigDashboard({ valor, onCambiar, modulos = MODULOS_NE
                 </button>
               ))}
             </div>
+            {conDonPeje && (
             <div className="tz-cdash-donpeje">
               <span>
                 <span className="tz-cdash-dp">
@@ -111,6 +120,7 @@ export default function ConfigDashboard({ valor, onCambiar, modulos = MODULOS_NE
                 </button>
               </span>
             </div>
+            )}
           </div>
         </div>
       </div>
