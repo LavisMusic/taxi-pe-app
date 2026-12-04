@@ -470,8 +470,10 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
     raizY: 0,
     hombros: Object.fromEntries(Object.entries(patas).map(([k, g]) => [k, g.rotation.clone()])),
   };
-  const meta = { mirarX: 0, mirarY: 0, giro: 0.35, hablar: 0, emocion: "normal", dormido: false };
-  const vivo = { mirarX: 0, mirarY: 0, giro: 0.35, boca: 0, sueno: 0 };
+  // observar: -1..1 (0 = no). Pose "observando desde el costado" mientras
+  // el usuario hace un paso: el signo es hacia dónde mira (>0 a la derecha).
+  const meta = { mirarX: 0, mirarY: 0, giro: 0.35, hablar: 0, emocion: "normal", dormido: false, observar: 0 };
+  const vivo = { mirarX: 0, mirarY: 0, giro: 0.35, boca: 0, sueno: 0, obs: 0, obsGiro: 0 };
   let accion = null; // { nombre, inicio, dur, alTerminar, fuerza }
   let pendiente = null; // lo que llegó en plena voltereta (se hace al caer)
   let proximoParpadeo = performance.now() + 2000;
@@ -516,6 +518,9 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
     vivo.giro = suave(vivo.giro, meta.giro, 0.07);
     vivo.boca = suave(vivo.boca, meta.hablar, 0.35);
     vivo.sueno = suave(vivo.sueno, meta.dormido ? 1 : 0, 0.04);
+    vivo.obs = suave(vivo.obs, meta.observar, 0.06);
+    // Girado hacia lo que observa (sumado al giro normal, que los saltos cambian).
+    vivo.obsGiro = suave(vivo.obsGiro, meta.observar * 0.9 - 0.35 * Math.abs(meta.observar), 0.06);
 
     // Reposo: respira, mueve la cola, mira.
     let raizY = 0;
@@ -639,6 +644,20 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
       }
     }
 
+    // Observando: inclinado hacia adelante, la cabeza ladeada (curioso) y
+    // una mano en el mentón ("mmm…"); la cola, lenta.
+    if (Math.abs(vivo.obs) > 0.001) {
+      const o = Math.abs(vivo.obs);
+      const lado = Math.sign(vivo.obs);
+      cuerpoX += 0.09 * o;
+      cabezaZ += (0.2 + Math.sin(t * 0.7) * 0.05) * o * lado;
+      if (!accion) {
+        patasRot.DD[0] += -0.8 * o;
+        patasRot.DD[1] += 0.22 * o * lado;
+      }
+      colaVel = colaVel * (1 - o) + 4 * o;
+    }
+
     // Dormido: cabeza gacha, cuerpo bajo, respira lento y la cola quieta.
     if (vivo.sueno > 0.001) {
       const s = vivo.sueno;
@@ -652,7 +671,7 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
       colaVel = colaVel * (1 - s) + 1.5 * s;
     }
     raiz.position.y = base.raizY + raizY;
-    raiz.rotation.y = vivo.giro + giroExtra;
+    raiz.rotation.y = vivo.giro + giroExtra + vivo.obsGiro;
     volteo.rotation.x = volteoX;
     ruedas.forEach((r) => (r.rotation.x = ruedaAng));
     cuerpo.position.y = base.cuerpoY + cuerpoY;
@@ -726,6 +745,9 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
     },
     dormir: (si) => {
       meta.dormido = !!si;
+    },
+    observar: (v) => {
+      meta.observar = Math.max(-1, Math.min(1, Number(v) || 0));
     },
     redimensionar,
     destruir: () => {

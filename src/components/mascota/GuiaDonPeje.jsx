@@ -17,6 +17,11 @@ import { useEscucha, entenderOrden } from "./useEscucha";
 //   * Micrófono (como el del chat, con su aura): entiende órdenes simples
 //     ("siguiente", "a dormir", "la guía"…) hasta que llegue la IA.
 //   * Se muestra u oculta desde Configuraciones (EVENTO_MASCOTA).
+//   * Mientras haces el paso (tocas lo enfocado o se abre su ventana), se
+//     corre al costado de la pantalla en pose de "observando" y el globo
+//     queda en una línea con la pista del subpaso; el marco sigue a cada
+//     subpaso y agrupa lo que le pertenece (campo + su botón). Si te sales
+//     del paso sin hacerlo, se duerme y al despertarlo retoma ese paso.
 // El progreso va en la cuenta (0186, profiles.guia_don_peje).
 
 export const EVENTO_GUIA_ABRIR = "tz-guia-abrir";
@@ -26,6 +31,34 @@ export const EVENTO_MASCOTA = "tz-mascota-visible";
 export const EVENTO_GUIA_REPETIR = "tz-guia-repetir";
 export const EVENTO_SONIDO = "tz-donpeje-sonido-cambio";
 export const CLAVE_SONIDO_DONPEJE = "tz-donpeje-sonido";
+// Lo que cambia lo que tiene el negocio (guardar el perfil, el tema…): la
+// guía vuelve a leer el estado y, si el paso quedó hecho, lo celebra.
+export const EVENTO_GUIA_CAMBIO = "tz-guia-cambio";
+const PISTA = "Te observo… tómate tu tiempo.";
+const PISTA_VENTANA = "Te observo… cuando termines, ciérrala y seguimos.";
+
+// Lo enfocado: el primer elemento visible de cada selector.
+const buscar = (sel) =>
+  (Array.isArray(sel) ? sel : sel ? [sel] : []).map((s) => document.querySelector(s)).filter((el) => el && el.getClientRects().length);
+
+// Un marco para todo el grupo. Si no entra en la pantalla, solo lo último
+// (el botón que toca ahora); y lo que sobra de la pantalla se recorta.
+function unirRects(els) {
+  const rs = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width || r.height);
+  if (!rs.length) return null;
+  let x0 = Math.min(...rs.map((r) => r.left));
+  let y0 = Math.min(...rs.map((r) => r.top));
+  let x1 = Math.max(...rs.map((r) => r.right));
+  let y1 = Math.max(...rs.map((r) => r.bottom));
+  const vw = document.documentElement.clientWidth || window.innerWidth;
+  const vh = window.innerHeight;
+  if (rs.length > 1 && y1 - y0 > vh - 40) return unirRects([els[els.length - 1]]);
+  if (y0 < 4 && y1 > 4) y0 = 4;
+  if (y1 > vh - 4 && y0 < vh - 4) y1 = vh - 4;
+  if (x0 < 4 && x1 > 4) x0 = 4;
+  if (x1 > vw - 4 && x0 < vw - 4) x1 = vw - 4;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
 const abrir = (detalle) => window.dispatchEvent(new CustomEvent(EVENTO_GUIA_ABRIR, { detail: detalle }));
 
 const CLAVE_SONIDO = CLAVE_SONIDO_DONPEJE;
@@ -177,7 +210,12 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
 
   const [guia, setGuia] = useState(null); // { paso, terminada, dormido }
   const [oculta, setOculta] = useState(false);
-  const [estado, setEstado] = useState(null);
+  const [estado, setEstado] = useState(null); // al empezar: fija la lista de pasos
+  const [estadoAhora, setEstadoAhora] = useState(null); // lo que tiene ahora (paso hecho)
+  const [fase, setFase] = useState(null); // { clave: 'base' | 's0'… | 'ventana', pista }
+  const [interactuo, setInteractuo] = useState(false); // ya empezó a hacer el paso
+  const [expandido, setExpandido] = useState(false); // tocó la pista: el globo completo
+  const [perdido, setPerdido] = useState(false); // lo enfocado se fue (espera un momento)
   const [modo, setModo] = useState(null); // 'guia' | 'charla' | 'dormido'
   const [indice, setIndice] = useState(0);
   const [rect, setRect] = useState(null);
@@ -191,7 +229,10 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
 
   const pasos = useMemo(() => (estado ? pasosRol.filter((p) => !p.hecho || !p.hecho(estado)) : []), [pasosRol, estado]);
   const paso = modo === "guia" ? pasos[indice] : null;
-  const tam = modo === "dormido" ? dormidoTam : despierto.tam;
+  // Haciendo el paso: él se corre al costado y el globo queda en una línea.
+  const trabajando = !!(paso && rect && !mensaje && !expandido && fase && (interactuo || fase.clave !== "base"));
+  const observaTam = movil ? 150 : 210;
+  const tam = modo === "dormido" ? dormidoTam : trabajando ? observaTam : despierto.tam;
   const tamH = Math.round(tam * 1.15);
 
   // ---- Cargar progreso, si se muestra y lo que ya tiene el negocio.
@@ -207,6 +248,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       setGuia(mio);
       setOculta(!!g?.mascota?.oculta);
       setEstado(e);
+      setEstadoAhora(e);
       setModo(mio.terminada || mio.dormido ? "dormido" : "guia");
     })();
     return () => {
@@ -241,48 +283,116 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     [rol]
   );
 
-  // ---- Cada paso: abre lo que hace falta, busca el objetivo y lo sigue.
-  // Si lo que señala no existe en esta pantalla (p. ej. las gemas sin saldo),
-  // ese paso se salta solo.
-  const pasarRef = useRef(null);
+  // Vuelve a leer lo que tiene el negocio (al guardar algo o al salir de un
+  // subpaso): si el paso quedó hecho, lo celebra y sigue.
+  const refrescarEstado = useCallback(async () => {
+    const e = await leerEstado(rol, negocioId);
+    setEstadoAhora(e);
+    return e;
+  }, [rol, negocioId]);
+  const refrescarRef = useRef(refrescarEstado);
+  refrescarRef.current = refrescarEstado;
   useEffect(() => {
-    if (!paso) {
-      setRect(null);
-      return undefined;
-    }
+    const f = () => refrescarRef.current();
+    window.addEventListener(EVENTO_GUIA_CAMBIO, f);
+    return () => window.removeEventListener(EVENTO_GUIA_CAMBIO, f);
+  }, []);
+
+  // ---- Cada paso: abre lo que hace falta, busca el objetivo y lo sigue.
+  // Enfoca el subpaso más avanzado que se cumple (`cuando`), o la ventana que
+  // se abrió encima (p. ej. Productos), o el objetivo del paso; el marco
+  // agrupa todo lo de ese momento (el campo y su botón).
+  // Si lo que señala no existe en esta pantalla (p. ej. las gemas sin saldo),
+  // ese paso se salta solo. Si ya lo vio y desaparece (cerró la pantalla),
+  // se va a dormir esperando (salirRef).
+  const pasarRef = useRef(null);
+  const salirRef = useRef(null);
+  const grupoRef = useRef([]);
+  const ultimaInteraccion = useRef(0);
+  useEffect(() => {
+    grupoRef.current = [];
+    setRect(null);
+    setFase(null);
+    setInteractuo(false);
+    setExpandido(false);
+    setPerdido(false);
+    if (!paso) return undefined;
     let vivo = true;
     let cuadro = 0;
     if (paso.abrir) abrir(paso.abrir);
-    setRect(null);
     const inicio = performance.now();
-    let el = null;
-    let ultimaBusqueda = 0;
     let vistoAlguna = false;
+    let sinNada = 0;
+    let claveAnt = null;
+    let previas = null; // ventanas que ya estaban (no son de este paso)
     const seguir = () => {
       if (!vivo) return;
-      if (!el && !vistoAlguna && !paso.abrir && performance.now() - inicio > 2600) {
-        pasarRef.current?.();
-        return;
+      const ahora = performance.now();
+      if (!previas && ahora - inicio > 400) previas = new Set(document.querySelectorAll(".tz-modal"));
+      const base = buscar(paso.objetivo);
+      let grupo = [];
+      let clave = "base";
+      let pista = paso.pista;
+      const subs = paso.subpasos || [];
+      for (let i = subs.length - 1; i >= 0; i -= 1) {
+        if (document.querySelector(subs[i].cuando)) {
+          grupo = buscar(subs[i].objetivo || subs[i].cuando);
+          if (grupo.length) {
+            clave = `s${i}`;
+            pista = subs[i].pista || pista;
+          }
+          break;
+        }
       }
-      // Busca el objetivo (al principio cada cuadro; después, si se cerró la
-      // pantalla, cada medio segundo por si la vuelve a abrir).
-      if (!el && paso.objetivo && (performance.now() - inicio < 3500 || performance.now() - ultimaBusqueda > 500)) {
-        ultimaBusqueda = performance.now();
-        el = document.querySelector(paso.objetivo);
-        if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!grupo.length && base.length && previas) {
+        const ventanas = [...document.querySelectorAll(".tz-modal")].filter((m) => !previas.has(m) && m.getClientRects().length);
+        const v = ventanas[ventanas.length - 1];
+        if (v && !base.some((b) => v.contains(b))) {
+          grupo = [v];
+          clave = "ventana";
+          pista = paso.pistaVentana || PISTA_VENTANA;
+        }
       }
-      if (el && el.isConnected) {
+      if (!grupo.length) grupo = base;
+      grupoRef.current = grupo;
+      if (grupo.length) {
+        if (!vistoAlguna) grupo[0].scrollIntoView({ block: "center", behavior: "smooth" });
         vistoAlguna = true;
-        const r = el.getBoundingClientRect();
+        if (sinNada) setPerdido(false);
+        sinNada = 0;
+        if (clave !== claveAnt) {
+          // Salió de un subpaso o de su ventana: ¿ya lo hizo?
+          if (claveAnt && claveAnt !== "base") refrescarRef.current?.();
+          // Cerró la ventana de un paso que solo muestra algo: ya lo vio.
+          if (claveAnt === "ventana" && clave === "base" && !paso.hecho) {
+            pasarRef.current?.();
+            return;
+          }
+          if (claveAnt === "ventana") setInteractuo(false);
+          if (clave[0] === "s") grupo[grupo.length - 1].scrollIntoView({ block: "nearest", behavior: "smooth" });
+          claveAnt = clave;
+          setFase({ clave, pista });
+        }
+        const r = unirRects(grupo);
         setRect((prev) =>
-          prev && Math.abs(prev.x - r.x) < 1 && Math.abs(prev.y - r.y) < 1 && Math.abs(prev.w - r.width) < 1 && Math.abs(prev.h - r.height) < 1
-            ? prev
-            : { x: r.x, y: r.y, w: r.width, h: r.height }
+          prev && r && Math.abs(prev.x - r.x) < 1 && Math.abs(prev.y - r.y) < 1 && Math.abs(prev.w - r.w) < 1 && Math.abs(prev.h - r.h) < 1 ? prev : r
         );
-      } else if (el && !el.isConnected) {
-        // Se cerró la pantalla (p. ej. el Perfil): el foco se quita.
-        el = null;
+      } else if (!vistoAlguna) {
         setRect(null);
+        if (!paso.abrir && ahora - inicio > 2600) {
+          pasarRef.current?.();
+          return;
+        }
+      } else {
+        // Se fue (cerró la pantalla): sin marco, pero él y su pista se
+        // quedan como estaban mientras espera un momento.
+        if (!sinNada) {
+          sinNada = ahora;
+          setPerdido(true);
+        } else if (ahora - sinNada > 1200) {
+          salirRef.current?.();
+          return;
+        }
       }
       cuadro = requestAnimationFrame(seguir);
     };
@@ -293,14 +403,35 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     };
   }, [paso]);
 
+  // Tocar (o enfocar) lo del paso = empezó a hacerlo.
+  useEffect(() => {
+    if (!paso?.objetivo) return undefined;
+    const f = (e) => {
+      const t = e.target;
+      if (!(t instanceof Element) || t.closest(".tz-guia-globo, .tz-donpeje")) return;
+      if (grupoRef.current.some((el) => el.contains(t))) {
+        ultimaInteraccion.current = performance.now();
+        setInteractuo(true);
+        setExpandido(false);
+      }
+    };
+    document.addEventListener("pointerdown", f, true);
+    document.addEventListener("focusin", f, true);
+    return () => {
+      document.removeEventListener("pointerdown", f, true);
+      document.removeEventListener("focusin", f, true);
+    };
+  }, [paso]);
+
   // ---- Lo que dice ahora: una respuesta libre, el paso o el "¿qué necesitas?".
   const texto = useMemo(() => {
     if (mensaje) return mensaje.texto;
+    if (paso && trabajando) return (fase?.pista || paso.pista || PISTA).replace("{nombre}", primerNombre);
     if (paso) return paso.texto.replace("{nombre}", primerNombre);
     if (modo === "charla") return `¡Hola de nuevo, ${primerNombre}! ¿Qué necesitas?`;
     return "";
-  }, [mensaje, paso, modo, primerNombre]);
-  const claveTexto = mensaje ? `m-${mensaje.id}` : paso ? `p-${paso.id}` : modo;
+  }, [mensaje, paso, modo, primerNombre, trabajando, fase]);
+  const claveTexto = mensaje ? `m-${mensaje.id}` : paso ? (trabajando ? `c-${paso.id}-${fase?.clave}` : `p-${paso.id}`) : modo;
 
   useEffect(() => {
     if (!texto) return undefined;
@@ -312,7 +443,9 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       if (mensaje.accion) m?.hacer(mensaje.accion);
     } else if (paso) {
       m?.emocion(paso.emocion || "normal");
-      if (paso.accion) m?.hacer(paso.accion);
+      if (trabajando) {
+        /* solo observa */
+      } else if (paso.accion) m?.hacer(paso.accion);
       else if (paso.objetivo) m?.hacer("senalar");
     } else {
       m?.emocion("feliz");
@@ -349,6 +482,23 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       y: Math.round(arriba ? margen : h - tamH * (1 - corteAbajo) - margen),
     });
     if (!rect) return esquina(false, false);
+    // Observando: asomado desde el costado con más lugar libre; si aun así
+    // pisaría el marco, arriba o abajo de él.
+    if (trabajando) {
+      const libreIzq = rect.x - 6;
+      const libreDer = w - (rect.x + rect.w) - 6;
+      const der = libreDer >= libreIzq;
+      const libre = Math.max(0, der ? libreDer : libreIzq);
+      const visible = Math.max(tam * 0.55, Math.min(tam * 0.92, libre));
+      const x = der ? w - visible : visible - tam;
+      let y = rect.y + rect.h / 2 - tamH * 0.55;
+      if (visible > libre + 12) {
+        const debajo = h - (rect.y + rect.h);
+        y = debajo >= rect.y ? rect.y + rect.h + 4 - tamH * 0.18 : rect.y - tamH * 0.95;
+      }
+      const yMax = h - tamH * (SAFARI_IOS ? 1 : 0.9);
+      return { x: Math.round(x), y: Math.round(Math.max(-tamH * 0.1, Math.min(yMax, y))) };
+    }
     if (!movil) {
       const y = Math.max(8, Math.min(h - tamH - 8, rect.y + rect.h / 2 - tamH * 0.6));
       if (rect.x + rect.w + 14 + tam <= w - 8) return { x: Math.round(rect.x + rect.w + 14), y: Math.round(y) };
@@ -357,7 +507,13 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     const der = rect.x + rect.w / 2 < w / 2;
     const arriba = rect.y + rect.h > h - tamH * 0.85;
     return esquina(der, arriba);
-  }, [pantalla, rect, modo, movil, tam, tamH]);
+  }, [pantalla, rect, modo, movil, tam, tamH, trabajando]);
+
+  // La pose de "observando", mirando hacia el marco.
+  const ladoObserva = trabajando && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
+  useEffect(() => {
+    motor.current?.observar?.(ladoObserva);
+  }, [ladoObserva]);
 
   // Mira hacia el objetivo.
   useEffect(() => {
@@ -374,7 +530,12 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
 
   // Globo: sobre su cabeza (o debajo si no cabe), con la cola hacia él.
   // Celular: lo justo para que Siguiente, Saltar y el micrófono vayan en una fila.
-  const anchoGlobo = movil ? Math.min(pantalla.w - 16, 340) : 360;
+  // Observando: una sola línea, del largo de la pista.
+  const anchoGlobo = trabajando
+    ? Math.round(Math.max(190, Math.min(pantalla.w - 16, movil ? 340 : 380, texto.length * 7.3 + 78)))
+    : movil
+      ? Math.min(pantalla.w - 16, 340)
+      : 360;
   // Alto real del globo (para no salirse por arriba de la pantalla).
   const globoRef = useRef(null);
   const [altoGlobo, setAltoGlobo] = useState(0);
@@ -400,13 +561,31 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       : { left, width: anchoGlobo, top: Math.round(donPos.y + tamH * 0.92) };
     // No cabe encima: se pega arriba (sin salirse de la pantalla).
     if (arriba && altoGlobo && topeCabeza - altoGlobo < 8) estilo = { left, width: anchoGlobo, top: 8 };
+    // Observando: la pista va fuera del marco (encima o debajo), sin tapar
+    // lo que está haciendo.
+    // Si él quedó encima del marco, la pista va debajo (y al revés).
+    let enArriba = arriba;
+    if (trabajando && rect) {
+      const alto = (altoGlobo || 56) + 18;
+      const cabeY = rect.y - 8 >= alto;
+      const cabeAbajo = pantalla.h - (rect.y + rect.h) - 8 >= alto;
+      const centroDon = donPos.y + tamH / 2;
+      const preferirAbajo = centroDon < rect.y;
+      if (cabeAbajo && (preferirAbajo || !cabeY)) {
+        estilo = { left, width: anchoGlobo, top: Math.round(rect.y + rect.h + 18) };
+        enArriba = false;
+      } else if (cabeY) {
+        estilo = { left, width: anchoGlobo, bottom: Math.round(pantalla.h - rect.y + 18) };
+        enArriba = true;
+      }
+    }
     return {
       estilo,
-      forma: formaNube(colaX, arriba),
-      arriba,
-      puntos: altoGlobo ? puntosNube(anchoGlobo, altoGlobo, colaX, arriba) : null,
+      forma: formaNube(colaX, enArriba),
+      arriba: enArriba,
+      puntos: altoGlobo ? puntosNube(anchoGlobo, altoGlobo, colaX, enArriba) : null,
     };
-  }, [donPos, tam, tamH, pantalla, anchoGlobo, altoGlobo]);
+  }, [donPos, tam, tamH, pantalla, anchoGlobo, altoGlobo, trabajando, rect]);
 
   // ---- Acciones.
   const decir = (texto2, extra = {}) => setMensaje({ id: Date.now(), texto: texto2, ...extra });
@@ -418,6 +597,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     guardar({ dormido: true });
     setModo("dormido");
   }, [guardar]);
+  const dormirRef = useRef(dormir);
+  dormirRef.current = dormir;
 
   const avanzar = () => {
     despertarAudio();
@@ -449,10 +630,46 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       setTimeout(dormir, 1600);
       return;
     }
-    const sig = pasos[indice + 1];
-    guardar({ paso: sig.id, terminada: false });
-    setIndice(indice + 1);
+    // Los que ya quedaron hechos mientras tanto, se saltan.
+    let j = indice + 1;
+    while (j < pasos.length - 1 && estadoAhora && pasos[j].hecho?.(estadoAhora)) j += 1;
+    guardar({ paso: pasos[j].id, terminada: false });
+    setIndice(j);
   };
+
+  // Salió del paso sin hacerlo (cerró la pantalla): "te espero aquí" y a
+  // dormir; al despertarlo retoma este mismo paso. Si era un paso que solo
+  // muestra algo y lo acababa de tocar (p. ej. una categoría), ya lo hizo.
+  const salirDelPaso = async () => {
+    const p = paso;
+    const e = await refrescarEstado();
+    if (p?.hecho?.(e)) return; // lo celebra el efecto de abajo
+    if (!p?.hecho && performance.now() - ultimaInteraccion.current < 2500) {
+      pasarRef.current?.();
+      return;
+    }
+    decir("Te espero aquí. Cuando quieras seguir, tócame y retomamos este paso.", { emocion: "normal", accion: "asentir" });
+    setTimeout(() => dormirRef.current?.(), 2600);
+  };
+  useEffect(() => {
+    salirRef.current = salirDelPaso;
+  });
+
+  // Paso hecho (lo guardó): lo celebra y sigue solo.
+  const celebrado = useRef(null);
+  const pasoIdRef = useRef(null);
+  pasoIdRef.current = paso?.id || null;
+  useEffect(() => {
+    if (!paso?.hecho || !estadoAhora || celebrado.current === paso.id || !paso.hecho(estadoAhora)) return;
+    celebrado.current = paso.id;
+    const id = paso.id;
+    setExpandido(false);
+    decir(paso.listo || "¡Quedó genial! Sigamos.", { emocion: "feliz", accion: "celebrar" });
+    setTimeout(() => {
+      if (pasoIdRef.current === id) pasarRef.current?.();
+    }, 1900);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estadoAhora, paso]);
 
   const empezarGuia = async () => {
     despertarAudio();
@@ -460,6 +677,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     setOido("");
     const e = await leerEstado(rol, negocioId);
     setEstado(e);
+    setEstadoAhora(e);
+    celebrado.current = null;
     setIndice(0);
     guardar({ terminada: false, paso: null, dormido: false });
     setModo("guia");
@@ -470,6 +689,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     motor.current?.hacer("despertar");
     guardar({ dormido: false });
     setModo(guia?.terminada ? "charla" : "guia");
+    // Lo pudo hacer mientras dormía: si ya está, lo celebra y sigue.
+    if (!guia?.terminada) refrescarEstado();
   };
 
   // Desde Configuraciones: "Repetir la guía" y los sonidos.
@@ -588,7 +809,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
 
   return (
     <>
-      {paso && rect && !mensaje &&
+      {paso && rect && !mensaje && !perdido &&
         createPortal(
           <div
             className="tz-guia-foco tz-portal"
@@ -604,6 +825,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
         onListo={(m) => {
           motor.current = m;
           if (m && paso?.accion) m.hacer(paso.accion);
+          m?.observar?.(ladoObserva);
         }}
         onClick={modo === "dormido" ? despertar : undefined}
         etiqueta={modo === "dormido" ? "Despertar a Don Peje" : "Don Peje"}
@@ -611,7 +833,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       {hablando &&
         createPortal(
           <div
-            className={`tz-guia-globo tz-portal ${globo.arriba ? "is-arriba" : "is-abajo"} ${movil ? "is-movil" : ""} ${globo.puntos ? "con-svg" : ""}`}
+            className={`tz-guia-globo tz-portal ${globo.arriba ? "is-arriba" : "is-abajo"} ${movil ? "is-movil" : ""} ${globo.puntos ? "con-svg" : ""} ${trabajando ? "is-compacto" : ""}`}
             style={globo.estilo}
             ref={globoRef}
             key={claveTexto}
@@ -620,87 +842,111 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
           >
             {globo.puntos && <NubeSvg ancho={anchoGlobo} alto={altoGlobo} puntos={globo.puntos} />}
             <div className="tz-guia-forma" style={{ clipPath: globo.forma }}>
-              <div className="tz-guia-globo-cabeza">
-                <strong className="tz-guia-glitch" data-texto="DON PEJE">
-                  DON PEJE
-                </strong>
-                {paso && !mensaje && paso.id !== "hola" && paso.id !== "fin" && (
-                  <span className="tz-guia-progreso">
-                    {pasos.map((p, i) => (
-                      <i key={p.id} className={i < indice ? "is-hecho" : i === indice ? "is-actual" : ""} />
-                    ))}
-                  </span>
-                )}
-                <button type="button" className="tz-guia-icono" onClick={alternarSonido} aria-label={sonido ? "Silenciar" : "Activar sonido"}>
-                  {sonido ? <Volume2 size={15} /> : <VolumeX size={15} />}
-                </button>
-                <button type="button" className="tz-guia-icono" onClick={dormir} aria-label="Dormir a Don Peje" title="A dormir">
-                  <Moon size={15} />
-                </button>
-              </div>
-
-              <div className={`tz-guia-cuerpo ${escucha.escuchando ? "is-escuchando" : ""}`} ref={cuerpoRef}>
-                {oido && <p className="tz-guia-oido">Dijiste: «{oido}»</p>}
-                <p className="tz-guia-texto" onClick={escucha.escuchando ? undefined : avanzar}>
-                  <span className="tz-guia-glitch" data-texto={escrito}>
-                    {escrito}
-                  </span>
-                  {escribiendo && <span className="tz-guia-cursor" />}
-                </p>
-                {escucha.escuchando && (
-                  <div className="tz-guia-aura" aria-hidden="true">
-                    <div className="tz-guia-aura-escala" style={{ transform: `translate(-50%, -50%) scale(${escalaAura})` }}>
-                      <AuraVoz analizador={escucha.analizador} />
-                    </div>
-                    <span className="tz-guia-escucha-texto">Te escucho…</span>
-                  </div>
-                )}
-              </div>
-
-              <div className={`tz-guia-acciones ${escucha.escuchando ? "is-escuchando" : ""}`}>
-                {escucha.escuchando && (
-                  // A la izquierda del micrófono (en su mismo lugar), crece
-                  // hacia arriba; con tope para no llegar al aura.
-                  <p className="tz-guia-transcripcion" aria-live="polite" ref={transRef}>
-                    {escucha.texto ? recorteTranscripcion(escucha.texto, tope) : ""}
+              {trabajando ? (
+                // Mientras lo hace: una línea con la pista (tocarla muestra
+                // todo) y seguir / saltar el paso.
+                <div className="tz-guia-compacto">
+                  <p className="tz-guia-pista" onClick={() => setExpandido(true)} title="Ver todo">
+                    <span className="tz-guia-glitch" data-texto={escrito}>
+                      {escrito}
+                    </span>
+                    {escribiendo && <span className="tz-guia-cursor" />}
                   </p>
-                )}
-                {!escucha.escuchando && (
-                  <>
-                    {mensaje ? (
-                      <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
-                        {modo === "guia" ? "Seguir" : "Ok"} <ChevronRight size={15} />
-                      </button>
-                    ) : modo === "charla" ? (
-                      <button type="button" className="tz-guia-btn is-principal" onClick={empezarGuia}>
-                        <Play size={14} /> Ver la guía otra vez
-                      </button>
-                    ) : (
-                      paso && (
-                        <>
-                          <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
-                            {paso.boton || "Siguiente"} <ChevronRight size={15} />
-                          </button>
-                          {paso.id !== "hola" && paso.id !== "fin" && (
-                            <button type="button" className="tz-guia-btn" onClick={avanzar}>
-                              <SkipForward size={14} /> Saltar
-                            </button>
-                          )}
-                        </>
-                      )
+                  <button
+                    type="button"
+                    className="tz-guia-icono"
+                    onClick={pasarPaso}
+                    aria-label={paso.hecho ? "Saltar este paso" : "Siguiente"}
+                    title={paso.hecho ? "Saltar este paso" : "Siguiente"}
+                  >
+                    {paso.hecho ? <SkipForward size={14} /> : <ChevronRight size={15} />}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="tz-guia-globo-cabeza">
+                    <strong className="tz-guia-glitch" data-texto="DON PEJE">
+                      DON PEJE
+                    </strong>
+                    {paso && !mensaje && paso.id !== "hola" && paso.id !== "fin" && (
+                      <span className="tz-guia-progreso">
+                        {pasos.map((p, i) => (
+                          <i key={p.id} className={i < indice ? "is-hecho" : i === indice ? "is-actual" : ""} />
+                        ))}
+                      </span>
                     )}
-                  </>
-                )}
-                <button
-                  type="button"
-                  className={`tz-entrada-accion is-mic tz-guia-mic ${escucha.escuchando ? "is-grabando" : ""}`}
-                  onClick={alternarMic}
-                  aria-label={escucha.escuchando ? "Dejar de escuchar" : "Hablarle a Don Peje"}
-                  title={escucha.escuchando ? "Dejar de escuchar" : "Háblale"}
-                >
-                  <Mic size={19} />
-                </button>
-              </div>
+                    <button type="button" className="tz-guia-icono" onClick={alternarSonido} aria-label={sonido ? "Silenciar" : "Activar sonido"}>
+                      {sonido ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                    </button>
+                    <button type="button" className="tz-guia-icono" onClick={dormir} aria-label="Dormir a Don Peje" title="A dormir">
+                      <Moon size={15} />
+                    </button>
+                  </div>
+
+                  <div className={`tz-guia-cuerpo ${escucha.escuchando ? "is-escuchando" : ""}`} ref={cuerpoRef}>
+                    {oido && <p className="tz-guia-oido">Dijiste: «{oido}»</p>}
+                    <p className="tz-guia-texto" onClick={escucha.escuchando ? undefined : avanzar}>
+                      <span className="tz-guia-glitch" data-texto={escrito}>
+                        {escrito}
+                      </span>
+                      {escribiendo && <span className="tz-guia-cursor" />}
+                    </p>
+                    {escucha.escuchando && (
+                      <div className="tz-guia-aura" aria-hidden="true">
+                        <div className="tz-guia-aura-escala" style={{ transform: `translate(-50%, -50%) scale(${escalaAura})` }}>
+                          <AuraVoz analizador={escucha.analizador} />
+                        </div>
+                        <span className="tz-guia-escucha-texto">Te escucho…</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={`tz-guia-acciones ${escucha.escuchando ? "is-escuchando" : ""}`}>
+                    {escucha.escuchando && (
+                      // A la izquierda del micrófono (en su mismo lugar), crece
+                      // hacia arriba; con tope para no llegar al aura.
+                      <p className="tz-guia-transcripcion" aria-live="polite" ref={transRef}>
+                        {escucha.texto ? recorteTranscripcion(escucha.texto, tope) : ""}
+                      </p>
+                    )}
+                    {!escucha.escuchando && (
+                      <>
+                        {mensaje ? (
+                          <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
+                            {modo === "guia" ? "Seguir" : "Ok"} <ChevronRight size={15} />
+                          </button>
+                        ) : modo === "charla" ? (
+                          <button type="button" className="tz-guia-btn is-principal" onClick={empezarGuia}>
+                            <Play size={14} /> Ver la guía otra vez
+                          </button>
+                        ) : (
+                          paso && (
+                            <>
+                              <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
+                                {paso.boton || "Siguiente"} <ChevronRight size={15} />
+                              </button>
+                              {paso.id !== "hola" && paso.id !== "fin" && (
+                                <button type="button" className="tz-guia-btn" onClick={avanzar}>
+                                  <SkipForward size={14} /> Saltar
+                                </button>
+                              )}
+                            </>
+                          )
+                        )}
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className={`tz-entrada-accion is-mic tz-guia-mic ${escucha.escuchando ? "is-grabando" : ""}`}
+                      onClick={alternarMic}
+                      aria-label={escucha.escuchando ? "Dejar de escuchar" : "Hablarle a Don Peje"}
+                      title={escucha.escuchando ? "Dejar de escuchar" : "Háblale"}
+                    >
+                      <Mic size={19} />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>,
           document.body

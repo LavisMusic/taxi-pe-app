@@ -7889,6 +7889,15 @@ export default function Styles() {
       .tz-guia-escucha-texto { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; }
       .tz-guia-acciones { display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
       .tz-guia-mic { margin-left: auto; }
+      /* Mientras haces el paso: el globo queda en una línea con la pista
+         (tocarla muestra todo) y el botón de seguir / saltar. */
+      .tz-guia-globo.is-compacto .tz-guia-forma { padding: 9px 10px 21px; }
+      .tz-guia-globo.is-compacto.is-abajo .tz-guia-forma { padding: 21px 10px 9px; }
+      .tz-guia-compacto { display: flex; align-items: center; gap: 8px; }
+      .tz-guia-pista { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; cursor: pointer;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
+      .tz-guia-pista .tz-guia-glitch { display: inline; }
+      .tz-guia-pista .tz-guia-glitch::before, .tz-guia-pista .tz-guia-glitch::after { animation-duration: 6s; }
       /* El tema del negocio pinta su escena en los .tz-portal: ni el globo ni
          el foco de luz la llevan. */
       :root .tz-portal.tz-guia-globo, :root .tz-portal.tz-guia-foco { background: none !important; }
