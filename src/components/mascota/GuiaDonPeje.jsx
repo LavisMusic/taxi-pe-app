@@ -66,6 +66,17 @@ const SAFARI_IOS = (() => {
   return ios && !instalada;
 })();
 
+// Lo que va entendiendo el micrófono, con tope: se queda con lo último
+// (desde el inicio de una palabra) y lo anterior se cambia por "…", para
+// no llenar el globo ni llegar al aura.
+export function recorteTranscripcion(t, tope) {
+  const s = String(t || "").replace(/\s+/g, " ").trim();
+  if (s.length <= tope) return s;
+  const cola = s.slice(s.length - tope);
+  const corte = cola.indexOf(" ");
+  return `…${corte > 0 && corte < 16 ? cola.slice(corte + 1) : cola}`;
+}
+
 // Pitidos de robot mientras escribe (Web Audio; recién tras un toque).
 function usePitidos(activo) {
   const ctx = useRef(null);
@@ -524,6 +535,15 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     }
   };
   const escucha = useEscucha(alOir);
+  // El aura sale justo donde estaba el texto de la guía, del tamaño de ese
+  // espacio (el globo NO cambia de tamaño al escuchar).
+  const cuerpoRef = useRef(null);
+  const [altoCuerpo, setAltoCuerpo] = useState(60);
+  useLayoutEffect(() => {
+    if (escucha.escuchando && cuerpoRef.current) setAltoCuerpo(cuerpoRef.current.offsetHeight);
+  }, [escucha.escuchando]);
+  // La mancha del aura mide ~130 px a escala 1 (lienzo de 240).
+  const escalaAura = Math.max(0.42, Math.min(1.3, (altoCuerpo + 34) / 130));
   const alternarMic = () => {
     despertarAudio();
     // Tocar de nuevo cancela (no se envía lo dicho).
@@ -606,28 +626,32 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
                 </button>
               </div>
 
-              {escucha.escuchando ? (
-                <div className="tz-guia-escucha">
-                  <div className="tz-guia-aura">
-                    <AuraVoz analizador={escucha.analizador}>
-                      <span className="tz-guia-escucha-texto">Te escucho…</span>
-                    </AuraVoz>
+              <div className={`tz-guia-cuerpo ${escucha.escuchando ? "is-escuchando" : ""}`} ref={cuerpoRef}>
+                {oido && <p className="tz-guia-oido">Dijiste: «{oido}»</p>}
+                <p className="tz-guia-texto" onClick={escucha.escuchando ? undefined : avanzar}>
+                  <span className="tz-guia-glitch" data-texto={escrito}>
+                    {escrito}
+                  </span>
+                  {escribiendo && <span className="tz-guia-cursor" />}
+                </p>
+                {escucha.escuchando && (
+                  <div className="tz-guia-aura" aria-hidden="true">
+                    <div className="tz-guia-aura-escala" style={{ transform: `translate(-50%, -50%) scale(${escalaAura})` }}>
+                      <AuraVoz analizador={escucha.analizador} />
+                    </div>
+                    <span className="tz-guia-escucha-texto">Te escucho…</span>
                   </div>
-                  {escucha.texto && <p className="tz-guia-oido">«{escucha.texto}»</p>}
-                </div>
-              ) : (
-                <>
-                  {oido && <p className="tz-guia-oido">Dijiste: «{oido}»</p>}
-                  <p className="tz-guia-texto" onClick={avanzar}>
-                    <span className="tz-guia-glitch" data-texto={escrito}>
-                      {escrito}
-                    </span>
-                    {escribiendo && <span className="tz-guia-cursor" />}
-                  </p>
-                </>
-              )}
+                )}
+              </div>
 
               <div className={`tz-guia-acciones ${escucha.escuchando ? "is-escuchando" : ""}`}>
+                {escucha.escuchando && (
+                  // A la izquierda del micrófono (en su mismo lugar), crece
+                  // hacia arriba; con tope para no llegar al aura.
+                  <p className="tz-guia-transcripcion" aria-live="polite">
+                    {escucha.texto ? recorteTranscripcion(escucha.texto, movil ? 58 : 84) : <span className="tz-guia-transcripcion-vacia">Habla, te escucho…</span>}
+                  </p>
+                )}
                 {!escucha.escuchando && (
                   <>
                     {mensaje ? (

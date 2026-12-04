@@ -7865,20 +7865,27 @@ export default function Styles() {
       .tz-guia-cursor { display: inline-block; width: 8px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cyan);
         animation: tz-guia-cursor .8s steps(2) infinite; }
       @keyframes tz-guia-cursor { 50% { opacity: 0; } }
-      .tz-guia-escucha { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; margin: -10px 0 6px; text-align: center;
-        animation: tz-guia-escucha-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      /* Escuchando: el globo NO cambia de tamaño; el texto de la guía se apaga
+         y el aura emerge justo en medio de ese espacio. */
+      .tz-guia-cuerpo { position: relative; }
+      .tz-guia-cuerpo .tz-guia-texto, .tz-guia-cuerpo .tz-guia-oido { transition: opacity .25s ease, filter .25s ease; }
+      .tz-guia-cuerpo.is-escuchando .tz-guia-texto, .tz-guia-cuerpo.is-escuchando .tz-guia-oido { opacity: 0; filter: blur(4px); pointer-events: none; }
       @keyframes tz-guia-escucha-in { from { opacity: 0; transform: scale(.6); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
       /* El aura, grande y centrada en un espacio fijo (lo que entiende va abajo). */
-      .tz-guia-aura { position: relative; z-index: 0; height: 200px; width: 100%; display: grid; place-items: center; overflow: visible; }
-      /* El lienzo (240 px) es más grande que su espacio: centrado exacto
-         (en grilla se alineaba arriba, bajaba y tapaba la transcripción). */
-      .tz-guia-aura .tz-aura { position: absolute; left: 50%; top: 50%; flex: none; transform: translate(-50%, -50%) scale(1.45); }
-      /* Lo que va entendiendo: siempre encima del aura y centrado. */
-      .tz-guia-escucha .tz-guia-oido { position: relative; z-index: 1; max-width: 100%; margin: 2px 0 0; text-align: center;
-        overflow-wrap: anywhere; animation: tz-guia-escucha-in .35s ease both; }
-      /* Escuchando: solo el micrófono, centrado. */
-      .tz-guia-acciones.is-escuchando { justify-content: center; }
-      .tz-guia-acciones.is-escuchando .tz-guia-mic { margin-left: 0; }
+      /* El aura: centrada exacta sobre el espacio del texto (el lienzo de
+         240 px se escala a ese espacio). */
+      .tz-guia-aura { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: grid; place-items: center;
+        animation: tz-guia-escucha-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-guia-aura-escala { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; transform-origin: center;
+        transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
+      .tz-guia-aura .tz-guia-escucha-texto { position: relative; z-index: 1; }
+      /* Lo que entiende: a la izquierda del micrófono (que no se mueve),
+         alineado a la izquierda y creciendo hacia arriba; máx. 2 líneas. */
+      .tz-guia-acciones.is-escuchando { align-items: flex-end; }
+      .tz-guia-transcripcion { flex: 1; min-width: 0; margin: 0; align-self: flex-end; text-align: left; font-size: 12.5px; line-height: 1.35;
+        max-height: 2.7em; overflow: hidden; overflow-wrap: anywhere; color: rgba(var(--cyan-rgb), .9); font-style: italic;
+        animation: tz-guia-escucha-in .35s ease both; }
+      .tz-guia-transcripcion-vacia { opacity: .55; }
       .tz-guia-escucha-texto { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; }
       .tz-guia-acciones { display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
       .tz-guia-mic { margin-left: auto; }
@@ -7890,11 +7897,7 @@ export default function Styles() {
       .tz-guia-globo.is-movil.is-abajo .tz-guia-forma { padding: 22px 12px 11px; }
       .tz-guia-globo.is-movil .tz-guia-texto { font-size: 13.5px; min-height: 2.8em; margin-bottom: 9px; }
       .tz-guia-globo.is-movil .tz-guia-globo-cabeza strong { font-size: 10.5px; }
-      /* Celular: aura compacta (sin espacio vacío) y la transcripción debajo. */
-      .tz-guia-globo.is-movil .tz-guia-escucha { margin: -4px 0 4px; }
-      .tz-guia-globo.is-movil .tz-guia-aura { height: 132px; }
-      .tz-guia-globo.is-movil .tz-guia-aura .tz-aura { transform: translate(-50%, -50%) scale(.82); }
-      .tz-guia-globo.is-movil .tz-guia-escucha .tz-guia-oido { margin-bottom: 2px; }
+      .tz-guia-globo.is-movil .tz-guia-transcripcion { font-size: 12px; }
       .tz-guia-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 13px; border: 1px solid rgba(var(--cyan-rgb), .5);
         cursor: pointer; font-family: 'Orbitron', 'Rajdhani', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
         color: var(--cyan); background: rgba(var(--cyan-rgb), .08);
