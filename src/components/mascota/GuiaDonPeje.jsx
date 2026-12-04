@@ -573,9 +573,13 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
       if (y === null) return { x: der ? w + 20 : -tam - 20, y: Math.round(Math.max(0, Math.min(h - tamH, rect.y))) };
       return { x: Math.round(x), y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.8, y))) };
     }
-    // Entero, en la esquina del lado donde va el globo (más allá de él).
-    return esquina(der, !regionAbajo);
-  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto]);
+    // Entero, pegado al globo justo donde apunta su cola: debajo del globo
+    // (la cabeza en su borde) o encima (los pies en su borde).
+    const altoReal = altoGlobo || altoTexto;
+    const { x } = esquina(der, false);
+    const y = regionAbajo ? rect.y + rect.h + 18 + altoReal - tamH * 0.16 : rect.y - 18 - altoReal - tamH * 0.93;
+    return { x, y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.72, y))) };
+  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo]);
 
   // La pose de "observando", mirando hacia el marco.
   const ladoObserva = (trabajando || asomado) && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
