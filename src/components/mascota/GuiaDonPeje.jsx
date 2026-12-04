@@ -544,6 +544,19 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   }, [escucha.escuchando]);
   // La mancha del aura mide ~130 px a escala 1 (lienzo de 240).
   const escalaAura = Math.max(0.42, Math.min(1.3, (altoCuerpo + 34) / 130));
+  // Transcripción en vivo: 2 líneas que se llenan de arriba hacia abajo;
+  // si no cabe, lo más antiguo pasa a "…" (se ajusta midiendo).
+  const transRef = useRef(null);
+  const [tope, setTope] = useState(90);
+  useLayoutEffect(() => {
+    if (!escucha.escuchando) return;
+    const el = transRef.current;
+    if (el) setTope(Math.max(24, Math.floor(el.clientWidth / 6.1) * 2));
+  }, [escucha.escuchando]);
+  useLayoutEffect(() => {
+    const el = transRef.current;
+    if (el && el.scrollHeight > el.clientHeight + 1 && tope > 24) setTope((t) => t - 6);
+  });
   const alternarMic = () => {
     despertarAudio();
     // Tocar de nuevo cancela (no se envía lo dicho).
@@ -648,8 +661,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
                 {escucha.escuchando && (
                   // A la izquierda del micrófono (en su mismo lugar), crece
                   // hacia arriba; con tope para no llegar al aura.
-                  <p className="tz-guia-transcripcion" aria-live="polite">
-                    {escucha.texto ? recorteTranscripcion(escucha.texto, movil ? 58 : 84) : <span className="tz-guia-transcripcion-vacia">Habla, te escucho…</span>}
+                  <p className="tz-guia-transcripcion" aria-live="polite" ref={transRef}>
+                    {escucha.texto ? recorteTranscripcion(escucha.texto, tope) : ""}
                   </p>
                 )}
                 {!escucha.escuchando && (

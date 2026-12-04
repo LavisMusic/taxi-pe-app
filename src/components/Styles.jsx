@@ -7861,7 +7861,8 @@ export default function Styles() {
       .tz-guia-icono:active { transform: scale(.88); }
       .tz-guia-texto { margin: 0 0 12px; min-height: 3.2em; font-size: 15.5px; font-weight: 600; line-height: 1.5; cursor: pointer;
         text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
-      .tz-guia-oido { margin: 0 0 6px; font-size: 12.5px; color: rgba(var(--cyan-rgb), .85); font-style: italic; }
+      .tz-guia-oido { margin: 0 0 6px; font-size: 12.5px; color: rgba(var(--cyan-rgb), .85); font-style: italic;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
       .tz-guia-cursor { display: inline-block; width: 8px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cyan);
         animation: tz-guia-cursor .8s steps(2) infinite; }
       @keyframes tz-guia-cursor { 50% { opacity: 0; } }
@@ -7880,12 +7881,11 @@ export default function Styles() {
         transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
       .tz-guia-aura .tz-guia-escucha-texto { position: relative; z-index: 1; }
       /* Lo que entiende: a la izquierda del micrófono (que no se mueve),
-         alineado a la izquierda y creciendo hacia arriba; máx. 2 líneas. */
-      .tz-guia-acciones.is-escuchando { align-items: flex-end; }
-      .tz-guia-transcripcion { flex: 1; min-width: 0; margin: 0; align-self: flex-end; text-align: left; font-size: 12.5px; line-height: 1.35;
-        max-height: 2.7em; overflow: hidden; overflow-wrap: anywhere; color: rgba(var(--cyan-rgb), .9); font-style: italic;
+         alineado a la izquierda; 2 líneas que se escriben de arriba hacia
+         abajo (lo más antiguo pasa a "…"). */
+      .tz-guia-transcripcion { flex: 1; min-width: 0; margin: 0; align-self: center; text-align: left; font-size: 12.5px; line-height: 1.35;
+        height: 2.7em; overflow: hidden; overflow-wrap: anywhere; color: rgba(var(--cyan-rgb), .9); font-style: italic;
         animation: tz-guia-escucha-in .35s ease both; }
-      .tz-guia-transcripcion-vacia { opacity: .55; }
       .tz-guia-escucha-texto { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; }
       .tz-guia-acciones { display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
       .tz-guia-mic { margin-left: auto; }
