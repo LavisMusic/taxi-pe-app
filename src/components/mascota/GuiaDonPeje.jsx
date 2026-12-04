@@ -279,7 +279,8 @@ const SIN_PASOS = [];
 
 // sinGuia: solo charla y chat (p. ej. en el dashboard), sin pasos de guía.
 // Modo tienda (Caja, cliente dentro de una tienda):
-//   contextoExtra(dicho) → { nombre, productos, pendiente, carrito } para la IA.
+//   contextoExtra(dicho, antes) → { nombre, productos, grupos, pendiente, carrito }
+//     para la IA (antes: lo último que dijo el usuario, del más viejo al más nuevo).
 //   onPedido({ agregar, preguntas, abrir_carrito }) → la tienda lo aplica.
 //   buscarLocal(dicho) → { texto, pedido } sin IA (o sin consultas), o null.
 export default function GuiaDonPeje({
@@ -971,7 +972,11 @@ export default function GuiaDonPeje({
     const e = estadoAhora || estado;
     let tienda = null;
     try {
-      tienda = contextoExtra ? contextoExtra(dicho || "") : null;
+      const antes = historialRef.current
+        .filter((m) => m.de === "yo" && m.texto)
+        .slice(-4)
+        .map((m) => m.texto);
+      tienda = contextoExtra ? contextoExtra(dicho || "", antes) : null;
     } catch {
       tienda = null;
     }
