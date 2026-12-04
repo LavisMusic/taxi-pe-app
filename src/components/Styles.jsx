@@ -7802,7 +7802,10 @@ export default function Styles() {
         background: none; cursor: pointer; pointer-events: auto;
         touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
       .tz-donpeje.is-oculto { opacity: 0; transform: scale(.4); }
-      .tz-donpeje-lienzo { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+      /* Abajo se desvanece suave: si algo lo corta (borde de la pantalla o la
+         barra de Safari) no queda una línea dura. */
+      .tz-donpeje-lienzo { position: relative; z-index: 1; display: block; width: 100%; height: 100%;
+        -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent 100%); mask-image: linear-gradient(to bottom, #000 90%, transparent 100%); }
       .tz-donpeje-sombra { position: absolute; left: 18%; right: 18%; bottom: 3%; height: 9%; border-radius: 50%;
         background: radial-gradient(closest-side, rgba(0,0,0,.45), transparent); filter: blur(2px); }
       .tz-guia-foco { position: fixed; z-index: 3650; pointer-events: none; border-radius: 14px;
@@ -7858,19 +7861,96 @@ export default function Styles() {
       .tz-guia-icono:active { transform: scale(.88); }
       .tz-guia-texto { margin: 0 0 12px; min-height: 3.2em; font-size: 15.5px; font-weight: 600; line-height: 1.5; cursor: pointer;
         text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
-      .tz-guia-oido { margin: 0 0 6px; font-size: 12.5px; color: rgba(var(--cyan-rgb), .85); font-style: italic; }
+      .tz-guia-oido { margin: 0 0 6px; font-size: 12.5px; color: rgba(var(--cyan-rgb), .85); font-style: italic;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
       .tz-guia-cursor { display: inline-block; width: 8px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cyan);
         animation: tz-guia-cursor .8s steps(2) infinite; }
       @keyframes tz-guia-cursor { 50% { opacity: 0; } }
-      .tz-guia-escucha { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; margin: -10px 0 6px;
-        animation: tz-guia-escucha-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      /* Escuchando: el globo NO cambia de tamaño; el texto de la guía se apaga
+         y el aura emerge justo en medio de ese espacio. */
+      .tz-guia-cuerpo { position: relative; }
+      .tz-guia-cuerpo .tz-guia-texto, .tz-guia-cuerpo .tz-guia-oido { transition: opacity .25s ease, filter .25s ease; }
+      .tz-guia-cuerpo.is-escuchando .tz-guia-texto, .tz-guia-cuerpo.is-escuchando .tz-guia-oido { opacity: 0; filter: blur(4px); pointer-events: none; }
       @keyframes tz-guia-escucha-in { from { opacity: 0; transform: scale(.6); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
       /* El aura, grande y centrada en un espacio fijo (lo que entiende va abajo). */
-      .tz-guia-aura { height: 200px; width: 100%; display: grid; place-items: center; overflow: visible; }
-      .tz-guia-aura .tz-aura { transform: scale(1.45); flex: none; }
+      /* El aura: centrada exacta sobre el espacio del texto (el lienzo de
+         240 px se escala a ese espacio). */
+      .tz-guia-aura { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: grid; place-items: center;
+        animation: tz-guia-escucha-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-guia-aura-escala { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; transform-origin: center;
+        transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
+      .tz-guia-aura .tz-guia-escucha-texto { position: relative; z-index: 1; }
+      /* Lo que entiende: a la izquierda del micrófono (que no se mueve),
+         alineado a la izquierda; 2 líneas que se escriben de arriba hacia
+         abajo (lo más antiguo pasa a "…"). */
+      .tz-guia-transcripcion { flex: 1; min-width: 0; margin: 0; align-self: center; text-align: left; font-size: 12.5px; line-height: 1.35;
+        height: 2.7em; overflow: hidden; overflow-wrap: anywhere; color: rgba(var(--cyan-rgb), .9); font-style: italic;
+        animation: tz-guia-escucha-in .35s ease both; }
       .tz-guia-escucha-texto { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #fff; }
       .tz-guia-acciones { display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
       .tz-guia-mic { margin-left: auto; }
+      /* Mientras haces el paso: el globo queda en una línea con la pista
+         (tocarla muestra todo) y el botón de seguir / saltar. */
+      .tz-guia-globo.is-compacto .tz-guia-forma { padding: 9px 10px 21px; }
+      .tz-guia-globo.is-compacto.is-abajo .tz-guia-forma { padding: 21px 10px 9px; }
+      .tz-guia-compacto { display: flex; align-items: center; gap: 8px; }
+      .tz-guia-pista { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; cursor: pointer;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
+      .tz-guia-pista .tz-guia-glitch { display: inline; }
+      .tz-guia-pista .tz-guia-glitch::before, .tz-guia-pista .tz-guia-glitch::after { animation-duration: 6s; }
+      /* ---------- Chat con Don Peje ---------- */
+      .tz-dp-chat-fondo { z-index: 3600; animation: tz-dp-fondo-in .3s ease both; }
+      .tz-dp-chat-fondo.is-saliendo { animation: tz-dp-fondo-out .45s ease both; pointer-events: none; }
+      .tz-dp-chat-fondo.is-saliendo .tz-dp-chat { animation: tz-dp-chat-out .45s cubic-bezier(.5,0,.75,0) both; }
+      @keyframes tz-dp-fondo-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes tz-dp-fondo-out { to { opacity: 0; } }
+      @keyframes tz-dp-chat-out { to { opacity: 0; transform: translateY(24px) scale(.94); filter: blur(3px); } }
+      .tz-dp-chat { animation: tz-dp-chat-in .45s ease both !important;
+        box-shadow: 0 0 0 1px rgba(var(--cyan-rgb), .35), 0 0 34px rgba(var(--cyan-rgb), .25); }
+      @keyframes tz-dp-chat-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+      .tz-dp-chat-cabecera { min-height: 64px; }
+      /* Su lugar en la cabecera (el mini vive fuera del modal para volar). */
+      .tz-dp-mini-ancla { flex: 0 0 66px; height: 66px; margin: -8px 0 -4px; }
+      .tz-dp-chat-nombre { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; }
+      .tz-dp-chat-nombre strong { font-family: 'Orbitron', 'Rajdhani', monospace; font-size: 14px !important; font-weight: 800; letter-spacing: .16em;
+        color: var(--cyan); text-shadow: 0 0 6px rgba(var(--cyan-rgb), .9); }
+      .tz-dp-chat-nombre small { margin-top: 3px; }
+      .tz-dp-chat-nombre:active { transform: scale(.98); }
+      /* Sus burbujas: el mismo neón de su globo. */
+      .tz-dlv-bubble.tz-dp-burbuja { background: repeating-linear-gradient(0deg, rgba(var(--cyan-rgb), .07) 0 1px, transparent 1px 3px), rgba(4, 12, 20, .9);
+        border-color: rgba(var(--cyan-rgb), .55); box-shadow: 0 0 12px rgba(var(--cyan-rgb), .18); }
+      .tz-dlv-bubble.tz-dp-burbuja p { color: #e8fbff; }
+      .tz-dp-entra { animation: tz-dp-entra .45s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left bottom; }
+      .tz-dlv-bubble-mine.tz-dp-entra { transform-origin: right bottom; }
+      @keyframes tz-dp-entra { from { opacity: 0; transform: translateY(10px) scale(.85); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-dp-chat-foto { display: block; max-width: 100%; max-height: 220px; border-radius: 9px; margin-bottom: 4px; object-fit: cover; }
+      .tz-dp-chat .tz-dlv-bubble-time { display: inline-flex; align-items: center; gap: 3px; }
+      /* Detalles (tocar "DON PEJE"). */
+      .tz-dp-detalles { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+      .tz-dp-ia { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; color: var(--cyan);
+        border: 1px solid rgba(var(--cyan-rgb), .4); background: rgba(var(--cyan-rgb), .07); }
+      .tz-dp-ia strong { display: block; color: var(--text); font-size: 14px; }
+      .tz-dp-ia small { display: block; color: var(--text-dim); font-size: 12px; line-height: 1.4; margin-top: 2px; }
+      .tz-dp-titulo { margin: 6px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-dp-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .tz-dp-cifras span { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); }
+      .tz-dp-cifras b { display: block; font-size: 22px; color: var(--cyan); font-family: 'Orbitron', sans-serif; }
+      .tz-dp-cifras small { color: var(--text-dim); font-size: 11.5px; }
+      .tz-dp-opcion { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border-radius: 12px; cursor: pointer; text-align: left;
+        border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); color: var(--text); font-size: 13.5px; }
+      .tz-dp-opcion span { flex: 1; }
+      .tz-dp-opcion:disabled { opacity: .45; cursor: default; }
+      .tz-dp-interruptor { width: 36px; height: 20px; border-radius: 999px; background: rgba(var(--fg-rgb), .18); position: relative; transition: background .25s ease; }
+      .tz-dp-interruptor::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-dp-interruptor.is-on { background: var(--cyan); }
+      .tz-dp-interruptor.is-on::after { transform: translateX(16px); }
+      .tz-dp-borrar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+        border: 1px solid rgba(255, 80, 110, .45); background: rgba(255, 80, 110, .08); font-size: 13px; animation: tz-dp-entra .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-dp-borrar > span { flex: 1 1 100%; text-align: center; }
+      .tz-dp-borrar-si { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 0; cursor: pointer;
+        background: #ff4d6d; color: #fff; font-weight: 700; }
+      .tz-dp-volver { align-self: center; margin-top: auto; }
       /* El tema del negocio pinta su escena en los .tz-portal: ni el globo ni
          el foco de luz la llevan. */
       :root .tz-portal.tz-guia-globo, :root .tz-portal.tz-guia-foco { background: none !important; }
@@ -7879,8 +7959,7 @@ export default function Styles() {
       .tz-guia-globo.is-movil.is-abajo .tz-guia-forma { padding: 22px 12px 11px; }
       .tz-guia-globo.is-movil .tz-guia-texto { font-size: 13.5px; min-height: 2.8em; margin-bottom: 9px; }
       .tz-guia-globo.is-movil .tz-guia-globo-cabeza strong { font-size: 10.5px; }
-      .tz-guia-globo.is-movil .tz-guia-aura { height: 170px; }
-      .tz-guia-globo.is-movil .tz-guia-aura .tz-aura { transform: scale(1.25); }
+      .tz-guia-globo.is-movil .tz-guia-transcripcion { font-size: 12px; }
       .tz-guia-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 13px; border: 1px solid rgba(var(--cyan-rgb), .5);
         cursor: pointer; font-family: 'Orbitron', 'Rajdhani', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
         color: var(--cyan); background: rgba(var(--cyan-rgb), .08);

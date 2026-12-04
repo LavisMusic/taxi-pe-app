@@ -8,7 +8,8 @@ import { createPortal } from "react-dom";
 // hacia donde va. `dormido`: se echa a dormir (con "Zzz") y se desliza sin
 // saltar. `onListo(motor)`: entrega el motor (hacer, mirar, girar, hablar,
 // emocion, dormir). `onClick`: qué hacer al tocarlo dormido (despertarlo).
-export default function DonPeje({ pos, tam = 336, dormido = false, onListo, onClick, etiqueta = "Don Peje" }) {
+// `oculto`: se esconde (p. ej. mientras está "adentro" de su chat).
+export default function DonPeje({ pos, tam = 336, dormido = false, oculto = false, onListo, onClick, etiqueta = "Don Peje" }) {
   const lienzo = useRef(null);
   const motor = useRef(null);
   const [listo, setListo] = useState(false);
@@ -62,6 +63,8 @@ export default function DonPeje({ pos, tam = 336, dormido = false, onListo, onCl
 
   useEffect(() => {
     motor.current?.dormir(dormido);
+    // Dormido mira siempre al frente (hacia la derecha), nunca de costado.
+    if (dormido) motor.current?.girar(0.35);
   }, [dormido, listo]);
 
   // Despierto: se mueve saltando y mirando hacia donde va.
@@ -80,7 +83,7 @@ export default function DonPeje({ pos, tam = 336, dormido = false, onListo, onCl
 
   return createPortal(
     <div
-      className={`tz-donpeje ${listo ? "is-listo" : ""} ${dormido ? "is-dormido" : ""}`}
+      className={`tz-donpeje ${listo ? "is-listo" : ""} ${dormido ? "is-dormido" : ""} ${oculto ? "is-oculto" : ""}`}
       style={{ left: pos?.x ?? -600, top: pos?.y ?? -600, width: tam, height: alto }}
     >
       <canvas ref={lienzo} className="tz-donpeje-lienzo" />
