@@ -919,7 +919,7 @@ export default function GuiaDonPeje({
     if (dicho === null) return { texto: "No pude usar el micrófono. Revisa que la app tenga permiso para escucharte.", emocion: "triste" };
     if (!dicho) return { texto: "No te escuché bien… ¿lo intentas otra vez?" };
     const orden = entenderOrden(dicho);
-    if (onPedido && modo !== "guia" && orden === "siguiente")
+    if (onPedido && modo !== "guia" && (orden === "siguiente" || abreCarrito(dicho)))
       return { texto: "¡Listo! Aquí está tu pedido: revísalo y confírmalo.", accion: "asentir", emocion: "feliz", pedido: { abrir_carrito: true } };
     if (sinGuia && orden === "guia")
       return { texto: "Aquí solo conversamos 😊. La guía está en la pantalla principal; pregúntame lo que quieras.", accion: "asentir" };
@@ -945,7 +945,28 @@ export default function GuiaDonPeje({
   // (dormir, siguiente, la guía) se hacen aquí mismo, sin gastar consultas.
   // Devuelve la respuesta, { fallo: true } (usa lo local) o null (no aplica).
   const ordenCorta = (dicho) =>
-    !!dicho && dicho.trim().split(/\s+/).length <= 3 && ["dormir", "siguiente", "saltar", "guia"].includes(entenderOrden(dicho));
+    (!!dicho && dicho.trim().split(/\s+/).length <= 3 && ["dormir", "siguiente", "saltar", "guia"].includes(entenderOrden(dicho))) ||
+    abreCarrito(dicho);
+  // En una tienda: "abre el carrito", "quiero pagar"… o "sí" cuando Don Peje
+  // acaba de ofrecer mostrarlo. Se hace aquí mismo (no gasta tokens).
+  const abreCarrito = (dicho) => {
+    if (!onPedido || !dicho) return false;
+    const t = dicho
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9ñ ]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (t.split(" ").length > 7) return false;
+    if (/\b(abre|abrir|abrelo|ver|veamos|muestra|muestrame|mostrar|ensename|revisar)\b.*\b(carrito|pedido|canasta)\b/.test(t)) return true;
+    if (/^(quiero )?(pagar|confirmar|terminar|hacer)( (el|mi))?( pedido| compra)?$/.test(t)) return true;
+    const ultimo = [...historialRef.current].reverse().find((m) => m.de === "peje")?.texto || "";
+    const ofrecio = /(abr|ver|vem|veam|ve |revis|mostr|muestr|ensen)[a-z]*\s+(\S+\s+){0,3}(carrito|pedido)/i.test(
+      ultimo.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    );
+    return ofrecio && /^(si+|sip|claro|dale|ok|okey|okay|ya|bueno|de una|ya pues|por favor|porfa|abrelo|hazlo|perfecto|esta bien|eso|listo)( (si|claro|por favor|porfa|dale|abrelo|gracias|ya))*$/.test(t);
+  };
   const contextoIA = (dicho) => {
     const e = estadoAhora || estado;
     let tienda = null;
@@ -1030,7 +1051,7 @@ export default function GuiaDonPeje({
   };
   // Sin IA (o sin consultas) en una tienda: busca los productos aquí mismo.
   const conBusquedaLocal = (r, dicho) => {
-    if (!buscarLocal || !dicho || (r && !r.cupo) || entenderOrden(dicho) !== "otra") return r;
+    if (!buscarLocal || !dicho || (r && !r.cupo) || entenderOrden(dicho) !== "otra" || abreCarrito(dicho)) return r;
     const loc = buscarLocal(dicho);
     if (!loc) return r;
     return r?.cupo
