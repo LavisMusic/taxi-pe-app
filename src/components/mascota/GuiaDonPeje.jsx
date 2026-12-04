@@ -320,14 +320,23 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
   const tam = enChat ? anclaChat.w : modo === "dormido" ? dormidoTam : trabajando || asomado ? observaTam : despierto.tam;
   const tamH = Math.round(tam * 1.15);
 
-  const leerIa = useCallback(
-    () =>
-      supabase
-        .rpc("donpeje_ia_mi_uso")
-        .then(({ data, error }) => setIa(!error && data && typeof data.limite === "number" ? data : null))
-        .catch(() => setIa(null)),
-    []
-  );
+  // Se vuelve a leer al abrir el chat y antes de responder si parecía
+  // apagada (el superadmin la pudo prender con la app ya abierta).
+  const iaLeida = useRef(0);
+  const leerIa = useCallback(() => {
+    iaLeida.current = Date.now();
+    return supabase
+      .rpc("donpeje_ia_mi_uso")
+      .then(({ data, error }) => {
+        const v = !error && data && typeof data.limite === "number" ? data : null;
+        setIa(v);
+        return v;
+      })
+      .catch(() => {
+        setIa(null);
+        return null;
+      });
+  }, []);
   useEffect(() => {
     leerIa();
   }, [leerIa]);
@@ -904,8 +913,11 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     };
   };
   const preguntarIA = async (dicho, { imagen, voz } = {}) => {
-    if (!ia?.activa || (!imagen && (!dicho || ordenCorta(dicho)))) return null;
-    if (ia.restantes <= 0) return preguntarIA.cupo(ia.limite);
+    if (!imagen && (!dicho || ordenCorta(dicho))) return null;
+    let uso = ia;
+    if (!uso?.activa && Date.now() - iaLeida.current > 10000) uso = await leerIa();
+    if (!uso?.activa) return null;
+    if (uso.restantes <= 0) return preguntarIA.cupo(uso.limite);
     const mensajes = [
       ...historialRef.current
         .filter((m) => m.texto)
@@ -1027,8 +1039,8 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     }
     if (dicho) setOido(dicho);
     let r = null;
-    if (dicho && ia?.activa && !ordenCorta(dicho)) {
-      decir("Déjame pensar…", { emocion: "normal", accion: null });
+    if (dicho && !ordenCorta(dicho)) {
+      if (ia?.activa) decir("Déjame pensar…", { emocion: "normal", accion: null });
       const ai = await preguntarIA(dicho, { voz: true });
       if (ai && !ai.fallo) r = ai;
     }
@@ -1050,6 +1062,7 @@ export default function GuiaDonPeje({ rol = "admin", negocioId, nombre = "", pau
     if (escucha.escuchando) escucha.cancelar();
     setAnclaChat(null);
     setChatAbierto(true);
+    leerIa();
   };
   // El aura sale justo donde estaba el texto de la guía, del tamaño de ese
   // espacio (el globo NO cambia de tamaño al escuchar).
