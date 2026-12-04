@@ -994,7 +994,13 @@ export default function GuiaDonPeje({
         return { fallo: true };
       }
       if (data.uso)
-        setIa((a) => a && { ...a, consultas: data.uso.consultas, restantes: Math.max(data.uso.limite - data.uso.consultas, 0) });
+        setIa(
+          (a) =>
+            a &&
+            (data.uso.tokens !== undefined
+              ? { ...a, ...data.uso } // 0215: tokens del mes, restantes y ≈ consultas
+              : { ...a, consultas: data.uso.consultas, restantes: Math.max(data.uso.limite - data.uso.consultas, 0) })
+        );
       // Invita a mejorar (botón en el chat) solo si el que paga es él.
       return { ...data, mejorar: data.invitar_mejora && (data.mejorar === "plan" || data.mejorar === "membresia") ? data.mejorar : null };
     } catch {
@@ -1015,7 +1021,7 @@ export default function GuiaDonPeje({
     return {
       texto:
         limite > 0
-          ? `Ya usaste tus ${limite} consultas de este mes 🙈.${como ? ` ${como} y seguimos conversando de todo lo que necesites.` : ""} Mientras tanto entiendo órdenes simples: la guía, siguiente o dormir.`
+          ? `Se acabaron tus consultas de este mes 🙈.${como ? ` ${como} y seguimos conversando de todo lo que necesites.` : ""} Mientras tanto entiendo órdenes simples: la guía, siguiente o dormir.`
           : `Tu ${que} todavía no incluye consultas conmigo.${como ? ` ${como} y te respondo todo lo que quieras.` : ""}`,
       emocion: "triste",
       cupo: true,

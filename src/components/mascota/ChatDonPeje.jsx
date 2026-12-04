@@ -411,32 +411,39 @@ const miles = (n) => {
 };
 const NIVEL = { breve: "respuestas breves", normal: "respuestas normales", detallado: "respuestas detalladas" };
 function CupoIA({ ia, onMejorar }) {
-  const pct = ia.limite > 0 ? Math.min(1, ia.consultas / ia.limite) : 0;
+  // Desde 0215 el cupo es en TOKENS: cada consulta gasta los que usa.
+  const tk = ia.unidad === "tokens";
+  const pct = ia.limite > 0 ? Math.min(1, (tk ? ia.tokens : ia.consultas) / ia.limite) : 0;
   const puede = ia.mejorar === "plan" || ia.mejorar === "membresia";
   return (
     <div className="tz-dp-cupo">
       {ia.plan && (
         <small className="tz-dp-cupo-plan">
           {ia.mejorar === "membresia" ? "Membresía" : "Plan"} {ia.plan} · {NIVEL[ia.nivel] || NIVEL.breve}
-          {ia.bolsa === "negocio" ? " · consultas compartidas con tu negocio" : ""}
+          {ia.bolsa === "negocio" ? ` · ${tk ? "tokens compartidos" : "consultas compartidas"} con tu negocio` : ""}
         </small>
       )}
       <div className="tz-dp-cupo-fila">
-        <strong>
-          {ia.consultas} de {ia.limite} consultas
-        </strong>
-        <small>{ia.restantes > 0 ? `te quedan ${ia.restantes}` : "se acabaron este mes"}</small>
+        <strong>{tk ? `${miles(ia.tokens)} de ${miles(ia.limite)} tokens` : `${ia.consultas} de ${ia.limite} consultas`}</strong>
+        <small>
+          {ia.restantes > 0 ? (tk ? `te alcanzan ≈ ${ia.consultas_aprox} consultas más` : `te quedan ${ia.restantes}`) : "se acabaron este mes"}
+        </small>
       </div>
       <div className="tz-dp-cupo-barra">
         <i style={{ transform: `scaleX(${pct})` }} className={pct >= 0.9 ? "is-casi" : ""} />
       </div>
       <small className="tz-dp-cupo-nota">
-        ≈ {miles(ia.tokens)} de {miles(ia.tokens_limite)} tokens · cada consulta ≈ {miles(ia.tokens_por_consulta)} tokens (una foto suma ≈ 1 mil). Se
-        renueva el 1 de cada mes.
+        {tk
+          ? `Llevas ${ia.consultas} consultas este mes. Cada una gasta los tokens que usa: una corta gasta poco y una que revisa tus números, más (≈ ${miles(
+              ia.tokens_por_consulta
+            )} en promedio; una foto suma ≈ 1 mil). Se renueva el 1 de cada mes.`
+          : `≈ ${miles(ia.tokens)} de ${miles(ia.tokens_limite)} tokens · cada consulta ≈ ${miles(
+              ia.tokens_por_consulta
+            )} tokens (una foto suma ≈ 1 mil). Se renueva el 1 de cada mes.`}
       </small>
       {puede && (
         <button type="button" className="tz-dp-mejorar" onClick={() => onMejorar(ia.mejorar)}>
-          <Rocket size={14} /> {ia.mejorar === "plan" ? "Mejorar plan" : "Mejorar membresía"} · más consultas y respuestas más completas
+          <Rocket size={14} /> {ia.mejorar === "plan" ? "Mejorar plan" : "Mejorar membresía"} · {tk ? "más tokens" : "más consultas"} y respuestas más completas
         </button>
       )}
       {ia.mejorar === "admin" && <small className="tz-dp-cupo-nota">¿Necesitas más? Pídele a tu admin que mejore el plan.</small>}

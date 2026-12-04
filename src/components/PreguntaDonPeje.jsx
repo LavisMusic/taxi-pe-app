@@ -6,11 +6,17 @@ import { Bot, Lock, Sparkles, Loader2 } from "lucide-react";
 // Muestra el cupo de preguntas que da el plan o la membresía (lo cuenta la
 // base: caja_donpeje_cupo / taxi_donpeje_cupo).
 //   leer(): Promise<{ data, error }> con { limite, usadas, restantes,
-//     periodo?: "mes" (si no, por día), ia_global?: false si la IA está apagada }.
+//     periodo?: "mes" (si no, por día), ia_global?: false si la IA está apagada,
+//     unidad?: "tokens" (Caja 0215: limite/restantes en tokens y
+//     consultas_aprox = cuántas consultas le alcanzan) }.
 //   planTexto: "plan" | "membresía". sugerido: { nombre, precio } o null.
 //   onMejorar(): abre la mejora. precio(n): formatea el precio.
 //   onPreguntar(texto): abre el chat de Don Peje con esa pregunta (con IA);
 //     sin él, el panel solo cuenta lo que podrá preguntar.
+const milesTk = (n) => {
+  const f = (x) => x.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  return n >= 1e6 ? `${f(n / 1e6)} M` : n >= 1e4 ? `${Math.round(n / 1000)} mil` : n >= 1000 ? `${f(n / 1000)} mil` : `${Math.round(n)}`;
+};
 const EJEMPLOS = ["¿Cuánto vendí esta semana?", "¿Qué me deja más ganancia?", "¿A qué hora vendo más?"];
 
 export default function PreguntaDonPeje({
@@ -38,6 +44,9 @@ export default function PreguntaDonPeje({
   const bloqueado = cupo && limite <= 0;
   const agotado = !bloqueado && cupo && restantes <= 0;
   const cuando = cupo?.periodo === "mes" ? "este mes" : "hoy";
+  const tk = cupo?.unidad === "tokens";
+  const aprox = Number(cupo?.consultas_aprox || 0);
+  const usadosTk = Number(cupo?.tokens ?? cupo?.usadas ?? 0);
   const preguntar = (texto) => {
     setAbierto(false);
     onPreguntar?.(texto);
@@ -55,7 +64,7 @@ export default function PreguntaDonPeje({
         </span>
         Pregúntale a Don Peje
         <span className="tz-dpj-cuenta" key={restantes}>
-          {!cupo ? <Loader2 size={12} className="tz-spin" /> : bloqueado ? <Lock size={12} /> : `${restantes}/${limite} ${cuando}`}
+          {!cupo ? <Loader2 size={12} className="tz-spin" /> : bloqueado ? <Lock size={12} /> : tk ? `≈ ${aprox} ${cuando}` : `${restantes}/${limite} ${cuando}`}
         </span>
       </button>
       <div className="tz-dpj-despliega">
@@ -88,11 +97,17 @@ export default function PreguntaDonPeje({
                     cx="28" cy="28" r={R} className="tz-dpj-anillo-luz"
                     strokeDasharray={`${abierto ? Math.max(pct * C, 0.01) : 0} ${C}`}
                   />
-                  <text x="28" y="32" textAnchor="middle">{restantes}</text>
+                  <text x="28" y="32" textAnchor="middle">{tk ? aprox : restantes}</text>
                 </svg>
                 <div>
                   <p className="tz-dpj-titulo">
-                    {agotado ? `Ya usaste tus ${limite} preguntas de ${cuando}` : `Te quedan ${restantes} de ${limite} preguntas ${cuando}`}
+                    {tk
+                      ? agotado
+                        ? `Se acabaron tus tokens de ${cuando}`
+                        : `Te alcanzan ≈ ${aprox} preguntas ${cuando}`
+                      : agotado
+                        ? `Ya usaste tus ${limite} preguntas de ${cuando}`
+                        : `Te quedan ${restantes} de ${limite} preguntas ${cuando}`}
                   </p>
                   {agotado ? (
                     sugerido ? (
@@ -133,7 +148,11 @@ export default function PreguntaDonPeje({
                     </>
                   )}
                   <p className="tz-dpj-nota">
-                    {cupo?.periodo === "mes" ? "Las preguntas se reinician el 1 de cada mes." : "Las preguntas se reinician cada día a medianoche."}
+                    {tk
+                      ? `Llevas ${milesTk(usadosTk)} de ${milesTk(limite)} tokens. Cada pregunta gasta los que usa; se reinician el 1 de cada mes.`
+                      : cupo?.periodo === "mes"
+                        ? "Las preguntas se reinician el 1 de cada mes."
+                        : "Las preguntas se reinician cada día a medianoche."}
                   </p>
                 </div>
               </div>
