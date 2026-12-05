@@ -776,6 +776,9 @@ export default function GuiaDonPeje({
   }, [donPos, tam, tamH, pantalla, anchoGlobo, altoGlobo, trabajando, rect, conMarco, alCostado, regionAbajo, altoTexto]);
 
   // ---- Acciones.
+  // extra.confirmar = { etiqueta?, alConfirmar } → muestra el botón "Ok"
+  // (solo cuando pide tu aprobación: descargar, exportar…). Sin él, en la
+  // charla no hay botón: el mensaje queda hasta lo siguiente que digas.
   const decir = (texto2, extra = {}) => setMensaje({ id: Date.now(), texto: texto2, ...extra });
 
   const dormir = useCallback(() => {
@@ -796,11 +799,20 @@ export default function GuiaDonPeje({
       return;
     }
     if (mensaje) {
+      // En la charla, tocar el texto ya no lo borra (ni vuelve al saludo).
+      if (modo !== "guia" && !mensaje.confirmar) return;
       setMensaje(null);
       setOido("");
       return;
     }
     pasarPaso();
+  };
+  const confirmar = () => {
+    despertarAudio();
+    const c = mensaje?.confirmar;
+    setMensaje(null);
+    setOido("");
+    c?.alConfirmar?.();
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1386,10 +1398,16 @@ export default function GuiaDonPeje({
                     {!escucha.escuchando && (
                       <>
                         {mensaje ? (
-                          <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
-                            {modo === "guia" ? "Seguir" : "Ok"} <ChevronRight size={15} />
-                          </button>
-                        ) : modo === "charla" ? (
+                          mensaje.confirmar ? (
+                            <button type="button" className="tz-guia-btn is-principal" onClick={confirmar}>
+                              {mensaje.confirmar.etiqueta || "Ok"} <ChevronRight size={15} />
+                            </button>
+                          ) : modo === "guia" ? (
+                            <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
+                              Seguir <ChevronRight size={15} />
+                            </button>
+                          ) : null
+                        ) : modo === "charla" && !sinGuia ? (
                           <button type="button" className="tz-guia-btn is-principal" onClick={empezarGuia}>
                             <Play size={14} /> Ver la guía otra vez
                           </button>
