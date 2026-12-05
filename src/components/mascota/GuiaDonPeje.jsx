@@ -159,6 +159,61 @@ function useHayVentana() {
   return hay;
 }
 
+// Escondido: dónde está la ventana de arriba y lo que te está mostrando
+// (p. ej. los stocks que cambió) para acomodarse sin taparlo. El foco se
+// suelta solo cuando ya no existe (cerraste la ventana).
+const SELECTOR_CAJAS = ".tz-modal:not(.tz-dp-chat), .tz-fid-carrusel";
+function unionVisible(els) {
+  const rs = els.map(rectVisible).filter(Boolean);
+  if (!rs.length) return null;
+  const vh = window.innerHeight;
+  const x0 = Math.min(...rs.map((r) => r.left));
+  const x1 = Math.max(...rs.map((r) => r.right));
+  const y0 = Math.max(0, Math.min(...rs.map((r) => r.top)));
+  const y1 = Math.min(vh, Math.max(...rs.map((r) => r.bottom)));
+  return y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+const mismoRect = (a, b) =>
+  (!a && !b) || (!!a && !!b && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2 && Math.abs(a.w - b.w) < 2 && Math.abs(a.h - b.h) < 2);
+function useZonaTapada(activo, focoSel, alSoltarFoco) {
+  const [zona, setZona] = useState({ ventana: null, foco: null });
+  const soltar = useRef(alSoltarFoco);
+  soltar.current = alSoltarFoco;
+  useEffect(() => {
+    if (!activo) {
+      setZona((z) => (z.ventana || z.foco ? { ventana: null, foco: null } : z));
+      return undefined;
+    }
+    let raf = 0;
+    let existio = false;
+    let sinFoco = 0;
+    const inicio = performance.now();
+    const mirar = () => {
+      const cajas = [...document.querySelectorAll(SELECTOR_CAJAS)].filter((el) => el.getClientRects().length);
+      const r = cajas.length ? cajas[cajas.length - 1].getBoundingClientRect() : null;
+      const ventana = r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+      let foco = null;
+      if (focoSel) {
+        const els = [...document.querySelectorAll(focoSel)];
+        const ahora = performance.now();
+        if (els.length) {
+          existio = true;
+          sinFoco = 0;
+          foco = unionVisible(els);
+        } else if (existio) {
+          if (!sinFoco) sinFoco = ahora;
+          else if (ahora - sinFoco > 1500) soltar.current?.();
+        } else if (ahora - inicio > 6000) soltar.current?.();
+      }
+      setZona((z) => (mismoRect(z.ventana, ventana) && mismoRect(z.foco, foco) ? z : { ventana, foco }));
+      raf = requestAnimationFrame(mirar);
+    };
+    mirar();
+    return () => cancelAnimationFrame(raf);
+  }, [activo, focoSel]);
+  return zona;
+}
+
 // Ancho útil SIN la barra de desplazamiento (con innerWidth el globo quedaba
 // debajo de ella, cortado a la derecha).
 const medirPantalla = () => ({ w: document.documentElement.clientWidth || window.innerWidth, h: window.innerHeight });
@@ -401,12 +456,17 @@ export default function GuiaDonPeje({
   const asomado = conMarco && !alCostado && espRegion < altoTexto + 8 + altoEntero * 0.72;
   // En el chat: chiquito en la cabecera (el mismo robot, sin cargar otro).
   const enChat = !!(chatAbierto && anclaChat);
-  // Con un modal o una escena encima (o pausada): se esconde al costado,
-  // chiquito, para no estorbar; el globo sigue (menos en las escenas, que
-  // traen su propia pregunta).
+  // Con un modal o una escena encima (o pausada) se hace a un lado para no
+  // estorbar; el globo sigue (menos en las escenas, que traen su propia
+  // pregunta). En la compu conserva su tamaño y se va al margen libre junto
+  // a la ventana; en el celular se achica y se asoma por el borde (cara y
+  // llantas delanteras a la vista). Arriba o abajo: donde no tape lo que
+  // te está mostrando (el foco, p. ej. los stocks que cambió).
   const hayVentana = useHayVentana();
   const tapado = !!((hayVentana || pausada) && !enChat && !(paso && rect));
-  const tapadoTam = movil ? 104 : 140;
+  const [foco, setFoco] = useState(null); // selector de lo que te muestra
+  const zona = useZonaTapada(tapado, foco, () => setFoco(null));
+  const tapadoTam = movil ? (modo === "dormido" ? 124 : 140) : modo === "dormido" ? dormidoTam : despierto.tam;
   const tam = enChat
     ? anclaChat.w
     : tapado
@@ -706,12 +766,34 @@ export default function GuiaDonPeje({
   const donPos = useMemo(() => {
     const { w, h } = pantalla;
     if (enChat) return { x: Math.round(anclaChat.x), y: Math.round(anclaChat.y + anclaChat.h - tamH) };
-    // Escondido al costado izquierdo, asomando un poco (despierto, un poco más).
-    if (tapado)
-      return {
-        x: Math.round(-tam * (modo === "dormido" ? 0.62 : 0.55)),
-        y: Math.round(h - tamH * 0.82 - (movil ? 64 : 16)),
-      };
+    if (tapado) {
+      // Abajo (con el globo encima) o arriba (con el globo debajo): donde
+      // menos pise lo que te muestra.
+      const altoG = altoGlobo || altoTexto;
+      const yAbajo = h - tamH * 0.82 - (movil ? 64 : 16);
+      const yArriba = movil ? 4 : 10;
+      let y = yAbajo;
+      const f = zona.foco;
+      if (f) {
+        const pisa = (a, b) => Math.max(0, Math.min(b, f.y + f.h + 10) - Math.max(a, f.y - 10));
+        const pAbajo = pisa(yAbajo + tamH * 0.2 - altoG - 12, h);
+        const pArriba = pisa(0, yArriba + tamH * 0.92 + altoG + 12);
+        if (pAbajo > pArriba) y = yArriba;
+      }
+      if (movil) return { x: Math.round(-tam * (modo === "dormido" ? 0.4 : 0.3)), y: Math.round(y) };
+      // Compu: entero en el margen más ancho junto a la ventana; si no
+      // entra, asomado por ese borde.
+      const v = zona.ventana;
+      const libreIzq = v ? Math.max(0, v.x) : 0;
+      const libreDer = v ? Math.max(0, w - (v.x + v.w)) : 0;
+      const der = libreDer >= libreIzq;
+      const libre = der ? libreDer : libreIzq;
+      const cuerpo = tam * 0.64;
+      let x;
+      if (v && libre >= cuerpo * 0.85) x = der ? v.x + v.w + libre / 2 - tam / 2 : libre / 2 - tam / 2;
+      else x = der ? w - tam * 0.58 : -tam * 0.42;
+      return { x: Math.round(x), y: Math.round(y) };
+    }
     if (modo === "dormido") return { x: Math.round(-tam * 0.28), y: Math.round(h - tamH * (SAFARI_IOS ? 0.94 : 0.74)) };
     const corte = movil ? 0.12 : 0; // en el celular, un poco fuera de la pantalla
     const corteAbajo = SAFARI_IOS ? 0 : corte; // en Safari, entero sobre la barra
@@ -763,12 +845,14 @@ export default function GuiaDonPeje({
     const { x } = esquina(der, false);
     const y = regionAbajo ? rect.y + rect.h + 18 + altoReal - tamH * 0.16 : rect.y - 18 - altoReal - tamH * 0.93;
     return { x, y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.72, y))) };
-  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo, enChat, anclaChat, tapado]);
+  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo, enChat, anclaChat, tapado, zona]);
 
   // La pose de "observando", mirando hacia el marco (o, escondido, hacia la pantalla).
   const ladoObserva =
     tapado && modo !== "dormido"
-      ? 1
+      ? donPos.x + tam / 2 > pantalla.w / 2
+        ? -1
+        : 1
       : !enChat && (trabajando || asomado) && rect
         ? donPos.x + tam / 2 < rect.x + rect.w / 2
           ? 1
@@ -778,18 +862,19 @@ export default function GuiaDonPeje({
     motor.current?.observar?.(ladoObserva);
   }, [ladoObserva]);
 
-  // Mira hacia el objetivo.
+  // Mira hacia el objetivo (o, escondido, a lo que te muestra).
+  const mirarA = rect || (tapado ? zona.foco : null);
   useEffect(() => {
     const m = motor.current;
     if (!m || enChat) return;
-    if (!rect) {
+    if (!mirarA) {
       m.mirar(0, 0);
       return;
     }
-    const cx = rect.x + rect.w / 2 - (donPos.x + tam / 2);
-    const cy = rect.y + rect.h / 2 - (donPos.y + tamH * 0.4);
+    const cx = mirarA.x + mirarA.w / 2 - (donPos.x + tam / 2);
+    const cy = mirarA.y + mirarA.h / 2 - (donPos.y + tamH * 0.4);
     m.mirar(cx / (pantalla.w / 2), cy / (pantalla.h / 2));
-  }, [rect, donPos, pantalla, tam, tamH, enChat]);
+  }, [mirarA, donPos, pantalla, tam, tamH, enChat]);
 
   // Globo: sobre su cabeza (o debajo si no cabe), con la cola hacia él.
   // Celular: lo justo para que Siguiente, Saltar y el micrófono vayan en una fila.
@@ -986,6 +1071,8 @@ export default function GuiaDonPeje({
   const guardarCambio = async (prep) => {
     const r = await prep.ejecutar();
     anotar({ de: "peje", texto: r.texto });
+    // Lo que te muestra (p. ej. los stocks en el Gestor): se acomoda sin taparlo.
+    if (r.foco) setFoco(r.foco);
     if (r.ok && !r.parcial) terminarYDormir(r.texto);
     else decir(r.texto, { emocion: r.ok ? "normal" : "triste", accion: r.ok ? "asentir" : "negar" });
   };
