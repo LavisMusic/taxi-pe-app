@@ -283,6 +283,16 @@ const SIN_PASOS = [];
 //     para la IA (antes: lo último que dijo el usuario, del más viejo al más nuevo).
 //   onPedido({ agregar, preguntas, abrir_carrito }) → la tienda lo aplica.
 //   buscarLocal(dicho) → { texto, pedido } sin IA (o sin consultas), o null.
+// Minúsculas, sin tildes ni signos.
+const normalizar = (t) =>
+  String(t || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9ñ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 export default function GuiaDonPeje({
   rol = "admin",
   negocioId,
@@ -292,6 +302,8 @@ export default function GuiaDonPeje({
   contextoExtra = null,
   onPedido = null,
   buscarLocal = null,
+  resolverLocal = null,
+  onDirectorio = null,
 }) {
   const pasosRol = sinGuia ? SIN_PASOS : PASOS[rol] || SIN_PASOS;
   const pantalla = usePantalla();
@@ -300,6 +312,8 @@ export default function GuiaDonPeje({
   const dormidoTam = movil ? 170 : 230;
 
   const [guia, setGuia] = useState(null); // { paso, terminada, dormido }
+  // Paso que pidió por su cuenta ("llévame a…"): solo ese, no toda la guía.
+  const [pasoSuelto, setPasoSuelto] = useState(null);
   const [oculta, setOculta] = useState(false);
   const [estado, setEstado] = useState(null); // al empezar: fija la lista de pasos
   const [estadoAhora, setEstadoAhora] = useState(null); // lo que tiene ahora (paso hecho)
@@ -823,6 +837,10 @@ export default function GuiaDonPeje({
   const pasarPaso = () => {
     setMensaje(null);
     if (modo !== "guia") return;
+    if (pasoSuelto) {
+      terminarSuelto("¡Listo! ¿Te ayudo con algo más?");
+      return;
+    }
     if (indice >= pasos.length - 1) {
       guardar({ paso: null, terminada: true });
       motor.current?.hacer("celebrar");
@@ -837,6 +855,49 @@ export default function GuiaDonPeje({
     setIndice(j);
   };
 
+  // Fin de un paso suelto: de vuelta a la charla, sin tocar la guía.
+  const terminarSuelto = (texto2) => {
+    setPasoSuelto(null);
+    abrir({ cerrar: true });
+    setModo("charla");
+    decir(texto2, { emocion: "feliz", accion: "asentir" });
+  };
+  // Abre una pantalla directo (Mis Pedidos, Mensajes, el perfil…): con su
+  // "abrir" o tocando su botón. Si no se abre sola, le muestra ese paso.
+  const abrirPantalla = async (id) => {
+    const p = pasosRol.find((x) => x.id === id);
+    if (!p) return;
+    await cerrarVentanas();
+    if (p.abrir) {
+      abrir(p.abrir);
+      return;
+    }
+    const el = p.pantalla && p.objetivo ? document.querySelector(p.objetivo) : null;
+    const boton = el && (el.matches("button, a, [role=button]") ? el : el.querySelector("button, a, [role=button]"));
+    if (boton) boton.click();
+    else irAPaso(id, { suelto: true });
+  };
+  // "Llévame a mis pedidos", "abre mensajes"…: con las claves de cada paso,
+  // aquí mismo (no gasta tokens).
+  const pantallaLocal = (dicho) => {
+    const t = normalizar(dicho);
+    if (!t || t.split(" ").length > 8) return null;
+    if (!/\b(llevame|lleva|llevar|ir|vamos|abre|abreme|abrir|muestrame|mostrar|ensename|ver|veo|donde)\b/.test(t)) return null;
+    const p = pasosRol.find((x) => (x.claves || []).some((c) => t.includes(c)));
+    if (!p) return null;
+    return { texto: `¡Vamos! Te llevo a ${p.nombre || "esa pantalla"}.`, accion: "senalar", emocion: "feliz", efecto: "abrir", paso: p.id };
+  };
+  // La IA pidió TODA la guía: primero pregunta (botón Ok), no arranca sola.
+  const conOkGuia = (r) =>
+    r?.efecto === "guia"
+      ? {
+          ...r,
+          efecto: null,
+          texto: `${r.texto ? `${r.texto} ` : ""}¿Te muestro toda la guía? Son unos 2 minutos.`,
+          confirmar: { etiqueta: "Ver toda la guía", alConfirmar: () => cerrarVentanas().then(empezarGuia) },
+        }
+      : r;
+
   // Salió del paso sin hacerlo (cerró la pantalla): "te espero aquí" y a
   // dormir; al despertarlo retoma este mismo paso. Si era un paso que solo
   // muestra algo y lo acababa de tocar (p. ej. una categoría), ya lo hizo.
@@ -844,6 +905,10 @@ export default function GuiaDonPeje({
     const p = paso;
     const e = await refrescarEstado();
     if (p?.hecho?.(e)) return; // lo celebra el efecto de abajo
+    if (pasoSuelto) {
+      terminarSuelto("Aquí te dejo. ¿Te ayudo con algo más?");
+      return;
+    }
     if (!p?.hecho && performance.now() - ultimaInteraccion.current < 2500) {
       pasarRef.current?.();
       return;
@@ -864,7 +929,7 @@ export default function GuiaDonPeje({
     celebrado.current = paso.id;
     const id = paso.id;
     setExpandido(false);
-    decir(paso.listo || "¡Quedó genial! Sigamos.", { emocion: "feliz", accion: "celebrar" });
+    decir(paso.listo || (pasoSuelto ? "¡Quedó genial!" : "¡Quedó genial! Sigamos."), { emocion: "feliz", accion: "celebrar" });
     setTimeout(() => {
       if (pasoIdRef.current === id) pasarRef.current?.();
     }, 1900);
@@ -880,6 +945,7 @@ export default function GuiaDonPeje({
     setEstado(e);
     setEstadoAhora(e);
     celebrado.current = null;
+    setPasoSuelto(null);
     setIndice(0);
     guardar({ terminada: false, paso: null, dormido: false });
     setModo("guia");
@@ -942,7 +1008,13 @@ export default function GuiaDonPeje({
     if (orden === "guia")
       return modo === "guia"
         ? { texto: "¡Ya estamos en la guía! Sigamos con este paso.", accion: "asentir" }
-        : { texto: "¡Claro! Empecemos la guía.", accion: "saludar", emocion: "feliz", efecto: "guia" };
+        : /guia|tutorial/.test(normalizar(dicho))
+          ? { texto: "¡Claro! Empecemos la guía.", accion: "saludar", emocion: "feliz", efecto: "guia" }
+          : {
+              texto: "¿Te muestro toda la guía? Son unos 2 minutos. Si buscas algo puntual, dímelo y te llevo directo.",
+              accion: "asentir",
+              confirmar: { etiqueta: "Ver toda la guía", alConfirmar: () => cerrarVentanas().then(empezarGuia) },
+            };
     if (orden === "quien")
       return { texto: "Soy Don Peje, tu robot asistente. Estoy aquí para ayudarte con todo lo que necesites en la app.", accion: "saludar", emocion: "feliz" };
     if (orden === "hola") return { texto: `¡Hola, ${primerNombre}! ¿En qué te ayudo?`, accion: "saludar", emocion: "feliz" };
@@ -982,18 +1054,19 @@ export default function GuiaDonPeje({
   };
   const contextoIA = (dicho) => {
     const e = estadoAhora || estado;
-    let tienda = null;
+    let extra = null;
     try {
       const antes = historialRef.current
         .filter((m) => m.de === "yo" && m.texto)
         .slice(-4)
         .map((m) => m.texto);
-      tienda = contextoExtra ? contextoExtra(dicho || "", antes) : null;
+      extra = contextoExtra ? contextoExtra(dicho || "", antes) : null;
     } catch {
-      tienda = null;
+      extra = null;
     }
     return {
-      ...(tienda ? { tienda } : {}),
+      // El directorio manda { directorio }; la tienda, sus productos.
+      ...(extra?.directorio ? { directorio: extra.directorio } : extra ? { tienda: extra } : {}),
       nombre: primerNombre,
       pantalla: window.location.pathname,
       modo,
@@ -1002,6 +1075,8 @@ export default function GuiaDonPeje({
         id: p.id,
         texto: (p.texto || "").replace("{nombre}", primerNombre),
         hecho: !!(e && p.hecho && p.hecho(e)),
+        // Se puede abrir directo (efecto "abrir"), sin pasar por la guía.
+        abre: !!(p.pantalla || p.abrir),
       })),
     };
   };
@@ -1039,8 +1114,14 @@ export default function GuiaDonPeje({
               ? { ...a, ...data.uso } // 0215: tokens del mes, restantes y ≈ consultas
               : { ...a, consultas: data.uso.consultas, restantes: Math.max(data.uso.limite - data.uso.consultas, 0) })
         );
+      // Directorio: llevarlo a una tienda / categoría o mostrarle opciones.
+      const dir = onDirectorio && (data.ir || data.opciones) ? { ir: data.ir || null, opciones: data.opciones || null } : null;
       // Invita a mejorar (botón en el chat) solo si el que paga es él.
-      return { ...data, mejorar: data.invitar_mejora && (data.mejorar === "plan" || data.mejorar === "membresia") ? data.mejorar : null };
+      return {
+        ...data,
+        ...(dir ? { hacer: () => onDirectorio(dir) } : {}),
+        mejorar: data.invitar_mejora && (data.mejorar === "plan" || data.mejorar === "membresia") ? data.mejorar : null,
+      };
     } catch {
       return { fallo: true };
     }
@@ -1078,7 +1159,9 @@ export default function GuiaDonPeje({
 
   // La IA lo manda a un paso de la guía: si ya lo hizo, solo abre esa
   // pantalla; si no, la guía sigue desde ese paso.
-  const irAPaso = async (id) => {
+  // suelto: solo ESE paso (lo que pidió); al terminarlo, vuelve a la charla
+  // en vez de seguir con toda la guía.
+  const irAPaso = async (id, { suelto = false } = {}) => {
     const p = pasosRol.find((x) => x.id === id);
     if (!p) return;
     await cerrarVentanas();
@@ -1087,6 +1170,21 @@ export default function GuiaDonPeje({
       if (p.abrir) abrir(p.abrir);
       return;
     }
+    if (suelto) {
+      despertarAudio();
+      setMensaje(null);
+      setOido("");
+      setEstado(e);
+      setEstadoAhora(e);
+      celebrado.current = null;
+      const lista = pasosRol.filter((x) => !x.hecho || !x.hecho(e));
+      setIndice(Math.max(0, lista.findIndex((x) => x.id === id)));
+      setPasoSuelto(id);
+      guardar({ dormido: false });
+      setModo("guia");
+      return;
+    }
+    setPasoSuelto(null);
     despertarAudio();
     setMensaje(null);
     setOido("");
@@ -1119,7 +1217,9 @@ export default function GuiaDonPeje({
   };
 
   const hacerEfecto = (efecto, pasoId) => {
-    if (efecto === "paso") irAPaso(pasoId);
+    // Lo que pidió y nada más: el paso suelto, o la pantalla directo.
+    if (efecto === "paso") irAPaso(pasoId, { suelto: true });
+    if (efecto === "abrir") abrirPantalla(pasoId);
     if (efecto === "dormir") setTimeout(dormir, 2600);
     if (efecto === "siguiente") {
       setMensaje(null);
@@ -1137,12 +1237,24 @@ export default function GuiaDonPeje({
   const responderEnChat = async (dicho, extra = {}) => {
     setPensando(true);
     const t0 = performance.now();
-    const ai = await preguntarIA(dicho, extra);
-    const r = conBusquedaLocal(ai && !ai.fallo ? ai : null, dicho) || interpretar(dicho, extra);
+    // Lo que se resuelve aquí mismo (abrir una tienda, una pantalla) no gasta tokens.
+    const local = dicho && !extra.imagen ? pantallaLocal(dicho) || resolverLocal?.(dicho) : null;
+    const ai = local ? null : await preguntarIA(dicho, extra);
+    const r = conOkGuia(local || conBusquedaLocal(ai && !ai.fallo ? ai : null, dicho) || interpretar(dicho, extra));
     // Lo local piensa un momento (para que se sienta natural); la IA ya tardó.
     setTimeout(() => {
       setPensando(false);
       anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
+      // Algo que hacer fuera del chat (una tienda, opciones, aprobar la guía).
+      if (r.hacer || r.confirmar) {
+        setTimeout(() => {
+          cerrarChatRef.current?.();
+          setTimeout(() => {
+            if (r.confirmar) decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion, confirmar: r.confirmar });
+            r.hacer?.();
+          }, 450);
+        }, 1300);
+      }
       // Pedido en la tienda: lo que se agrega va directo; si hay que elegir o
       // ver el carrito, se sale del chat para mostrarlo.
       if (r.pedido && onPedido) {
@@ -1176,23 +1288,26 @@ export default function GuiaDonPeje({
       return;
     }
     if (dicho) setOido(dicho);
-    let r = null;
-    if (dicho && !ordenCorta(dicho)) {
+    let r = dicho ? pantallaLocal(dicho) || resolverLocal?.(dicho) || null : null;
+    const local = !!r;
+    if (!r && dicho && !ordenCorta(dicho)) {
       if (ia?.activa) decir("Déjame pensar…", { emocion: "normal", accion: null });
       const ai = await preguntarIA(dicho, { voz: true });
       if (ai && !ai.fallo) r = ai;
     }
-    if (dicho && (!r || r.cupo)) r = conBusquedaLocal(r, dicho);
+    if (!local && dicho && (!r || r.cupo)) r = conBusquedaLocal(r, dicho);
     const deIA = !!r;
     if (!r) r = interpretar(dicho);
+    r = conOkGuia(r);
     if (r.efecto === "siguiente" || r.efecto === "guia" || r.efecto === "paso") {
       if (deIA) anotar({ de: "peje", texto: r.texto, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
       hacerEfecto(r.efecto, r.paso);
       return;
     }
     if (dicho) anotar({ de: "peje", texto: r.texto, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
-    decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion });
+    decir(r.texto, { emocion: r.emocion || "normal", accion: r.accion, ...(r.confirmar ? { confirmar: r.confirmar } : {}) });
     if (r.pedido && onPedido) onPedido(r.pedido);
+    if (r.hacer) setTimeout(r.hacer, 700);
     if (r.efecto) hacerEfecto(r.efecto, r.paso);
   };
   const escucha = useEscucha(alOir);
@@ -1351,7 +1466,7 @@ export default function GuiaDonPeje({
                     <strong className="tz-guia-glitch" data-texto="DON PEJE">
                       DON PEJE
                     </strong>
-                    {paso && !mensaje && paso.id !== "hola" && paso.id !== "fin" && (
+                    {paso && !mensaje && !pasoSuelto && paso.id !== "hola" && paso.id !== "fin" && (
                       <span className="tz-guia-progreso">
                         {pasos.map((p, i) => (
                           <i key={p.id} className={i < indice ? "is-hecho" : i === indice ? "is-actual" : ""} />
@@ -1415,9 +1530,9 @@ export default function GuiaDonPeje({
                           paso && (
                             <>
                               <button type="button" className="tz-guia-btn is-principal" onClick={avanzar}>
-                                {paso.boton || "Siguiente"} <ChevronRight size={15} />
+                                {pasoSuelto ? "Listo" : paso.boton || "Siguiente"} <ChevronRight size={15} />
                               </button>
-                              {paso.id !== "hola" && paso.id !== "fin" && (
+                              {!pasoSuelto && paso.id !== "hola" && paso.id !== "fin" && (
                                 <button type="button" className="tz-guia-btn" onClick={avanzar}>
                                   <SkipForward size={14} /> Saltar
                                 </button>
