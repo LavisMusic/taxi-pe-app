@@ -136,6 +136,29 @@ const leerSonido = () => {
   }
 };
 
+// ¿Hay un modal o una escena (pantallazo) abierta? Don Peje se esconde al
+// costado para no estorbar. Su propio chat no cuenta.
+const SELECTOR_VENTANAS =
+  ".tz-modal-backdrop:not(.tz-dp-chat-fondo), .tz-fid-escena-fondo, .tz-neon-bienvenida-overlay, .tz-exito-overlay";
+function useHayVentana() {
+  const [hay, setHay] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const mirar = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setHay(!!document.querySelector(SELECTOR_VENTANAS)));
+    };
+    const mo = new MutationObserver(mirar);
+    mo.observe(document.body, { childList: true, subtree: true });
+    mirar();
+    return () => {
+      mo.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return hay;
+}
+
 // Ancho útil SIN la barra de desplazamiento (con innerWidth el globo quedaba
 // debajo de ella, cortado a la derecha).
 const medirPantalla = () => ({ w: document.documentElement.clientWidth || window.innerWidth, h: window.innerHeight });
@@ -378,7 +401,21 @@ export default function GuiaDonPeje({
   const asomado = conMarco && !alCostado && espRegion < altoTexto + 8 + altoEntero * 0.72;
   // En el chat: chiquito en la cabecera (el mismo robot, sin cargar otro).
   const enChat = !!(chatAbierto && anclaChat);
-  const tam = enChat ? anclaChat.w : modo === "dormido" ? dormidoTam : trabajando || asomado ? observaTam : despierto.tam;
+  // Con un modal o una escena encima (o pausada): se esconde al costado,
+  // chiquito, para no estorbar; el globo sigue (menos en las escenas, que
+  // traen su propia pregunta).
+  const hayVentana = useHayVentana();
+  const tapado = !!((hayVentana || pausada) && !enChat && !(paso && rect));
+  const tapadoTam = movil ? 104 : 140;
+  const tam = enChat
+    ? anclaChat.w
+    : tapado
+      ? tapadoTam
+      : modo === "dormido"
+        ? dormidoTam
+        : trabajando || asomado
+          ? observaTam
+          : despierto.tam;
   const tamH = Math.round(tam * 1.15);
 
   // Se vuelve a leer al abrir el chat y antes de responder si parecía
@@ -602,14 +639,30 @@ export default function GuiaDonPeje({
     };
   }, [paso]);
 
+  // El "¡Hola!" va una vez por turno (el primer despertar del día); después
+  // solo "¿Qué necesitas?".
+  const [saludo, setSaludo] = useState("¿Qué necesitas?");
+  const elegirSaludo = () => {
+    const clave = `tz-dp-saludo-${rol}`;
+    const hoy = new Date().toDateString();
+    let ya = false;
+    try {
+      ya = localStorage.getItem(clave) === hoy;
+      if (!ya) localStorage.setItem(clave, hoy);
+    } catch {
+      /* sin almacenamiento */
+    }
+    setSaludo(ya ? "¿Qué necesitas?" : `¡Hola, ${primerNombre}! ¿Qué necesitas?`);
+  };
+
   // ---- Lo que dice ahora: una respuesta libre, el paso o el "¿qué necesitas?".
   const texto = useMemo(() => {
     if (mensaje) return mensaje.texto;
     if (paso && trabajando) return (fase?.pista || paso.pista || PISTA).replace("{nombre}", primerNombre);
     if (paso) return paso.texto.replace("{nombre}", primerNombre);
-    if (modo === "charla") return `¡Hola de nuevo, ${primerNombre}! ¿Qué necesitas?`;
+    if (modo === "charla") return saludo;
     return "";
-  }, [mensaje, paso, modo, primerNombre, trabajando, fase]);
+  }, [mensaje, paso, modo, trabajando, fase, saludo]);
   const claveTexto = mensaje ? `m-${mensaje.id}` : paso ? (trabajando ? `c-${paso.id}-${fase?.clave}` : `p-${paso.id}`) : modo;
 
   useEffect(() => {
@@ -653,6 +706,12 @@ export default function GuiaDonPeje({
   const donPos = useMemo(() => {
     const { w, h } = pantalla;
     if (enChat) return { x: Math.round(anclaChat.x), y: Math.round(anclaChat.y + anclaChat.h - tamH) };
+    // Escondido al costado izquierdo, asomando un poco (despierto, un poco más).
+    if (tapado)
+      return {
+        x: Math.round(-tam * (modo === "dormido" ? 0.62 : 0.55)),
+        y: Math.round(h - tamH * 0.82 - (movil ? 64 : 16)),
+      };
     if (modo === "dormido") return { x: Math.round(-tam * 0.28), y: Math.round(h - tamH * (SAFARI_IOS ? 0.94 : 0.74)) };
     const corte = movil ? 0.12 : 0; // en el celular, un poco fuera de la pantalla
     const corteAbajo = SAFARI_IOS ? 0 : corte; // en Safari, entero sobre la barra
@@ -704,10 +763,17 @@ export default function GuiaDonPeje({
     const { x } = esquina(der, false);
     const y = regionAbajo ? rect.y + rect.h + 18 + altoReal - tamH * 0.16 : rect.y - 18 - altoReal - tamH * 0.93;
     return { x, y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.72, y))) };
-  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo, enChat, anclaChat]);
+  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo, enChat, anclaChat, tapado]);
 
-  // La pose de "observando", mirando hacia el marco.
-  const ladoObserva = !enChat && (trabajando || asomado) && rect ? (donPos.x + tam / 2 < rect.x + rect.w / 2 ? 1 : -1) : 0;
+  // La pose de "observando", mirando hacia el marco (o, escondido, hacia la pantalla).
+  const ladoObserva =
+    tapado && modo !== "dormido"
+      ? 1
+      : !enChat && (trabajando || asomado) && rect
+        ? donPos.x + tam / 2 < rect.x + rect.w / 2
+          ? 1
+          : -1
+        : 0;
   useEffect(() => {
     motor.current?.observar?.(ladoObserva);
   }, [ladoObserva]);
@@ -797,7 +863,27 @@ export default function GuiaDonPeje({
   // extra.confirmar = { etiqueta?, alConfirmar } → muestra el botón "Ok"
   // (solo cuando pide tu aprobación: descargar, exportar…). Sin él, en la
   // charla no hay botón: el mensaje queda hasta lo siguiente que digas.
-  const decir = (texto2, extra = {}) => setMensaje({ id: Date.now(), texto: texto2, ...extra });
+  const finTimer = useRef(null);
+  const decir = (texto2, extra = {}) => {
+    clearTimeout(finTimer.current);
+    setMensaje({ id: Date.now(), texto: texto2, ...extra });
+  };
+  // Lo concretó: lo dice, agradece y se esconde a dormir (si no le habla antes).
+  const dormirLuego = (ms) => {
+    clearTimeout(finTimer.current);
+    finTimer.current = setTimeout(() => {
+      if (chatAbiertoRef.current) return;
+      setMensaje(null);
+      setOido("");
+      guardar({ dormido: true });
+      setModo((m) => (m === "charla" ? "dormido" : m));
+    }, ms);
+  };
+  const terminarYDormir = (texto2, extra = {}) => {
+    decir(texto2, { emocion: "feliz", accion: "celebrar", ...extra });
+    dormirLuego(2600 + texto2.length * 45);
+  };
+  useEffect(() => () => clearTimeout(finTimer.current), []);
 
   const dormir = useCallback(() => {
     setMensaje(null);
@@ -828,7 +914,9 @@ export default function GuiaDonPeje({
   const confirmar = () => {
     despertarAudio();
     const c = mensaje?.confirmar;
-    setMensaje(null);
+    // Mientras lo hace ("Guardando…"), no vuelve al saludo.
+    if (c?.espera) decir(c.espera, { emocion: "normal", accion: null });
+    else setMensaje(null);
     setOido("");
     c?.alConfirmar?.();
   };
@@ -842,7 +930,7 @@ export default function GuiaDonPeje({
     setMensaje(null);
     if (modo !== "guia") return;
     if (pasoSuelto) {
-      terminarSuelto("¡Listo! ¿Te ayudo con algo más?");
+      terminarSuelto("¡Listo! Gracias 🙌");
       return;
     }
     if (indice >= pasos.length - 1) {
@@ -864,7 +952,7 @@ export default function GuiaDonPeje({
     setPasoSuelto(null);
     abrir({ cerrar: true });
     setModo("charla");
-    decir(texto2, { emocion: "feliz", accion: "asentir" });
+    terminarYDormir(texto2, { accion: "asentir" });
   };
   // Abre una pantalla directo (Mis Pedidos, Mensajes, el perfil…): con su
   // "abrir" o tocando su botón. Si no se abre sola, le muestra ese paso.
@@ -874,12 +962,15 @@ export default function GuiaDonPeje({
     await cerrarVentanas();
     if (p.abrir) {
       abrir(p.abrir);
+      dormirLuego(3200);
       return;
     }
     const el = p.pantalla && p.objetivo ? document.querySelector(p.objetivo) : null;
     const boton = el && (el.matches("button, a, [role=button]") ? el : el.querySelector("button, a, [role=button]"));
-    if (boton) boton.click();
-    else irAPaso(id, { suelto: true });
+    if (boton) {
+      boton.click();
+      dormirLuego(3200);
+    } else irAPaso(id, { suelto: true });
   };
   // "Llévame a mis pedidos", "abre mensajes"…: con las claves de cada paso,
   // aquí mismo (no gasta tokens).
@@ -895,7 +986,8 @@ export default function GuiaDonPeje({
   const guardarCambio = async (prep) => {
     const r = await prep.ejecutar();
     anotar({ de: "peje", texto: r.texto });
-    decir(r.texto, { emocion: r.ok ? "feliz" : "triste", accion: r.ok ? "celebrar" : "negar" });
+    if (r.ok && !r.parcial) terminarYDormir(r.texto);
+    else decir(r.texto, { emocion: r.ok ? "normal" : "triste", accion: r.ok ? "asentir" : "negar" });
   };
   const conAccion = (prep, base = {}) => {
     if (!prep) return null;
@@ -906,7 +998,7 @@ export default function GuiaDonPeje({
     const texto = `${base.texto ? `${base.texto} ` : ""}${prep.texto}${sinOk ? "" : " ¿Lo guardo?"}`;
     return sinOk
       ? { ...base, texto, hacer: () => guardarCambio(prep) }
-      : { ...base, texto, confirmar: { etiqueta: "Guardar", alConfirmar: () => guardarCambio(prep) } };
+      : { ...base, texto, confirmar: { etiqueta: "Guardar", espera: "Guardando…", alConfirmar: () => guardarCambio(prep) } };
   };
 
   // La IA pidió TODA la guía: primero pregunta (botón Ok), no arranca sola.
@@ -977,6 +1069,7 @@ export default function GuiaDonPeje({
     despertarAudio();
     motor.current?.hacer("despertar");
     guardar({ dormido: false });
+    elegirSaludo();
     setModo(sinGuia || guia?.terminada ? "charla" : "guia");
     // Lo pudo hacer mientras dormía: si ya está, lo celebra y sigue.
     if (!guia?.terminada) refrescarEstado();
@@ -1433,8 +1526,8 @@ export default function GuiaDonPeje({
     });
   };
 
-  if (!modo || oculta || !estado || pausada) return null;
-  const hablando = modo !== "dormido" && !chatAbierto && (texto || escucha.escuchando);
+  if (!modo || oculta || !estado) return null;
+  const hablando = modo !== "dormido" && !chatAbierto && !pausada && (texto || escucha.escuchando);
 
   return (
     <>
@@ -1553,9 +1646,9 @@ export default function GuiaDonPeje({
                               Seguir <ChevronRight size={15} />
                             </button>
                           ) : null
-                        ) : modo === "charla" && !sinGuia ? (
+                        ) : modo === "charla" && !sinGuia && !guia?.terminada ? (
                           <button type="button" className="tz-guia-btn is-principal" onClick={empezarGuia}>
-                            <Play size={14} /> Ver la guía otra vez
+                            <Play size={14} /> Ver la guía
                           </button>
                         ) : (
                           paso && (
