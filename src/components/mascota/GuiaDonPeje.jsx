@@ -1082,7 +1082,8 @@ export default function GuiaDonPeje({
     // Nada que guardar (ya estaba así, o no se puede): solo lo dice.
     if (!prep.ejecutar) return { ...base, texto: prep.texto, emocion: "normal" };
     const sinOk = !!guia?.sinOk;
-    const texto = `${base.texto ? `${base.texto} ` : ""}${prep.texto}${sinOk ? "" : " ¿Lo guardo?"}`;
+    const lista = prep.texto.includes("\n");
+    const texto = `${base.texto ? `${base.texto}${lista ? "\n" : " "}` : ""}${prep.texto}${sinOk ? "" : lista ? "\n¿Lo guardo?" : " ¿Lo guardo?"}`;
     return sinOk
       ? { ...base, texto, hacer: () => guardarCambio(prep) }
       : { ...base, texto, confirmar: { etiqueta: "Guardar", espera: "Guardando…", alConfirmar: () => guardarCambio(prep) } };

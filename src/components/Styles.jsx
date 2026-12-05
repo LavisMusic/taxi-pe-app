@@ -7859,7 +7859,7 @@ export default function Styles() {
         transition: transform .25s cubic-bezier(.34,1.56,.64,1), background .2s ease; }
       .tz-guia-icono:hover { background: rgba(var(--cyan-rgb), .2); }
       .tz-guia-icono:active { transform: scale(.88); }
-      .tz-guia-texto { margin: 0 0 12px; min-height: 3.2em; font-size: 15.5px; font-weight: 600; line-height: 1.5; cursor: pointer;
+      .tz-guia-texto { margin: 0 0 12px; min-height: 3.2em; font-size: 15.5px; font-weight: 600; line-height: 1.5; cursor: pointer; white-space: pre-line;
         text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
       .tz-guia-oido { margin: 0 0 6px; font-size: 12.5px; color: rgba(var(--cyan-rgb), .85); font-style: italic;
         display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
