@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles, Rocket } from "lucide-react";
+import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles, Rocket, ShieldCheck } from "lucide-react";
 import PuntosEscribiendo from "../PuntosEscribiendo";
 import CamaraFoto from "../chat/CamaraFoto";
 
@@ -51,6 +51,8 @@ export default function ChatDonPeje({
   motor,
   onBorrar,
   sonido,
+  sinOk = null, // null: sin acciones (no se muestra el ajuste)
+  onSinOk = null,
   onSonido,
   escucha,
   ia = null, // uso de la IA del mes (donpeje_ia_mi_uso) o null
@@ -353,6 +355,19 @@ export default function ChatDonPeje({
                   <span>Sonidos de Don Peje</span>
                   <i className={`tz-dp-interruptor ${sonido ? "is-on" : ""}`} />
                 </button>
+                {onSinOk && (
+                  // Acceso completo: los cambios que le pidas se guardan sin el Ok.
+                  <button type="button" className="tz-dp-opcion" onClick={onSinOk}>
+                    <ShieldCheck size={16} />
+                    <span>
+                      Guardar cambios sin preguntarme
+                      <small className="tz-dp-opcion-nota" style={{ display: "block", marginTop: 2, fontSize: 11.5, fontWeight: 500, opacity: 0.7 }}>
+                        {sinOk ? "Don Peje guarda directo lo que le pidas." : "Te muestra el cambio y espera tu «Guardar»."}
+                      </small>
+                    </span>
+                    <i className={`tz-dp-interruptor ${sinOk ? "is-on" : ""}`} />
+                  </button>
+                )}
                 {borrar ? (
                   <div className="tz-dp-borrar">
                     <span>¿Borrar toda la conversación de este dispositivo?</span>

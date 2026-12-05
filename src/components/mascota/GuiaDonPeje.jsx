@@ -304,6 +304,10 @@ export default function GuiaDonPeje({
   buscarLocal = null,
   resolverLocal = null,
   onDirectorio = null,
+  // Acciones (admin): prepararAcciones(acciones) → { texto, ejecutar() → Promise<{ texto, ok }> }
+  // o { elegir() } si hay que escoger el producto (carrusel). Se guarda con
+  // el Ok del usuario, o directo si activó "Guardar sin preguntarme".
+  prepararAcciones = null,
 }) {
   const pasosRol = sinGuia ? SIN_PASOS : PASOS[rol] || SIN_PASOS;
   const pantalla = usePantalla();
@@ -887,6 +891,24 @@ export default function GuiaDonPeje({
     if (!p) return null;
     return { texto: `¡Vamos! Te llevo a ${p.nombre || "esa pantalla"}.`, accion: "senalar", emocion: "feliz", efecto: "abrir", paso: p.id };
   };
+  // Un cambio preparado: con "Guardar" (Ok) o, si lo activó, directo.
+  const guardarCambio = async (prep) => {
+    const r = await prep.ejecutar();
+    anotar({ de: "peje", texto: r.texto });
+    decir(r.texto, { emocion: r.ok ? "feliz" : "triste", accion: r.ok ? "celebrar" : "negar" });
+  };
+  const conAccion = (prep, base = {}) => {
+    if (!prep) return null;
+    if (prep.elegir) return { ...base, texto: base.texto || "¿Cuál de estos?", hacer: prep.elegir };
+    // Nada que guardar (ya estaba así, o no se puede): solo lo dice.
+    if (!prep.ejecutar) return { ...base, texto: prep.texto, emocion: "normal" };
+    const sinOk = !!guia?.sinOk;
+    const texto = `${base.texto ? `${base.texto} ` : ""}${prep.texto}${sinOk ? "" : " ¿Lo guardo?"}`;
+    return sinOk
+      ? { ...base, texto, hacer: () => guardarCambio(prep) }
+      : { ...base, texto, confirmar: { etiqueta: "Guardar", alConfirmar: () => guardarCambio(prep) } };
+  };
+
   // La IA pidió TODA la guía: primero pregunta (botón Ok), no arranca sola.
   const conOkGuia = (r) =>
     r?.efecto === "guia"
@@ -1066,7 +1088,7 @@ export default function GuiaDonPeje({
     }
     return {
       // El directorio manda { directorio }; la tienda, sus productos.
-      ...(extra?.directorio ? { directorio: extra.directorio } : extra ? { tienda: extra } : {}),
+      ...(extra?.directorio || extra?.gestion ? extra : extra ? { tienda: extra } : {}),
       nombre: primerNombre,
       pantalla: window.location.pathname,
       modo,
@@ -1116,6 +1138,9 @@ export default function GuiaDonPeje({
         );
       // Directorio: llevarlo a una tienda / categoría o mostrarle opciones.
       const dir = onDirectorio && (data.ir || data.opciones) ? { ir: data.ir || null, opciones: data.opciones || null } : null;
+      // Cambios que pidió (admin): se muestran y se guardan con su Ok.
+      const conAcciones = prepararAcciones && data.acciones?.length ? conAccion(prepararAcciones(data.acciones), data) : null;
+      if (conAcciones) return conAcciones;
       // Invita a mejorar (botón en el chat) solo si el que paga es él.
       return {
         ...data,
@@ -1336,8 +1361,11 @@ export default function GuiaDonPeje({
     return () => window.removeEventListener(EVENTO_CHAT_DONPEJE, f);
   }, []);
   const decirFuera = useRef(null);
-  decirFuera.current = ({ texto, yo, emocion = "feliz", accion = "asentir" }) => {
+  decirFuera.current = ({ texto: texto0, yo, emocion = "feliz", accion = "asentir", cambio = null }) => {
     if (yo) anotar({ de: "yo", texto: yo });
+    // Un cambio ya preparado (eligió el producto en el carrusel).
+    const r = cambio ? conAccion(cambio, { texto: texto0 }) : null;
+    const texto = r?.texto || texto0;
     if (!texto) return;
     anotar({ de: "peje", texto });
     if (chatAbiertoRef.current) return;
@@ -1347,7 +1375,10 @@ export default function GuiaDonPeje({
       guardar({ dormido: false });
       setModo("charla");
     }
-    setTimeout(() => decir(texto, { emocion, accion }), dormido ? 650 : 0);
+    setTimeout(() => {
+      decir(texto, { emocion, accion, ...(r?.confirmar ? { confirmar: r.confirmar } : {}) });
+      r?.hacer?.();
+    }, dormido ? 650 : 0);
   };
   useEffect(() => {
     const f = (e) => decirFuera.current?.(e.detail || {});
@@ -1572,6 +1603,8 @@ export default function GuiaDonPeje({
           onBorrar={borrarHistorial}
           sonido={sonido}
           onSonido={alternarSonido}
+          sinOk={prepararAcciones ? !!guia?.sinOk : null}
+          onSinOk={prepararAcciones ? () => guardar({ sinOk: !guia?.sinOk }) : null}
           escucha={escucha}
           ia={ia}
           onLeerIa={leerIa}
