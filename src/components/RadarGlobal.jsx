@@ -117,6 +117,9 @@ export default function RadarGlobal({
   onDestinoElegido,
   onLimpiarDestino,
   onClose,
+  // Don Peje: el destino que dijo, ya escrito en el buscador (él elige la
+  // dirección de la lista).
+  buscarInicial = "",
 }) {
   const [centro, setCentro] = useState(() =>
     destino ? [destino.lat, destino.lon] : coordsDeLocalidad(localidades, localidadFiltro)
@@ -140,8 +143,8 @@ export default function RadarGlobal({
   // el Radar): el pasajero abre el Radar primero, y desde ahí busca su
   // destino O arrastra el pin manual, las dos opciones conviven mientras
   // `modoManual` (ver más abajo) siga activo.
-  const [textoBusqueda, setTextoBusqueda] = useState("");
-  const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+  const [textoBusqueda, setTextoBusqueda] = useState(buscarInicial || "");
+  const [mostrarSugerencias, setMostrarSugerencias] = useState(!!buscarInicial);
   const { sugerencias, buscando } = useBuscadorDireccion(textoBusqueda, localidadFiltro, viewboxCoords);
 
   const seleccionarDestinoBuscado = (sugerencia) => {

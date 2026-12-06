@@ -75,6 +75,9 @@ export default function RecargaRapidaForm({
   onVentaRegistrada,
   // Dentro del gestor ⚡ (admin) el título ya lo pone el gestor.
   sinTitulo = false,
+  // Don Peje: { conductorId, paqueteId, n } deja elegidos al conductor y la
+  // membresía (n cambia en cada pedido). Cobrar y registrar sigue siendo suyo.
+  preseleccion = null,
 }) {
   // Fase 3b: el recolector vende con su membresía vigente y su cupo de
   // conductores distintos (la base lo vuelve a validar).
@@ -182,6 +185,20 @@ export default function RecargaRapidaForm({
     setPaqueteId("");
     setLocalError("");
   }, [lockedConductor]);
+
+  // Lo que dejó listo Don Peje ("recárgale la Básica a Juan").
+  useEffect(() => {
+    if (!preseleccion) return;
+    setSearch("");
+    setSearchOpen(false);
+    if (preseleccion.conductorId && !lockedConductor) setConductorId(preseleccion.conductorId);
+    const p = preseleccion.paqueteId ? paquetesBase.find((x) => String(x.id) === String(preseleccion.paqueteId)) : null;
+    if (p) {
+      setDuracion(duracionDe(p));
+      setPaqueteId(String(p.id));
+    } else setPaqueteId("");
+    setLocalError("");
+  }, [preseleccion?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const requiereComprobante = METODOS_CON_COMPROBANTE.includes(metodoPago);
   // Fase 3a: el conductor canjea sus gemas verdes (solo membresía),

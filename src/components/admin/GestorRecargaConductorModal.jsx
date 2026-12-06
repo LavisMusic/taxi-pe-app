@@ -81,12 +81,14 @@ function textoVencimiento(conductor) {
   return `Venció el ${fecha}.`;
 }
 
-function RecargaRapida({ conductor, paquetes, registrarRecarga, saving, errorExterno, onPagado }) {
-  const [tipo, setTipo] = useState(TIPO_ITEM_MEMBRESIA);
+function RecargaRapida({ conductor, paquetes, registrarRecarga, saving, errorExterno, onPagado, paqueteInicial = null }) {
+  // Don Peje puede dejar elegida la membresía (el cobro sigue siendo del admin).
+  const inicial = paqueteInicial ? paquetes.find((p) => String(p.id) === String(paqueteInicial) && p.activo !== false) : null;
+  const [tipo, setTipo] = useState(inicial?.tipo_item || TIPO_ITEM_MEMBRESIA);
   const activos = paquetes.filter((p) => p.activo !== false && p.tipo_item === tipo);
   const duraciones = tipo === TIPO_ITEM_MEMBRESIA ? DURACIONES.filter((d) => activos.some((p) => duracionDe(p) === d.id)) : [];
-  const [duracion, setDuracion] = useState("mensual");
-  const [paqueteId, setPaqueteId] = useState("");
+  const [duracion, setDuracion] = useState(inicial ? duracionDe(inicial) : "mensual");
+  const [paqueteId, setPaqueteId] = useState(inicial ? String(inicial.id) : "");
   const [metodo, setMetodo] = useState("");
   const [archivo, setArchivo] = useState(null);
   const [preview, setPreview] = useState("");
@@ -346,8 +348,10 @@ export default function GestorRecargaConductorModal({
   busyId,
   recargaProps,
   onClose,
+  // Don Peje: { apartado, paqueteId } con lo que se abre.
+  inicio = null,
 }) {
-  const [apartado, setApartado] = useState("estado");
+  const [apartado, setApartado] = useState(inicio?.apartado || "estado");
   const [ventaPanel, setVentaPanel] = useState(null);
   const [confirmandoId, setConfirmandoId] = useState(null);
   const [aviso, setAviso] = useState("");
@@ -509,6 +513,7 @@ export default function GestorRecargaConductorModal({
             registrarRecarga={recargaProps.registrarRecarga}
             saving={recargaProps.saving}
             errorExterno={recargaProps.error}
+            paqueteInicial={inicio?.paqueteId ?? null}
             onPagado={({ venta, destinatario, montoRecibido }) =>
               setVentaPanel(ventaParaPanel(venta, destinatario, { cajero: "Admin", montoRecibido }))
             }
