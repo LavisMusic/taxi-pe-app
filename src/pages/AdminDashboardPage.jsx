@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useLocalidades } from "../hooks/useLocalidades";
@@ -34,7 +34,9 @@ import { useRankingRepartidores } from "../hooks/useRankingRepartidores";
 import Styles from "../components/Styles";
 import AnimacionNeonBienvenida from "../components/AnimacionNeonBienvenida";
 import { useBienvenidaNeon } from "../hooks/useBienvenidaNeon";
-import GuiaDonPeje from "../components/mascota/GuiaDonPeje";
+import GuiaDonPeje, { EVENTO_DECIR_DONPEJE } from "../components/mascota/GuiaDonPeje";
+import EscenaOpcionesDonPeje from "../components/EscenaOpcionesDonPeje";
+import { buscarConductores, listaParaIA, normalizar, paqueteEnTexto } from "../lib/donPejeTaxi";
 import AjustesPanelModal from "../components/AjustesPanelModal";
 import { useAjustesPanel } from "../hooks/useAjustesPanel";
 import { useAvisosPanel, RecordatorioCierre, useReportadosUmbral } from "../components/admin/AvisosPanel";
@@ -310,6 +312,10 @@ export default function AdminDashboardPage() {
   // de una tarjeta del Directorio, que siempre llega con un conductor
   // ya elegido (lockedConductor en RecargaRapidaForm).
   const [recargaConductor, setRecargaConductor] = useState(null);
+  // Don Peje: con qué apartado (y membresía) se abre el gestor, y las
+  // tarjetas cuando varios conductores coinciden.
+  const [recargaInicio, setRecargaInicio] = useState(null);
+  const [opcionesDP, setOpcionesDP] = useState(null); // { texto, ids, recargar, paquete }
   // Mismo patrón que arriba pero para el ⚡ de una tarjeta de Recolector
   // (categoría "Recolectores" del Directorio).
   const [recargaRecolectorOpen, setRecargaRecolectorOpen] = useState(false);
@@ -339,6 +345,95 @@ export default function AdminDashboardPage() {
   // Ajustes: sonido/notificación cuando sube el número de peticiones o de
   // reportes nuevos.
   useAvisosPanel({ ajustes, peticiones: loading ? null : totalPeticiones, reportes: conteoReportes ? reportesNuevos : null });
+
+  /* ---- Don Peje (admin): "¿qué peticiones tengo?", "busca al conductor
+     Juan" (su ficha) y "recárgale a Juan la Básica" (la ficha abierta en
+     Recarga, con la membresía elegida). Aprobar y cobrar lo hace él. ---- */
+  const decirDP = (detail) => window.dispatchEvent(new CustomEvent(EVENTO_DECIR_DONPEJE, { detail }));
+  const membresiasDP = paquetes.filter((p) => p.tipo_item === TIPO_MEMBRESIA_BOLETA && p.activo !== false);
+  const planDe = (c) => paquetes.find((p) => String(p.id) === String(c.membresia_paquete_id))?.nombre || "";
+  const abrirFichaDP = (c, { recargar = false, paquete = null } = {}) => {
+    setOpcionesDP(null);
+    setRecargaInicio(recargar ? { apartado: "recarga", paqueteId: paquete?.id ?? null } : null);
+    setRecargaConductor(c);
+    setRecargaOpen(true);
+  };
+  const textoFicha = (c, recargar, paq) =>
+    recargar
+      ? paq
+        ? `Listo: ${c.nombre} con la ${paq.nombre}. Elige cómo te paga y registra la recarga 👇`
+        : `Listo: la recarga de ${c.nombre}. Elige la membresía y cómo te paga 👇`
+      : `Aquí está la ficha de ${c.nombre} 👇`;
+  const resolverLocalDP = (dicho) => {
+    const t = normalizar(dicho);
+    if (/\bpeticion(es)?\b/.test(t) && !/\b(aprueba|aprobar|apruebale|rechaza|rechazar)\b/.test(t)) {
+      if (!totalPeticiones) return { texto: "No tienes peticiones pendientes 🎉", accion: "celebrar", emocion: "feliz" };
+      return {
+        texto: `Tienes ${totalPeticiones} petici${totalPeticiones === 1 ? "ón pendiente" : "ones pendientes"}. Te las abro 👇`,
+        accion: "senalar",
+        emocion: "feliz",
+        hacer: () => setPeticionesOpen(true),
+      };
+    }
+    const recargar = /\b(recarg\w*|renuev\w*|renovar|vende\w*|venderle)\b/.test(t);
+    const ver = /\b(busca\w*|encuentra\w*|ubica\w*|muestrame|ver|ficha|abre|abreme)\b/.test(t) && /\b(conductor|conductora|chofer|taxista|ficha)\b/.test(t);
+    if (!recargar && !ver) return null;
+    const paq = recargar ? paqueteEnTexto(membresiasDP, dicho) : null;
+    const hay = buscarConductores(conductores, dicho, { quitar: paq ? [paq.nombre] : [] });
+    if (!hay.length) return null;
+    if (hay.length === 1)
+      return { texto: textoFicha(hay[0], recargar, paq), accion: "senalar", emocion: "feliz", hacer: () => abrirFichaDP(hay[0], { recargar, paquete: paq }) };
+    return {
+      texto: `Hay ${hay.length} conductores que coinciden: elige uno 👇`,
+      accion: "senalar",
+      emocion: "feliz",
+      hacer: () => setOpcionesDP({ texto: recargar ? "¿A cuál le recargas?" : "¿Cuál buscas?", ids: hay.slice(0, 12).map((c) => c.id), recargar, paquete: paq?.id ?? null }),
+    };
+  };
+  // Para la IA: los conductores (primero los que nombró), las membresías y las peticiones.
+  const contextoDP = (dicho, antes = []) => ({
+    directorio: {
+      conductores: listaParaIA(conductores, [dicho, ...antes.slice(-2).reverse()], (c) => ({
+        id: c.id,
+        n: c.nombre,
+        d: [c.placa, c.telefono ? `tel …${String(c.telefono).slice(-3)}` : "", planDe(c), c.aprobado === false ? "sin aprobar" : ""]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+      paquetes: membresiasDP.map((p) => ({ id: p.id, n: p.nombre, d: `${formatSoles(p.precio)}${p.dias_membresia ? ` · ${p.dias_membresia} días` : ""}` })),
+      peticiones: totalPeticiones,
+    },
+  });
+  const alDirectorioDP = ({ ir, opciones }) => {
+    const paq = membresiasDP.find((p) => String(p.id) === String(ir?.paquete ?? opciones?.paquete)) || null;
+    const recargar = !!(ir?.recargar || opciones?.recargar || paq);
+    const ids = ir?.conductor ? [ir.conductor] : opciones?.conductores || [];
+    const lista = ids.map((id) => conductores.find((c) => c.id === id)).filter(Boolean);
+    if (lista.length === 1) abrirFichaDP(lista[0], { recargar, paquete: paq });
+    else if (lista.length > 1)
+      setOpcionesDP({ texto: opciones?.texto || "Elige un conductor", ids: lista.slice(0, 12).map((c) => c.id), recargar, paquete: paq?.id ?? null });
+  };
+  const tarjetasDP = !opcionesDP
+    ? []
+    : opcionesDP.ids
+        .map((id) => conductores.find((c) => c.id === id))
+        .filter(Boolean)
+        .map((c) => ({
+          id: c.id,
+          titulo: c.nombre,
+          detalle: [c.placa, planDe(c)].filter(Boolean).join(" · "),
+          arte: c.foto_url ? <img src={c.foto_url} alt="" draggable="false" /> : <Car size={46} />,
+          boton: opcionesDP.recargar ? "Recargar" : "Ver ficha",
+        }));
+  const elegirOpcionDP = (id) => {
+    const o = opcionesDP;
+    const c = conductores.find((x) => x.id === id);
+    const paq = membresiasDP.find((p) => String(p.id) === String(o?.paquete)) || null;
+    setOpcionesDP(null);
+    if (!c) return;
+    abrirFichaDP(c, { recargar: !!o?.recargar, paquete: paq });
+    decirDP({ yo: c.nombre, texto: textoFicha(c, !!o?.recargar, paq), accion: "senalar" });
+  };
 
   return (
     <div className={`tz-root ${ajustes.ocultarMontos ? "tz-montos-ocultos" : ""}`}>
@@ -513,7 +608,23 @@ export default function AdminDashboardPage() {
       )}
       <RecordatorioCierre hora={ajustes.cierreHora} sonido={ajustes.avisoSonido} cierres={cierres} onCerrarCaja={() => setCierreOpen(true)} />
       {/* Don Peje: guía del admin (espera a la bienvenida). */}
-      <GuiaDonPeje rol="admin" nombre="" pausada={mostrarBienvenida} />
+      <GuiaDonPeje
+        rol="admin"
+        nombre=""
+        pausada={mostrarBienvenida || !!opcionesDP}
+        resolverLocal={resolverLocalDP}
+        contextoExtra={contextoDP}
+        onDirectorio={alDirectorioDP}
+      />
+      {opcionesDP && tarjetasDP.length > 0 && (
+        <EscenaOpcionesDonPeje
+          key={opcionesDP.texto + opcionesDP.ids.join()}
+          texto={opcionesDP.texto}
+          opciones={tarjetasDP}
+          onElegir={elegirOpcionDP}
+          onCerrar={() => setOpcionesDP(null)}
+        />
+      )}
       <footer className="tz-page-footer tz-page-footer-admin-grid">
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
@@ -527,15 +638,15 @@ export default function AdminDashboardPage() {
           <Settings size={18} />
           Configurar Membresías
         </button>
-        <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => setHistorialOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-misventas" data-guia="admin-historial" onClick={() => setHistorialOpen(true)}>
           <Receipt size={18} />
           Historial de Ventas
         </button>
-        <button className="tz-footer-btn tz-footer-btn-catalogo" onClick={() => setCategoriasOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-catalogo" data-guia="admin-categorias" onClick={() => setCategoriasOpen(true)}>
           <LayoutGrid size={18} />
           Categorías
         </button>
-        <button className="tz-footer-btn tz-footer-btn-catalogo" onClick={() => setDescripcionesOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-catalogo" data-guia="admin-descripciones" onClick={() => setDescripcionesOpen(true)}>
           <MessageSquareText size={18} />
           Descripciones
         </button>
@@ -576,6 +687,7 @@ export default function AdminDashboardPage() {
           onUpdate={updateConductor}
           anular={anular}
           busyId={anulandoId}
+          inicio={recargaInicio}
           recargaProps={{
             conductores,
             categorias,
@@ -589,6 +701,7 @@ export default function AdminDashboardPage() {
           onClose={() => {
             setRecargaOpen(false);
             setRecargaConductor(null);
+            setRecargaInicio(null);
           }}
         />
       )}

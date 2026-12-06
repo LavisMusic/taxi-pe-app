@@ -72,7 +72,7 @@ const NIVELES: Record<string, { max_tokens: number; rondas: number; datos: numbe
 };
 
 const QUE_HACE: Record<string, string> = {
-  pasajero: `Es PASAJERO en Taxi PE. Puede: elegir su localidad, tocar el radar para marcar su destino en el mapa y ver los taxis cercanos, ver el perfil de un conductor (calificaciones, vehículo) y tocar "Contactar" para pedirle el viaje y acordar el precio con él por Mensajes, juntar gemas con sus viajes y compras (y usarlas para pagar parte), calificar y reportar al terminar un viaje, y editar su perfil. El precio del viaje se acuerda con el conductor: tú no lo fijas ni pides taxis por él.`,
+  pasajero: `Es PASAJERO en Taxi PE. Puede: elegir su localidad, tocar el radar para marcar su destino en el mapa y ver los taxis cercanos, ver el perfil de un conductor (calificaciones, vehículo), pedirle el viaje tocando su taxi en el radar (con el destino ya marcado) y acordar el precio con él por Mensajes, juntar gemas con sus viajes y compras (y usarlas para pagar parte), calificar y reportar al terminar un viaje, y editar su perfil. El precio del viaje se acuerda con el conductor: tú no lo fijas ni pides taxis por él.`,
   conductor: `Es CONDUCTOR en Taxi PE. Puede: ponerse Activo con su interruptor para que los pasajeros lo vean, cambiar entre los paneles Viajes y Delivery (en Delivery le llegan pedidos de tiendas para repartir), conversar con pasajeros y tiendas en Mensajes, ver su perfil (foto, vehículo, membresía, calificaciones), juntar gemas, renovar o mejorar su membresía con un recolector o por Yape/banco, ver su Dashboard (si su membresía lo incluye) y cerrar su turno al terminar el día. Tú no aceptas viajes ni pedidos por él.`,
   recolector: `Es RECOLECTOR en Taxi PE: vende membresías a los conductores. Puede: registrar a un conductor nuevo y verificar su número, hacer la recarga rápida (elige el plan, cobra y listo), ver lo cobrado hoy y el cupo de conductores que le queda, recargar su propio saldo de recolector, ver su Dashboard (si su membresía lo incluye) y hacer el cierre de su turno. Tú no cobras ni recargas por él.`,
   admin: `Es el ADMINISTRADOR de Taxi PE (dueño de la plataforma). Puede: ver las ventas y usuarios conectados de hoy, manejar el directorio de conductores (membresía, estado, datos), aprobar en Peticiones los pagos de membresías y recargas por Yape o banco, revisar Reportes, administrar Usuarios (pasajeros, conductores, recolectores), configurar membresías y paquetes, ver su Dashboard y cerrar la caja del día. En Ajustes prende la IA de Don Peje y decide los tokens. Tú no apruebas pagos ni cambias nada por él.`,
@@ -132,8 +132,67 @@ async function ejecutar(nombre: string, args: Record<string, unknown>, rol: stri
   return texto.length > tope ? `${texto.slice(0, tope)}… (recortado)` : texto;
 }
 
-function sistema(o: { rol: string; nombre: string; ctx: Record<string, unknown>; cupo: Record<string, unknown>; conDatos: boolean }) {
-  const { rol, nombre, ctx, cupo, conDatos } = o;
+// ---- Directorio (conductores y membresías que ve en su pantalla). La IA
+// ve ids cortos (k1…, p1…) y solo PREPARA: abrir el radar con el destino,
+// tarjetas de conductores, la recarga con conductor y membresía elegidos.
+type ItemDir = { id: string; a: string; n: string; d: string };
+function leerItems(v: unknown, prefijo: string, max: number): ItemDir[] {
+  return (Array.isArray(v) ? v : [])
+    .slice(0, max)
+    .map((x: Record<string, unknown>) => ({
+      id: String(x?.id ?? "").slice(0, 60),
+      n: String(x?.n ?? "").slice(0, 80),
+      d: String(x?.d ?? "").slice(0, 100),
+      a: "",
+    }))
+    .filter((x) => x.id && x.n)
+    .map((x, i) => ({ ...x, a: `${prefijo}${i + 1}` }));
+}
+function leerDirectorio(ctx: Record<string, unknown>) {
+  const d = ctx?.directorio as Record<string, unknown> | undefined;
+  if (!d || typeof d !== "object") return null;
+  return {
+    conductores: leerItems(d.conductores, "k", 40),
+    paquetes: leerItems(d.paquetes, "p", 20),
+    destino: String(d.destino ?? "").slice(0, 120),
+    localidad: String(d.localidad ?? "").slice(0, 60),
+    peticiones: Number(d.peticiones) || 0,
+  };
+}
+function textoDirectorio(rol: string, d: NonNullable<ReturnType<typeof leerDirectorio>>) {
+  const conductores = d.conductores.map((x) => `- ${x.a} | ${x.n} | ${x.d}`).join("\n") || "- (ninguno)";
+  const paquetes = d.paquetes.map((x) => `- ${x.a} | ${x.n} | ${x.d}`).join("\n") || "- (ninguna)";
+  if (rol === "pasajero")
+    return `
+Conductores de su zona${d.localidad ? ` (${d.localidad})` : ""} (id | nombre | estado · placa · categoría):
+${conductores}
+${d.destino ? `Su destino marcado: ${d.destino}.` : "Todavía no marcó su destino."}
+Cómo lo ayudas:
+- Si quiere ir a un lugar ("busca un taxi hacia la Plaza de Armas", "llévame al aeropuerto"): "ir": {"radar": "Plaza de Armas"} (solo el lugar, como se buscaría en un mapa). Se abre el radar con eso escrito y ÉL elige la dirección y su taxi.
+- Si nombra a un conductor o pide ver conductores: "opciones": {"texto": "Elige a tu conductor", "conductores": ["k1", "k2"]}. Se le muestran como TARJETAS y él toca el que quiere.
+- Nunca digas que ya pediste el taxi, que contactaste a alguien ni que acordaste un precio: él lo hace.
+- NUNCA escribas la lista de conductores en "texto": van en "opciones".`;
+  const comoRecarga =
+    rol === "admin"
+      ? `- "Recárgale a Juan la Básica": "ir": {"conductor": "k1", "paquete": "p1", "recargar": true} → se abre su ficha en Recarga con esa membresía elegida. Sin membresía: "ir": {"conductor": "k1", "recargar": true}.
+- "Busca al conductor Juan", "abre la ficha de Juan": "ir": {"conductor": "k1"} → se abre su ficha (estado, recarga, vencimiento).
+- Peticiones pendientes ahora: ${d.peticiones}. Si pregunta por ellas, dile cuántas y ábrelas con "efecto": "abrir", "paso": "peticiones". Aprobar o rechazar lo hace él.`
+      : `- "Recárgale la Básica a Juan Pérez": "ir": {"conductor": "k1", "paquete": "p1"} → la recarga rápida queda con ese conductor y esa membresía elegidos. Sin membresía: "ir": {"conductor": "k1"}.
+- Los teléfonos de los conductores no se ven: si le dan un teléfono, pide el nombre, la placa o el DNI.`;
+  return `
+Conductores (id | nombre | detalle):
+${conductores}
+Membresías a la venta (id | nombre | precio · días):
+${paquetes}
+Cómo lo ayudas:
+${comoRecarga}
+- Si varios conductores coinciden, NO elijas tú: "opciones": {"texto": "¿A cuál?", "conductores": ["k1", "k2"]${rol === "admin" ? ', "recargar": true' : ""}, "paquete": "p1" o null}. Se muestran como TARJETAS.
+- Nunca digas que ya recargaste, cobraste o aprobaste: él cobra y confirma.
+- NUNCA escribas la lista de conductores en "texto": van en "opciones".`;
+}
+
+function sistema(o: { rol: string; nombre: string; ctx: Record<string, unknown>; cupo: Record<string, unknown>; conDatos: boolean; directorio: ReturnType<typeof leerDirectorio> }) {
+  const { rol, nombre, ctx, cupo, conDatos, directorio } = o;
   const nivel = String(cupo.nivel || "breve");
   const pasos = Array.isArray(ctx?.pasos) ? (ctx.pasos as { id: string; texto: string; hecho?: boolean; abre?: boolean }[]) : [];
   const lista = pasos
@@ -157,6 +216,7 @@ ${cupo.plan ? `Su membresía: ${cupo.plan} · ` : ""}nivel de respuesta "${nivel
 Dónde está: pantalla ${String(ctx?.pantalla || "?").slice(0, 60)}. ${ctx?.modo === "guia" ? `Están en la guía, en el paso "${String(ctx?.paso || "")}".` : "No están en la guía ahora."}
 Pasos de la guía de su rol (id: qué se hace):
 ${lista || "- (sin guía)"}
+${directorio ? textoDirectorio(rol, directorio) : ""}
 
 Cómo respondes (nivel "${nivel}"): ${NIVELES[nivel]?.estilo || NIVELES.breve.estilo} Siempre acertado: si no estás seguro, dilo.
 - Texto plano, sin markdown. Un emoji como mucho.
@@ -184,7 +244,13 @@ Puedes hacer cosas en la app con "efecto":
 REGLA DE ORO: haz EXACTAMENTE lo que pidió, con UNA sola acción. Nunca lo cambies por un recorrido de la guía ni le muestres cosas que no pidió.
 
 Tu respuesta final SIEMPRE es un objeto json así:
-{"texto": "tu respuesta", "emocion": "normal|feliz|sorpresa|triste|molesto", "accion": "asentir|saludar|celebrar|negar|sorpresa|senalar" o null, "efecto": "abrir|paso|siguiente|guia|dormir" o null, "paso": "id del paso" o null, "invitar_mejora": true o false}`;
+{"texto": "tu respuesta", "emocion": "normal|feliz|sorpresa|triste|molesto", "accion": "asentir|saludar|celebrar|negar|sorpresa|senalar" o null, "efecto": "abrir|paso|siguiente|guia|dormir" o null, "paso": "id del paso" o null, "invitar_mejora": true o false${
+    directorio
+      ? rol === "pasajero"
+        ? ', "ir": {"radar": "lugar"} o null, "opciones": {"texto": "...", "conductores": ["k1"]} o null'
+        : ', "ir": {"conductor": "k1", "paquete": "p1" o null' + (rol === "admin" ? ', "recargar": true o false' : "") + '} o null, "opciones": {"texto": "...", "conductores": ["k1", "k2"], "paquete": "p1" o null} o null'
+      : ""
+  }}`;
 }
 
 function leerSalida(contenido: string): Record<string, unknown> {
@@ -282,10 +348,11 @@ Deno.serve(async (req) => {
 
   const tools = herramientas(rol);
   const conDatos = tools.length > 0;
+  const directorio = ["pasajero", "recolector", "admin"].includes(rol) ? leerDirectorio(ctx) : null;
 
   // deno-lint-ignore no-explicit-any
   const mensajes: any[] = [
-    { role: "system", content: sistema({ rol, nombre: String(ctx?.nombre || "").slice(0, 40), ctx, cupo, conDatos }) },
+    { role: "system", content: sistema({ rol, nombre: String(ctx?.nombre || "").slice(0, 40), ctx, cupo, conDatos, directorio }) },
     ...historial,
   ];
 
@@ -361,6 +428,36 @@ Deno.serve(async (req) => {
   const paso = conPaso && pasosIds.includes(String(salida.paso)) ? String(salida.paso) : null;
   if (conPaso && !paso) efecto = null;
 
+  // Directorio: ids cortos → reales.
+  let ir: Record<string, unknown> | null = null;
+  let opciones: Record<string, unknown> | null = null;
+  if (directorio) {
+    const real = (lista: ItemDir[], v: unknown) => {
+      const s2 = String(v ?? "").trim().toLowerCase();
+      return (lista.find((x) => x.a === s2) || lista.find((x) => x.id === String(v ?? "")))?.id || "";
+    };
+    const si = salida.ir as Record<string, unknown> | undefined;
+    if (si && typeof si === "object") {
+      const radar = rol === "pasajero" ? String(si.radar ?? "").trim().slice(0, 80) : "";
+      const k = real(directorio.conductores, si.conductor);
+      const p = real(directorio.paquetes, si.paquete);
+      if (radar) ir = { radar };
+      else if (k) ir = { conductor: k, ...(p ? { paquete: p } : {}), ...(rol === "admin" && (si.recargar || p) ? { recargar: true } : {}) };
+    }
+    const so = salida.opciones as Record<string, unknown> | undefined;
+    if (!ir && so && typeof so === "object") {
+      const ks = [...new Set((Array.isArray(so.conductores) ? so.conductores : []).map((v) => real(directorio.conductores, v)).filter(Boolean))].slice(0, 12);
+      const p = real(directorio.paquetes, so.paquete);
+      if (ks.length)
+        opciones = {
+          texto: String(so.texto ?? "Elige uno").slice(0, 120),
+          conductores: ks,
+          ...(p ? { paquete: p } : {}),
+          ...(rol === "admin" && (so.recargar || p) ? { recargar: true } : {}),
+        };
+    }
+  }
+
   // Se cuenta con los tokens reales que cobró DeepSeek (todas las vueltas).
   const { data: consultas } = await admin.rpc("taxi_donpeje_ia_anotar", {
     p_usuario: uid,
@@ -383,6 +480,8 @@ Deno.serve(async (req) => {
     accion: ACCIONES.includes(String(salida.accion)) ? salida.accion : null,
     efecto,
     paso,
+    ...(ir ? { ir } : {}),
+    ...(opciones ? { opciones } : {}),
     invitar_mejora: !!salida.invitar_mejora && !!cupo.mejorar,
     mejorar: cupo.mejorar ?? null,
     uso: {

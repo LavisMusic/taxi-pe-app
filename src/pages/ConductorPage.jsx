@@ -69,6 +69,7 @@ import logo from "../assets/logo.webp";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
 import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
+import { normalizar } from "../lib/donPejeTaxi";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import TextoMaquina from "../components/TextoMaquina";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
@@ -425,6 +426,84 @@ export default function ConductorPage() {
     if (setError) {
       setToggleError(setError.code === "22023" ? setError.message : "No se pudo actualizar tu estado. Intenta de nuevo.");
     }
+  };
+
+  /* ---- Don Peje (conductor): "ponme activo" / "me voy a descansar" (con
+     su Ok, como si tocara el interruptor), "pásame a delivery", encender o
+     apagar el delivery (con Ok) y "¿cuánto gané hoy?". "Cierra mi turno"
+     abre el cierre (lo hace la guía); el cierre lo confirma él. ---- */
+  const resolverLocalDP = (dicho) => {
+    if (!conductor) return null;
+    const t = normalizar(dicho);
+    if (/\bcuanto\b/.test(t) && /\b(gane|ganado|llevo|hice|hecho|ganancia|gano)\b/.test(t) && /\bhoy\b/.test(t) && ganadoHoy != null) {
+      const falta = metaDiaria ? metaDiaria - ganadoHoy : null;
+      return {
+        texto:
+          `Hoy llevas ${formatSoles(ganadoHoy)}.` +
+          (metaDiaria ? (falta > 0 ? ` Te faltan ${formatSoles(falta)} para tu meta del día 💪` : " ¡Ya cumpliste tu meta! 🎉") : ""),
+        accion: "asentir",
+        emocion: "feliz",
+      };
+    }
+    const delivery = /\b(delivery|reparto|repartos|pedidos)\b/.test(t);
+    const viajes = /\b(viajes|pasajeros)\b/.test(t);
+    const encender = /\b(activa|activame|enciende|prende|prendeme|habilita)\b/.test(t);
+    const apagar = /\b(apaga|apagame|desactiva|desactivame|quita|quitame)\b/.test(t);
+    if (delivery && (encender || apagar)) {
+      const quiere = encender && !apagar;
+      if (!!conductor.modo_delivery === quiere)
+        return { texto: quiere ? "Tu modo delivery ya está encendido ✅" : "Tu modo delivery ya está apagado.", accion: "asentir" };
+      if (!quiere && (enCarrera || repartiendo))
+        return { texto: "En pleno viaje o reparto no se puede apagar el delivery.", accion: "negar" };
+      return {
+        texto: quiere ? "¿Enciendo tu modo delivery para que te lleguen pedidos de las tiendas?" : "¿Apago tu modo delivery?",
+        accion: "asentir",
+        confirmar: {
+          etiqueta: quiere ? "Encender delivery" : "Apagar delivery",
+          alConfirmar: () => {
+            setPanel("delivery");
+            handleToggleDelivery();
+          },
+        },
+      };
+    }
+    if ((delivery || viajes) && /\b(pasame|cambiame|cambia|ir|vamos|abre|muestrame|ver|panel|ponme)\b/.test(t)) {
+      const p = delivery ? "delivery" : "viajes";
+      if (repartiendo && p === "viajes") return { texto: "Mientras repartes, tu pantalla queda en Delivery 🛵", accion: "negar" };
+      return {
+        texto: p === "delivery" ? "¡Listo! Te paso a Delivery 🛵" : "¡Listo! Te paso a Viajes 🚕",
+        accion: "senalar",
+        emocion: "feliz",
+        hacer: () => setPanel(p),
+      };
+    }
+    const activar =
+      /\b(ponme|pasame a|quiero estar|cambiame a|estoy)\s+(activo|libre|disponible)\b/.test(t) ||
+      /\b(activame|conectame)\b/.test(t) ||
+      /\b(empiezo|empezar|arranco|arrancar) (a trabajar|mi turno|el turno)\b/.test(t);
+    const descansar =
+      /\b(descansar|descanso|desconectame|desactivame)\b/.test(t) ||
+      /\b(ponme|pasame a|quiero estar|cambiame a)\s+(ocupado|inactivo|descansando|no disponible)\b/.test(t);
+    if (!activar && !descansar) return null;
+    const quiere = activar && !descansar;
+    if (enCarrera || repartiendo) return { texto: "Estás en plena carrera o reparto: al terminar cambias tu estado.", accion: "negar" };
+    if (estadoActivo === quiere)
+      return { texto: quiere ? "Ya estás Activo ✅: los pasajeros te ven." : "Ya estás en descanso 😴", accion: "asentir" };
+    const boton = document.querySelector(".tz-estado-toggle");
+    if (boton?.disabled)
+      return { texto: `Ahora no puedo cambiarte: ${(boton.getAttribute("aria-label") || "tu interruptor está bloqueado").toLowerCase()}.`, accion: "negar" };
+    return {
+      texto: quiere ? "¿Te pongo Activo para que los pasajeros te vean?" : "¿Te pongo en descanso? Los pasajeros dejarán de verte.",
+      accion: "asentir",
+      confirmar: {
+        etiqueta: quiere ? "Ponerme activo" : "Descansar",
+        // Como si tocara el interruptor (solo si sigue en el otro estado).
+        alConfirmar: () => {
+          const b = document.querySelector(".tz-estado-toggle");
+          if (b && !b.disabled && (b.dataset.estado === ESTADO_CONDUCTOR_ACTIVO) !== quiere) b.click();
+        },
+      },
+    };
   };
 
   return (
@@ -859,7 +938,12 @@ export default function ConductorPage() {
 
       {/* Don Peje: guía del conductor (espera a la bienvenida y a la membresía). */}
       {conductor && (
-        <GuiaDonPeje rol="conductor" nombre={usuario?.nombre || conductor?.nombre} pausada={mostrarBienvenida || mostrarMembresiaActivada} />
+        <GuiaDonPeje
+          rol="conductor"
+          nombre={usuario?.nombre || conductor?.nombre}
+          pausada={mostrarBienvenida || mostrarMembresiaActivada}
+          resolverLocal={resolverLocalDP}
+        />
       )}
       {/* Pie de página del turno — fuera del cubo: no gira al deslizar. */}
       {conductor && (

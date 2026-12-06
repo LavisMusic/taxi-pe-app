@@ -44,7 +44,11 @@ import SaldoGemas from "../components/SaldoGemas";
 import { useMisGemas } from "../hooks/useMisGemas";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
-import GuiaDonPeje from "../components/mascota/GuiaDonPeje";
+import { useNavigate } from "react-router-dom";
+import GuiaDonPeje, { EVENTO_DECIR_DONPEJE } from "../components/mascota/GuiaDonPeje";
+import EscenaOpcionesDonPeje from "../components/EscenaOpcionesDonPeje";
+import ReputacionDe from "../components/ReputacionDe";
+import { buscarConductores, extraerDestino, listaParaIA, normalizar } from "../lib/donPejeTaxi";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import BotonMensajes from "../components/mensajes/BotonMensajes";
 import CalificacionesViaje from "../components/CalificacionesViaje";
@@ -167,6 +171,10 @@ export default function HomePage() {
   // sesión) — siempre con la forma { lat, lon, nombre }.
   const [destinoSeleccionado, setDestinoSeleccionado] = useState(null);
   const [radarOpen, setRadarOpen] = useState(false);
+  // Don Peje: el destino que dijo (se escribe en el buscador del radar) y
+  // las tarjetas de conductores que muestra para elegir.
+  const [buscarRadar, setBuscarRadar] = useState("");
+  const [opcionesDP, setOpcionesDP] = useState(null); // { texto, ids }
   // Toast temporal para el bloqueo de "sin destino" — desaparece solo.
   const [avisoDestino, setAvisoDestino] = useState("");
 
@@ -269,6 +277,140 @@ export default function HomePage() {
       return;
     }
     setRadarOpen(true);
+  };
+
+  // Elegir el taxi (en el mapa del radar o en las tarjetas de Don Peje).
+  const elegirConductorRadar = (c) => {
+    // Antes esto no hacía NADA visible si la sesión activa no
+    // era de pasajero (ni toast ni consola) — quien probaba el
+    // Radar sin sesión de pasajero tocaba el vehículo y no
+    // pasaba nada, sin ninguna pista de por qué.
+    if (!esPasajero) {
+      setAvisoDestino("⚠️ Inicia sesión como pasajero para contactar a un conductor.");
+      setTimeout(() => setAvisoDestino(""), 3500);
+      return;
+    }
+    // Anti-Spam de Asientos: RadarGlobal.jsx ya saca del mapa a
+    // cualquier auto sin lugar (no se lo puede ni clickear), pero
+    // esto revalida en el punto exacto donde se manda la
+    // petición — mismo criterio que `puedeRecogerPasajero` en
+    // ChatWindow.jsx (el botón ya viene disabled, pero el click
+    // también se re-chequea) — por si el auto se llenó justo en
+    // el instante entre que se pintó el marcador y se tocó.
+    const totales = c.asientos_totales ?? 4;
+    const ocupados = c.asientos_ocupados ?? 0;
+    if (ocupados >= totales) {
+      setAvisoDestino("⚠️ Este vehículo ya no tiene asientos disponibles — elige otro en el Radar.");
+      setTimeout(() => setAvisoDestino(""), 3500);
+      return;
+    }
+    setRadarOpen(false);
+    abrirChat(c.id, { auto: true });
+  };
+
+  /* ---- Don Peje (pasajero): "busca un taxi hacia la Plaza de Armas" abre
+     el radar con eso escrito (él elige la dirección); "quiero ir con
+     Carlos" le muestra las tarjetas de los conductores que coinciden. El
+     viaje lo pide él, tocando la tarjeta o el taxi en el mapa. ---- */
+  const navegarDP = useNavigate();
+  const decirDP = (detail) => window.dispatchEvent(new CustomEvent(EVENTO_DECIR_DONPEJE, { detail }));
+  const conductoresDP = useMemo(() => {
+    const deAqui = localidad ? conductores.filter((c) => c.localidad === localidad) : [];
+    return deAqui.length ? deAqui : conductores;
+  }, [conductores, localidad]);
+  const abrirRadarDP = (destino) => {
+    if (!localidad) {
+      setAvisoDestino("⚠️ Selecciona una localidad antes de abrir el Radar");
+      setTimeout(() => setAvisoDestino(""), 3500);
+      return;
+    }
+    setOpcionesDP(null);
+    setRadarOpen(false);
+    setTimeout(() => {
+      if (destino && !conductorAcordadoId) setDestinoSeleccionado(null);
+      setBuscarRadar(destino || "");
+      setRadarOpen(true);
+    }, 0);
+  };
+  const mostrarConductoresDP = (texto, ids) => setOpcionesDP({ texto, ids: ids.slice(0, 12) });
+  const resolverLocalDP = (dicho) => {
+    const t = normalizar(dicho);
+    // "quiero ir con Carlos", "pídele a Carlos", "contacta a Carlos".
+    const m = /\b(?:con|pidele a|pidele al|contacta a|contacta al|contactar a|llama a|escribele a)\s+(.+)$/.exec(t);
+    if (m && /\b(ir|voy|viaje|taxi|carrera|pidele|contacta|contactar|llama|escribele|quiero)\b/.test(t)) {
+      const hay = buscarConductores(conductoresDP, m[1]);
+      if (hay.length)
+        return {
+          texto: hay.length === 1 ? `¡Ahí está ${hay[0].nombre}! Tócalo para pedirle el viaje.` : `Encontré ${hay.length} conductores: elige uno 👇`,
+          accion: "senalar",
+          emocion: "feliz",
+          hacer: () => mostrarConductoresDP(hay.length === 1 ? `${hay[0].nombre}` : "Elige a tu conductor", hay.map((c) => c.id)),
+        };
+    }
+    const destino = extraerDestino(dicho);
+    if (!destino) return null;
+    if (conductorAcordadoId)
+      return { texto: "Ya tienes un viaje acordado 🚕. Termínalo antes de buscar otro destino.", accion: "negar", emocion: "normal" };
+    if (!localidad)
+      return { texto: "Primero elige tu localidad arriba 👆 y luego me dices a dónde vas.", accion: "senalar", emocion: "normal" };
+    return {
+      texto: `¡Vamos! Busco «${destino}» en el radar: toca la dirección correcta y luego elige tu taxi.`,
+      accion: "senalar",
+      emocion: "feliz",
+      hacer: () => abrirRadarDP(destino),
+    };
+  };
+  // Para la IA: los conductores (primero los que nombró) y su destino.
+  const contextoDP = (dicho, antes = []) => ({
+    directorio: {
+      conductores: listaParaIA(conductoresDP, [dicho, ...antes.slice(-2).reverse()], (c) => ({
+        id: c.id,
+        n: c.nombre,
+        d: [c.estado === ESTADO_CONDUCTOR_ACTIVO ? "libre" : "en carrera", c.placa, categorias.find((k) => k.id === c.categoria_id)?.nombre]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+      destino: destinoSeleccionado?.nombre || "",
+      localidad: localidad || "",
+    },
+  });
+  const alDirectorioDP = ({ ir, opciones }) => {
+    if (ir?.radar) abrirRadarDP(String(ir.radar));
+    else if (ir?.conductor) mostrarConductoresDP("Tu conductor", [ir.conductor]);
+    else if (opciones?.conductores?.length) mostrarConductoresDP(opciones.texto || "Elige a tu conductor", opciones.conductores);
+  };
+  const tarjetasDP = !opcionesDP
+    ? []
+    : opcionesDP.ids
+        .map((id) => conductores.find((c) => c.id === id))
+        .filter(Boolean)
+        .map((c) => {
+          const libre = c.estado === ESTADO_CONDUCTOR_ACTIVO && (c.asientos_ocupados ?? 0) < (c.asientos_totales ?? 4);
+          return {
+            id: c.id,
+            titulo: c.nombre,
+            detalle: [libre ? "Libre" : "En carrera", c.placa].filter(Boolean).join(" · "),
+            insignia: <ReputacionDe tipo="conductor" id={c.id} tamano="chico" />,
+            arte: c.foto_url ? <img src={c.foto_url} alt="" draggable="false" /> : <Car size={46} />,
+            boton: !libre ? "Ver su perfil" : destinoSeleccionado ? "Pedirle el viaje" : "Marcar mi destino",
+          };
+        });
+  const elegirOpcionDP = (id) => {
+    const c = conductores.find((x) => x.id === id);
+    setOpcionesDP(null);
+    if (!c) return;
+    const libre = c.estado === ESTADO_CONDUCTOR_ACTIVO && (c.asientos_ocupados ?? 0) < (c.asientos_totales ?? 4);
+    if (!libre) {
+      navegarDP(`/conductores/${c.id}`);
+      return;
+    }
+    if (!destinoSeleccionado) {
+      decirDP({ yo: `Quiero ir con ${c.nombre}`, texto: `Marca tu destino en el radar y luego toca el taxi de ${c.nombre} 🚕`, accion: "senalar" });
+      abrirRadarDP("");
+      return;
+    }
+    decirDP({ yo: `Quiero ir con ${c.nombre}`, texto: `¡Listo! Acuerda el precio con ${c.nombre} en el chat 💬`, accion: "asentir" });
+    elegirConductorRadar(c);
   };
 
   const [loginOpen, setLoginOpen] = useState(false);
@@ -554,7 +696,23 @@ export default function HomePage() {
       {perfilOpen && <PerfilPasajeroModal onClose={() => setPerfilOpen(false)} />}
       {/* Don Peje: guía del pasajero (espera a la bienvenida y al festejo del viaje). */}
       {usuario && esPasajero && (
-        <GuiaDonPeje rol="pasajero" nombre={usuario.nombre} pausada={mostrarBienvenida || viajeFinalizado.festejar} />
+        <GuiaDonPeje
+          rol="pasajero"
+          nombre={usuario.nombre}
+          pausada={mostrarBienvenida || viajeFinalizado.festejar || !!opcionesDP}
+          resolverLocal={resolverLocalDP}
+          contextoExtra={contextoDP}
+          onDirectorio={alDirectorioDP}
+        />
+      )}
+      {opcionesDP && tarjetasDP.length > 0 && (
+        <EscenaOpcionesDonPeje
+          key={opcionesDP.texto + opcionesDP.ids.join()}
+          texto={opcionesDP.texto}
+          opciones={tarjetasDP}
+          onElegir={elegirOpcionDP}
+          onCerrar={() => setOpcionesDP(null)}
+        />
       )}
       {/* Banda con brillo bajo la cabecera, detrás del filtro de localidad
          (igual que la barra de filtros de Caja Tonazo): solo fondo. */}
@@ -768,34 +926,12 @@ export default function HomePage() {
           localidadFiltro={localidad}
           localidades={localidades}
           destino={destinoSeleccionado}
-          onClose={() => setRadarOpen(false)}
-          onSeleccionarConductor={(c) => {
-            // Antes esto no hacía NADA visible si la sesión activa no
-            // era de pasajero (ni toast ni consola) — quien probaba el
-            // Radar sin sesión de pasajero tocaba el vehículo y no
-            // pasaba nada, sin ninguna pista de por qué.
-            if (!esPasajero) {
-              setAvisoDestino("⚠️ Inicia sesión como pasajero para contactar a un conductor.");
-              setTimeout(() => setAvisoDestino(""), 3500);
-              return;
-            }
-            // Anti-Spam de Asientos: RadarGlobal.jsx ya saca del mapa a
-            // cualquier auto sin lugar (no se lo puede ni clickear), pero
-            // esto revalida en el punto exacto donde se manda la
-            // petición — mismo criterio que `puedeRecogerPasajero` en
-            // ChatWindow.jsx (el botón ya viene disabled, pero el click
-            // también se re-chequea) — por si el auto se llenó justo en
-            // el instante entre que se pintó el marcador y se tocó.
-            const totales = c.asientos_totales ?? 4;
-            const ocupados = c.asientos_ocupados ?? 0;
-            if (ocupados >= totales) {
-              setAvisoDestino("⚠️ Este vehículo ya no tiene asientos disponibles — elige otro en el Radar.");
-              setTimeout(() => setAvisoDestino(""), 3500);
-              return;
-            }
+          buscarInicial={buscarRadar}
+          onClose={() => {
             setRadarOpen(false);
-            abrirChat(c.id, { auto: true });
+            setBuscarRadar("");
           }}
+          onSeleccionarConductor={elegirConductorRadar}
           // Elegir Destino (RadarGlobal.jsx) — llega desde el buscador de
           // direcciones O el pin manual, las dos formas conviven ahí
           // adentro; acá da igual cuál fue, siempre {lat, lon, nombre}.

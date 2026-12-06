@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X, BarChart3 } from "lucide-react";
+import { LogOut, UserPlus, Wallet, Receipt, CreditCard, CalendarClock, Loader2, X, BarChart3, Car } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
@@ -40,7 +40,10 @@ import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
-import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
+import GuiaDonPeje, { EVENTO_DECIR_DONPEJE, EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
+import EscenaOpcionesDonPeje from "../components/EscenaOpcionesDonPeje";
+import { buscarConductores, digitosDe, listaParaIA, normalizar, paqueteEnTexto } from "../lib/donPejeTaxi";
+import { TIPO_ITEM_MEMBRESIA } from "../lib/taxiEnums";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import BotonMensajes from "../components/mensajes/BotonMensajes";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
@@ -185,6 +188,10 @@ export default function RecolectorPage() {
   // Desplegable de venta registrada (imprimir / resumen / boleta / copiar).
   const [ventaPanel, setVentaPanel] = useState(null);
   const [autorecargaOpen, setAutorecargaOpen] = useState(false);
+  // Don Peje: conductor + membresía elegidos en la recarga rápida, y las
+  // tarjetas cuando varios conductores coinciden.
+  const [preseleccionDP, setPreseleccionDP] = useState(null);
+  const [opcionesDP, setOpcionesDP] = useState(null); // { texto, ids, paquete }
   // Dashboard (fase 11): "Mejorar membresía" vuelve acá y abre la recarga.
   const irA = useNavigate();
   const ubicacion = useLocation();
@@ -261,6 +268,97 @@ export default function RecolectorPage() {
     : null;
 
   const loading = ventasLoading || conductoresLoading;
+
+  /* ---- Don Peje (recolector): "recárgale la Básica a Juan Pérez" deja
+     elegidos al conductor y la membresía en la recarga rápida; si varios
+     coinciden, tarjetas para elegir. Cobrar y registrar lo hace él. ---- */
+  const decirDP = (detail) => window.dispatchEvent(new CustomEvent(EVENTO_DECIR_DONPEJE, { detail }));
+  const membresiasDP = paquetes.filter((p) => p.tipo_item === TIPO_ITEM_MEMBRESIA && p.activo !== false);
+  const planDe = (c) => paquetes.find((p) => String(p.id) === String(c.membresia_paquete_id))?.nombre || "";
+  const prepararRecargaDP = (c, paq) => {
+    setOpcionesDP(null);
+    setPreseleccionDP({ conductorId: c.id, paqueteId: paq?.id ?? null, n: Date.now() });
+    setTimeout(() => document.querySelector(".tz-main form.tz-payment-modal")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+  };
+  const textoListo = (c, paq) =>
+    paq
+      ? `Listo: ${c.nombre} con la ${paq.nombre}. Elige cómo te paga y registra la recarga 👇`
+      : `Listo: ${c.nombre}. Elige la membresía y cómo te paga 👇`;
+  const resolverLocalDP = (dicho) => {
+    const t = normalizar(dicho);
+    if (/\b(mi saldo|mi cupo)\b/.test(t) && /\b(recarg\w*|comprar|subir|aumentar|renovar)\b/.test(t))
+      return { texto: "Te abro la recarga de tu saldo 💳", accion: "senalar", emocion: "feliz", hacer: () => setAutorecargaOpen(true) };
+    if (!/\b(recarg\w*|renuev\w*|renovar|vende\w*|venderle)\b/.test(t)) return null;
+    const paq = paqueteEnTexto(membresiasDP, dicho);
+    const dni = (String(dicho).match(/\b\d{8}\b/) || [])[0];
+    if (dni)
+      return {
+        texto: "Busco ese DNI… 🔎",
+        accion: "asentir",
+        hacer: async () => {
+          const { data } = await supabase.rpc("taxi_conductor_por_dni", { p_dni: dni });
+          const c = conductores.find((x) => x.id === data);
+          if (!c) decirDP({ texto: "No encontré a ningún conductor con ese DNI 🤔", accion: "negar", emocion: "triste" });
+          else {
+            prepararRecargaDP(c, paq);
+            decirDP({ texto: textoListo(c, paq), accion: "senalar" });
+          }
+        },
+      };
+    if (digitosDe(dicho).some((d) => d.length >= 9))
+      return { texto: "Los teléfonos de los conductores no los veo 🔒. Dime su nombre, su placa o su DNI.", accion: "negar", emocion: "normal" };
+    const hay = buscarConductores(conductores, dicho, { quitar: paq ? [paq.nombre] : [] });
+    if (!hay.length) return null;
+    if (hay.length === 1)
+      return { texto: textoListo(hay[0], paq), accion: "senalar", emocion: "feliz", hacer: () => prepararRecargaDP(hay[0], paq) };
+    return {
+      texto: `Hay ${hay.length} conductores con ese nombre: elige uno 👇`,
+      accion: "senalar",
+      emocion: "feliz",
+      hacer: () => setOpcionesDP({ texto: "¿A cuál le recargas?", ids: hay.slice(0, 12).map((c) => c.id), paquete: paq?.id ?? null }),
+    };
+  };
+  // Para la IA: los conductores (primero los que nombró) y las membresías.
+  const contextoDP = (dicho, antes = []) => ({
+    directorio: {
+      conductores: listaParaIA(conductores, [dicho, ...antes.slice(-2).reverse()], (c) => ({
+        id: c.id,
+        n: c.nombre,
+        d: [c.placa, planDe(c), c.vencimiento_suscripcion ? `vence ${formatDate(c.vencimiento_suscripcion)}` : "sin membresía"]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+      paquetes: membresiasDP.map((p) => ({ id: p.id, n: p.nombre, d: `${formatSoles(p.precio)}${p.dias_membresia ? ` · ${p.dias_membresia} días` : ""}` })),
+    },
+  });
+  const alDirectorioDP = ({ ir, opciones }) => {
+    const paqDe = (id) => membresiasDP.find((p) => String(p.id) === String(id)) || null;
+    const ids = ir?.conductor ? [ir.conductor] : opciones?.conductores || [];
+    const paq = paqDe(ir?.paquete ?? opciones?.paquete);
+    const lista = ids.map((id) => conductores.find((c) => c.id === id)).filter(Boolean);
+    if (lista.length === 1) prepararRecargaDP(lista[0], paq);
+    else if (lista.length > 1) setOpcionesDP({ texto: opciones?.texto || "¿A cuál le recargas?", ids: lista.slice(0, 12).map((c) => c.id), paquete: paq?.id ?? null });
+  };
+  const tarjetasDP = !opcionesDP
+    ? []
+    : opcionesDP.ids
+        .map((id) => conductores.find((c) => c.id === id))
+        .filter(Boolean)
+        .map((c) => ({
+          id: c.id,
+          titulo: c.nombre,
+          detalle: [c.placa, planDe(c)].filter(Boolean).join(" · "),
+          arte: c.foto_url ? <img src={c.foto_url} alt="" draggable="false" /> : <Car size={46} />,
+          boton: "Recargar",
+        }));
+  const elegirOpcionDP = (id) => {
+    const c = conductores.find((x) => x.id === id);
+    const paq = membresiasDP.find((p) => String(p.id) === String(opcionesDP?.paquete)) || null;
+    setOpcionesDP(null);
+    if (!c) return;
+    prepararRecargaDP(c, paq);
+    decirDP({ yo: `A ${c.nombre}`, texto: textoListo(c, paq), accion: "senalar" });
+  };
 
   return (
     <div className="tz-root">
@@ -424,6 +522,7 @@ export default function RecolectorPage() {
               error={error}
               paquetes={paquetes}
               glowPaquetes={glowPaquetes}
+              preseleccion={preseleccionDP}
               onVentaRegistrada={({ venta, destinatario, montoRecibido }) =>
                 setVentaPanel(
                   ventaParaPanel(venta, destinatario, { cajero: usuario?.nombre || "Recolector", montoRecibido })
@@ -435,13 +534,31 @@ export default function RecolectorPage() {
       </main>
 
       {/* Don Peje: guía del recolector (espera a la bienvenida). */}
-      {usuario && <GuiaDonPeje rol="recolector" nombre={usuario.nombre} pausada={mostrarBienvenida} />}
+      {usuario && (
+        <GuiaDonPeje
+          rol="recolector"
+          nombre={usuario.nombre}
+          pausada={mostrarBienvenida || !!opcionesDP}
+          resolverLocal={resolverLocalDP}
+          contextoExtra={contextoDP}
+          onDirectorio={alDirectorioDP}
+        />
+      )}
+      {opcionesDP && tarjetasDP.length > 0 && (
+        <EscenaOpcionesDonPeje
+          key={opcionesDP.texto + opcionesDP.ids.join()}
+          texto={opcionesDP.texto}
+          opciones={tarjetasDP}
+          onElegir={elegirOpcionDP}
+          onCerrar={() => setOpcionesDP(null)}
+        />
+      )}
       <footer className="tz-page-footer">
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
           Cerrar Caja
         </button>
-        <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => setHistorialOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-misventas" data-guia="reco-historial" onClick={() => setHistorialOpen(true)}>
           <Receipt size={18} />
           Historial de Ventas
         </button>
@@ -449,7 +566,7 @@ export default function RecolectorPage() {
           <Wallet size={18} />
           Recargar
         </button>
-        <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => irA("/recolector/dashboard")}>
+        <button className="tz-footer-btn tz-footer-btn-misventas" data-guia="reco-dashboard" onClick={() => irA("/recolector/dashboard")}>
           <BarChart3 size={18} />
           Dashboard
         </button>

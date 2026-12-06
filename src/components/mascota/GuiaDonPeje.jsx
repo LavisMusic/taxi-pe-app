@@ -1062,7 +1062,10 @@ export default function GuiaDonPeje({
   const pantallaLocal = (dicho) => {
     const t = normalizar(dicho);
     if (!t || t.split(" ").length > 8) return null;
-    if (!/\b(llevame|lleva|llevar|ir|vamos|abre|abreme|abrir|muestrame|mostrar|ensename|ver|veo|donde)\b/.test(t)) return null;
+    if (
+      !/\b(llevame|lleva|llevar|ir|vamos|abre|abreme|abrir|muestrame|mostrar|ensename|ver|veo|donde|registra|registrar|registrame|cierra|cerrar|cierrame|configura|configurar|revisa|revisar|entra|entrar)\b/.test(t)
+    )
+      return null;
     const p = pasosRol.find((x) => (x.claves || []).some((c) => t.includes(c)));
     if (!p) return null;
     return { texto: `¡Vamos! Te llevo a ${p.nombre || "esa pantalla"}.`, accion: "senalar", emocion: "feliz", efecto: "abrir", paso: p.id };
