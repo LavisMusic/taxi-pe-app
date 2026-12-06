@@ -16,6 +16,7 @@ import { formatMinutos, useEstadisticasConductor } from "../hooks/useTurnoConduc
 import { downloadXLSX } from "../lib/xlsxExport";
 import { sugerirMembresia } from "../lib/mejoraMembresia";
 import PreguntaDonPeje from "../components/PreguntaDonPeje";
+import GuiaDonPeje, { EVENTO_CHAT_DONPEJE, EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 
 /* Fase 11 — dashboard personal: /conductor/dashboard y /recolector/dashboard.
    Mismo aspecto que el de los negocios (Caja). Lo que se ve depende de la
@@ -79,7 +80,8 @@ function useMembresias(rol) {
     const cols = "id, nombre, precio, dias_membresia, tipo_item, activo, orden";
     supabase
       .from(tabla)
-      .select(`${cols}, dashboard`)
+      .select(`${cols}, dashboard, donpeje_tokens`)
+      .then((r) => (r.error ? supabase.from(tabla).select(`${cols}, dashboard`) : r))
       .then(({ data, error }) => (error ? supabase.from(tabla).select(cols) : { data }))
       .then(({ data }) => vigente && setLista(data || []));
     supabase.rpc("taxi_mi_dashboard", { p_rol: rol }).then(({ data }) => vigente && setActualId(data?.paquete_id || null));
@@ -182,6 +184,12 @@ export default function MiDashboardPage({ rol = "conductor" }) {
     if (!s) return;
     navigate(`/${rol}`, { state: { mejorar: true, paqueteId: s.id, motivo: TITULO_REQ[req] || "" } });
   };
+  // "Mejorar membresía" desde el chat de Don Peje.
+  useEffect(() => {
+    const f = () => mejorar("donpeje");
+    window.addEventListener(EVENTO_MEJORAR_DONPEJE, f);
+    return () => window.removeEventListener(EVENTO_MEJORAR_DONPEJE, f);
+  });
   const [periodo, setPeriodo] = useState("mes");
   const [rangoDesde, setRangoDesde] = useState(null);
   const [rangoHasta, setRangoHasta] = useState(null);
@@ -343,9 +351,12 @@ export default function MiDashboardPage({ rol = "conductor" }) {
                 </button>
               </div>
             </div>
-            {/* Fase 12: cupo de preguntas a Don Peje (la IA llega en otra fase). */}
+            {/* Don Peje (IA, 20261227100000): tokens del mes de su membresía; abre su chat. */}
             <PreguntaDonPeje
-              leer={() => supabase.rpc("taxi_donpeje_cupo", { p_rol: rol })}
+              leer={() =>
+                supabase.rpc("donpeje_ia_mi_uso").then(({ data, error: e }) => ({ data: data ? { ...data, periodo: "mes" } : data, error: e }))
+              }
+              onPreguntar={(texto) => window.dispatchEvent(new CustomEvent(EVENTO_CHAT_DONPEJE, { detail: { texto } }))}
               planTexto="membresía"
               sugerido={sugerido("donpeje")}
               onMejorar={() => mejorar("donpeje")}
@@ -430,6 +441,7 @@ export default function MiDashboardPage({ rol = "conductor" }) {
           </section>
         )}
       </main>
+      <GuiaDonPeje rol={rol} nombre="" sinGuia />
     </div>
   );
 }

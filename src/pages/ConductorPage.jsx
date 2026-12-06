@@ -68,7 +68,7 @@ import MetaDiaModal, { gananciaHoy } from "../components/conductor/MetaDiaModal"
 import logo from "../assets/logo.webp";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
-import GuiaDonPeje from "../components/mascota/GuiaDonPeje";
+import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import TextoMaquina from "../components/TextoMaquina";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
@@ -310,6 +310,15 @@ export default function ConductorPage() {
     irA(ubicacion.pathname, { replace: true, state: null });
     setModalTurno("recargar");
   }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Mejorar membresía" desde el chat de Don Peje (más tokens de IA).
+  useEffect(() => {
+    const f = () => {
+      setMejoraMembresia({ paqueteId: null, motivo: "Más consultas a Don Peje" });
+      setModalTurno("recargar");
+    };
+    window.addEventListener(EVENTO_MEJORAR_DONPEJE, f);
+    return () => window.removeEventListener(EVENTO_MEJORAR_DONPEJE, f);
+  }, []);
   const turno = useTurnoConductor(conductor?.id);
   // Aviso de las 23:30 (migración 20261105130000): se abre solo "Cerrar
   // turno", con hasta 3 extensiones de 30 min. Nunca a mitad de una carrera

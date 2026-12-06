@@ -21,11 +21,12 @@ export function membresiasMayores(paquetes, actualId) {
 export function sugerirMembresia(paquetes, actualId, requisito = "dashboard") {
   const dash = (p) => (p?.dashboard && typeof p.dashboard === "object" ? p.dashboard : {});
   const actual = (paquetes || []).find((p) => String(p.id) === String(actualId)) || null;
-  // "donpeje": más preguntas al día a Don Peje que la actual.
+  // "donpeje": más tokens al mes de Don Peje (IA) que la actual.
+  const tokens = (p) => Number(p?.donpeje_tokens || 0);
   const cumple = (p) =>
-    !!dash(p).activo &&
-    (requisito === "dashboard" ||
-      (requisito === "donpeje" ? Number(dash(p).donpeje || 0) > Number(dash(actual).donpeje || 0) : (dash(p).modulos || []).includes(requisito)));
+    requisito === "donpeje"
+      ? tokens(p) > tokens(actual)
+      : !!dash(p).activo && (requisito === "dashboard" || (dash(p).modulos || []).includes(requisito));
   const sirven = (paquetes || []).filter((p) => esMembresia(p) && String(p.id) !== String(actualId) && cumple(p));
   if (!sirven.length) return null;
   const orden = (a, b) => Number(a.precio || 0) - Number(b.precio || 0) || (a.orden ?? 0) - (b.orden ?? 0);

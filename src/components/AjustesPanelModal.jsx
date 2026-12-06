@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { SlidersHorizontal, X, Eye, EyeOff, LayoutGrid, Bell, BellOff, Volume2, VolumeX, Clock, ShieldCheck, ShieldAlert, Minus, Plus } from "lucide-react";
 import SeccionMascota from "./mascota/SeccionMascota";
+import SeccionIATaxi from "./SeccionIATaxi";
 import Select from "./Select";
 import { activarPushAdmin } from "../lib/push";
 import { useAjustesPlataforma, guardarAjustesPlataforma } from "../lib/ajustesPlataforma";
@@ -270,6 +271,7 @@ export default function AjustesPanelModal({ ajustes, cambiar, localidades = [], 
 
           <SeccionUmbral />
           <SeccionGracia />
+          <SeccionIATaxi />
 
           <SeccionMascota onRepetir={onClose} />
         </div>

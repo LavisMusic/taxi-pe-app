@@ -35,10 +35,14 @@ export function usePaquetes() {
     // precio = vigente (con el descuento programado); precio_base y descuento_* para mostrar y editar.
     // `destaca` (migración 20261211100000): sin ella, se lee sin esa columna.
     // `dashboard` (20261218100000): sin ella, se lee sin esa columna.
+    // `donpeje_tokens` / `donpeje_nivel` (20261227100000): IA de Don Peje.
     let { data, error: fetchError } = await supabase
       .from("paquetes")
-      .select(`${COLS_PAQUETE}, destaca, dashboard`)
+      .select(`${COLS_PAQUETE}, destaca, dashboard, donpeje_tokens, donpeje_nivel`)
       .order("orden", { ascending: true });
+    if (fetchError && /donpeje/.test(fetchError.message || "")) {
+      ({ data, error: fetchError } = await supabase.from("paquetes").select(`${COLS_PAQUETE}, destaca, dashboard`).order("orden", { ascending: true }));
+    }
     if (fetchError && /dashboard/.test(fetchError.message || "")) {
       ({ data, error: fetchError } = await supabase.from("paquetes").select(`${COLS_PAQUETE}, destaca`).order("orden", { ascending: true }));
     }
