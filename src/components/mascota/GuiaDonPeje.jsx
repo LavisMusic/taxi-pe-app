@@ -1297,9 +1297,16 @@ export default function GuiaDonPeje({
       { de: "yo", texto: dicho || "" },
     ];
     try {
-      const { data, error } = await supabase.functions.invoke("donpeje-ia", {
-        body: { mensajes, imagen: imagen || null, voz: !!voz, contexto: contextoIA(dicho) },
-      });
+      const body = { mensajes, imagen: imagen || null, voz: !!voz, contexto: contextoIA(dicho) };
+      let { data, error } = await supabase.functions.invoke("donpeje-ia", { body });
+      // 401: la sesión venció. Se renueva una vez y se vuelve a intentar; si
+      // no se puede, se lo dice (en vez de "se me cruzaron los cables").
+      if (error?.context?.status === 401) {
+        const { error: errSesion } = await supabase.auth.refreshSession();
+        if (!errSesion) ({ data, error } = await supabase.functions.invoke("donpeje-ia", { body }));
+        if (errSesion || error?.context?.status === 401)
+          return { texto: "Tu sesión se venció 🔒 Cierra sesión y vuelve a entrar para que pueda pensar contigo.", emocion: "triste", accion: "negar" };
+      }
       if (error || !data) return { fallo: true };
       if (data.fuera === "cupo") {
         setIa((a) => a && { ...a, restantes: 0 });
@@ -1452,6 +1459,9 @@ export default function GuiaDonPeje({
       setPensando(false);
       anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
       // Algo que hacer fuera del chat (una tienda, opciones, aprobar la guía).
+      // Una tarea pedida en plena guía (vender, cobrar…): la guía se pausa
+      // (vuelve con «Ver la guía») para que su globo no diga «Seguir».
+      if (r.hacer && modo === "guia") setModo("charla");
       if (r.hacer || r.confirmar) {
         setTimeout(() => {
           cerrarChatRef.current?.();
@@ -1505,6 +1515,7 @@ export default function GuiaDonPeje({
     const deIA = !!r;
     if (!r) r = interpretar(dicho);
     r = conOkGuia(r);
+    if (r.hacer && modo === "guia" && !r.efecto) setModo("charla");
     if (r.efecto === "siguiente" || r.efecto === "guia" || r.efecto === "paso") {
       if (deIA) anotar({ de: "peje", texto: r.texto, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
       hacerEfecto(r.efecto, r.paso);
@@ -1551,6 +1562,8 @@ export default function GuiaDonPeje({
     anotar({ de: "peje", texto });
     if (chatAbiertoRef.current) return;
     const dormido = modo === "dormido";
+    // Lo que avisa la app (lo agregado a la venta…) no es un paso de la guía.
+    if (modo === "guia") setModo("charla");
     if (dormido) {
       motor.current?.hacer("despertar");
       guardar({ dormido: false });
