@@ -14,3 +14,7 @@ verify_jwt = false
 # justo ANTES de tener sesión (ver la migración 20261010100000).
 [functions.taxi-sesion]
 verify_jwt = false
+
+# IA de Don Peje (DeepSeek): verifica la sesión dentro de la función.
+[functions.donpeje-ia]
+verify_jwt = false

@@ -7,6 +7,7 @@ import PestanasPildora from "../PestanasPildora";
 import CampoDescuento, { aFechaLocal, aIso, validarDescuento } from "../CampoDescuento";
 import { descuentoVigente } from "../TarjetasPlanes";
 import ConfigDashboard, { MODULOS_CONDUCTOR, MODULOS_RECOLECTOR, limpiarDashboard, resumenDashboard } from "../ConfigDashboard";
+import ConfigDonPejePlan, { textoTokensIA } from "../ConfigDonPejePlan";
 
 // Solo membresías (los créditos ya no existen). Las de recolectores
 // (`conCupo`) llevan además el cupo de conductores que pueden atender en su
@@ -27,6 +28,8 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
   const [destaca, setDestaca] = useState(!!initial?.destaca);
   // Dashboard que da la membresía del conductor (20261218100000).
   const [dashboard, setDashboard] = useState(() => limpiarDashboard(initial?.dashboard));
+  // Don Peje (IA, 20261227100000): tokens al mes y nivel de respuesta.
+  const [ia, setIa] = useState({ tokens: Number(initial?.donpeje_tokens || 0), nivel: initial?.donpeje_nivel || "breve" });
   const [error, setError] = useState("");
 
   const handleGuardar = () => {
@@ -67,6 +70,10 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
       // Solo si la base ya tiene la columna (vino al leer) o se encendió.
       ...(!conCupo && (initial?.destaca !== undefined || destaca) ? { destaca } : {}),
       ...(initial?.dashboard !== undefined || dashboard.activo ? { dashboard } : {}),
+      // Solo si la base ya tiene las columnas (vinieron al leer) o se puso algo.
+      ...(initial?.donpeje_tokens !== undefined || ia.tokens > 0 || ia.nivel !== "breve"
+        ? { donpeje_tokens: Math.max(0, Math.round(ia.tokens)), donpeje_nivel: ia.nivel }
+        : {}),
       descripcion: descripcion.trim(),
     });
   };
@@ -131,7 +138,10 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
         onCambiar={setDashboard}
         modulos={conCupo ? MODULOS_RECOLECTOR : MODULOS_CONDUCTOR}
         base={conCupo ? "Resumen y cobros" : "Resumen y viajes"}
+        conDonPeje={false}
       />
+
+      <ConfigDonPejePlan tokens={ia.tokens} nivel={ia.nivel} onCambiar={setIa} para={conCupo ? "recolector" : "conductor"} />
 
       <label className="tz-field-label">Descripción (opcional)</label>
       <input type="text" className="tz-text-input" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
@@ -208,7 +218,8 @@ function PaqueteRow({ paquete, onActualizar, onEliminar, conCupo = false }) {
           {`${paquete.dias_membresia} días`}
           {conCupo && paquete.cupo_conductores ? ` · ${paquete.cupo_conductores} conductores` : ""}
           {!conCupo && paquete.destaca ? " · ★ destacado" : ""}
-          {paquete.dashboard ? ` · ${resumenDashboard(paquete.dashboard, conCupo ? MODULOS_RECOLECTOR : MODULOS_CONDUCTOR)}` : ""}
+          {paquete.dashboard ? ` · ${resumenDashboard(paquete.dashboard, conCupo ? MODULOS_RECOLECTOR : MODULOS_CONDUCTOR, false)}` : ""}
+          {Number(paquete.donpeje_tokens || 0) > 0 ? ` · Don Peje ${textoTokensIA(paquete.donpeje_tokens, paquete.donpeje_nivel)}` : ""}
         </span>
         <ChipDescuento item={paquete} />
       </span>

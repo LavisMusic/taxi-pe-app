@@ -40,7 +40,7 @@ import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
-import GuiaDonPeje from "../components/mascota/GuiaDonPeje";
+import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import BotonMensajes from "../components/mensajes/BotonMensajes";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
@@ -195,6 +195,15 @@ export default function RecolectorPage() {
     irA(ubicacion.pathname, { replace: true, state: null });
     setAutorecargaOpen(true);
   }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Mejorar membresía" desde el chat de Don Peje (más tokens de IA).
+  useEffect(() => {
+    const f = () => {
+      setMejoraMembresia({ paqueteId: null, motivo: "Más consultas a Don Peje" });
+      setAutorecargaOpen(true);
+    };
+    window.addEventListener(EVENTO_MEJORAR_DONPEJE, f);
+    return () => window.removeEventListener(EVENTO_MEJORAR_DONPEJE, f);
+  }, []);
 
   // Turno de caja (en la base, ver useTurnoCaja): empieza al cerrar el
   // anterior y debe cerrarse a las 00:00 (hora de Perú). Si ya venció, el
