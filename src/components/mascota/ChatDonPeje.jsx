@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles } from "lucide-react";
+import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles, Rocket, ShieldCheck } from "lucide-react";
 import PuntosEscribiendo from "../PuntosEscribiendo";
 import CamaraFoto from "../chat/CamaraFoto";
 
@@ -51,6 +51,8 @@ export default function ChatDonPeje({
   motor,
   onBorrar,
   sonido,
+  sinOk = null, // null: sin acciones (no se muestra el ajuste)
+  onSinOk = null,
   onSonido,
   escucha,
   ia = null, // uso de la IA del mes (donpeje_ia_mi_uso) o null
@@ -58,6 +60,12 @@ export default function ChatDonPeje({
   registrarCerrar,
 }) {
   const iaConectada = !!ia?.activa;
+  // Su plan o membresía no trae consultas (la IA sí está prendida).
+  const sinConsultas = !!ia?.ia_global && !iaConectada;
+  const mejorar = (destino) => {
+    window.dispatchEvent(new CustomEvent("tz-donpeje-mejorar", { detail: { destino } }));
+    cerrar();
+  };
   const [vista, setVista] = useState("chat"); // 'chat' | 'detalles'
   const [saliendo, setSaliendo] = useState(false);
   const [texto, setTexto] = useState("");
@@ -211,6 +219,11 @@ export default function ChatDonPeje({
                     <div key={m.id} className={`tz-dlv-bubble ${m.de === "yo" ? "tz-dlv-bubble-mine" : "tz-dp-burbuja"} tz-dp-entra`}>
                       {m.imagen && <img className="tz-dp-chat-foto" src={m.imagen} alt="Foto enviada" />}
                       {m.texto && <p>{m.texto}</p>}
+                      {m.de !== "yo" && (m.mejorar === "plan" || m.mejorar === "membresia") && (
+                        <button type="button" className="tz-dp-mejorar" onClick={() => mejorar(m.mejorar)}>
+                          <Rocket size={14} /> {m.mejorar === "plan" ? "Mejorar plan" : "Mejorar membresía"}
+                        </button>
+                      )}
                       <span className="tz-dlv-bubble-time">
                         {m.via === "voz" && <Mic size={11} />} {hora(m.t)}
                       </span>
@@ -304,11 +317,15 @@ export default function ChatDonPeje({
                 <div className="tz-dp-ia">
                   <Sparkles size={18} />
                   <span>
-                    <strong>{iaConectada ? "IA conectada" : ia ? "IA apagada por ahora" : "IA todavía no conectada"}</strong>
+                    <strong>
+                      {iaConectada ? "IA conectada" : sinConsultas ? "Tu plan no trae consultas" : ia ? "IA apagada por ahora" : "IA todavía no conectada"}
+                    </strong>
                     <small>
                       {iaConectada
                         ? "Respondo tus preguntas, veo tus fotos y te llevo a cada paso de la guía."
-                        : "Por ahora entiendo órdenes simples (la guía, dormir, siguiente…). Pronto podré responderte de todo y leer tus fotos."}
+                        : sinConsultas
+                          ? "Con más consultas te respondo de todo, leo tus fotos y reviso tus números."
+                          : "Por ahora entiendo órdenes simples (la guía, dormir, siguiente…). Pronto podré responderte de todo y leer tus fotos."}
                     </small>
                   </span>
                 </div>
@@ -331,13 +348,26 @@ export default function ChatDonPeje({
                     <small>consultas a la IA</small>
                   </span>
                 </div>
-                {iaConectada && <CupoIA ia={ia} />}
+                {(iaConectada || sinConsultas) && <CupoIA ia={ia} onMejorar={mejorar} />}
                 <p className="tz-dp-titulo">Ajustes</p>
                 <button type="button" className="tz-dp-opcion" onClick={onSonido}>
                   {sonido ? <Volume2 size={16} /> : <VolumeX size={16} />}
                   <span>Sonidos de Don Peje</span>
                   <i className={`tz-dp-interruptor ${sonido ? "is-on" : ""}`} />
                 </button>
+                {onSinOk && (
+                  // Acceso completo: los cambios que le pidas se guardan sin el Ok.
+                  <button type="button" className="tz-dp-opcion" onClick={onSinOk}>
+                    <ShieldCheck size={16} />
+                    <span>
+                      Guardar cambios sin preguntarme
+                      <small className="tz-dp-opcion-nota" style={{ display: "block", marginTop: 2, fontSize: 11.5, fontWeight: 500, opacity: 0.7 }}>
+                        {sinOk ? "Don Peje guarda directo lo que le pidas." : "Te muestra el cambio y espera tu «Guardar»."}
+                      </small>
+                    </span>
+                    <i className={`tz-dp-interruptor ${sinOk ? "is-on" : ""}`} />
+                  </button>
+                )}
                 {borrar ? (
                   <div className="tz-dp-borrar">
                     <span>¿Borrar toda la conversación de este dispositivo?</span>
@@ -394,23 +424,44 @@ const miles = (n) => {
   const f = (x) => x.toFixed(1).replace(/\.0$/, "").replace(".", ",");
   return n >= 1e6 ? `${f(n / 1e6)} M` : n >= 1e4 ? `${Math.round(n / 1000)} mil` : n >= 1000 ? `${f(n / 1000)} mil` : `${Math.round(n)}`;
 };
-function CupoIA({ ia }) {
-  const pct = ia.limite > 0 ? Math.min(1, ia.consultas / ia.limite) : 0;
+const NIVEL = { breve: "respuestas breves", normal: "respuestas normales", detallado: "respuestas detalladas" };
+function CupoIA({ ia, onMejorar }) {
+  // Desde 0215 el cupo es en TOKENS: cada consulta gasta los que usa.
+  const tk = ia.unidad === "tokens";
+  const pct = ia.limite > 0 ? Math.min(1, (tk ? ia.tokens : ia.consultas) / ia.limite) : 0;
+  const puede = ia.mejorar === "plan" || ia.mejorar === "membresia";
   return (
     <div className="tz-dp-cupo">
+      {ia.plan && (
+        <small className="tz-dp-cupo-plan">
+          {ia.mejorar === "membresia" ? "Membresía" : "Plan"} {ia.plan} · {NIVEL[ia.nivel] || NIVEL.breve}
+          {ia.bolsa === "negocio" ? ` · ${tk ? "tokens compartidos" : "consultas compartidas"} con tu negocio` : ""}
+        </small>
+      )}
       <div className="tz-dp-cupo-fila">
-        <strong>
-          {ia.consultas} de {ia.limite} consultas
-        </strong>
-        <small>{ia.restantes > 0 ? `te quedan ${ia.restantes}` : "se acabaron este mes"}</small>
+        <strong>{tk ? `${miles(ia.tokens)} de ${miles(ia.limite)} tokens` : `${ia.consultas} de ${ia.limite} consultas`}</strong>
+        <small>
+          {ia.restantes > 0 ? (tk ? `te alcanzan ≈ ${ia.consultas_aprox} consultas más` : `te quedan ${ia.restantes}`) : "se acabaron este mes"}
+        </small>
       </div>
       <div className="tz-dp-cupo-barra">
         <i style={{ transform: `scaleX(${pct})` }} className={pct >= 0.9 ? "is-casi" : ""} />
       </div>
       <small className="tz-dp-cupo-nota">
-        ≈ {miles(ia.tokens)} de {miles(ia.tokens_limite)} tokens · cada consulta ≈ {miles(ia.tokens_por_consulta)} tokens (una foto suma ≈ 1 mil). Se
-        renueva el 1 de cada mes.
+        {tk
+          ? `Llevas ${ia.consultas} consultas este mes. Cada una gasta los tokens que usa: una corta gasta poco y una que revisa tus números, más (≈ ${miles(
+              ia.tokens_por_consulta
+            )} en promedio; una foto suma ≈ 1 mil). Se renueva el 1 de cada mes.`
+          : `≈ ${miles(ia.tokens)} de ${miles(ia.tokens_limite)} tokens · cada consulta ≈ ${miles(
+              ia.tokens_por_consulta
+            )} tokens (una foto suma ≈ 1 mil). Se renueva el 1 de cada mes.`}
       </small>
+      {puede && (
+        <button type="button" className="tz-dp-mejorar" onClick={() => onMejorar(ia.mejorar)}>
+          <Rocket size={14} /> {ia.mejorar === "plan" ? "Mejorar plan" : "Mejorar membresía"} · {tk ? "más tokens" : "más consultas"} y respuestas más completas
+        </button>
+      )}
+      {ia.mejorar === "admin" && <small className="tz-dp-cupo-nota">¿Necesitas más? Pídele a tu admin que mejore el plan.</small>}
     </div>
   );
 }

@@ -7859,7 +7859,7 @@ export default function Styles() {
         transition: transform .25s cubic-bezier(.34,1.56,.64,1), background .2s ease; }
       .tz-guia-icono:hover { background: rgba(var(--cyan-rgb), .2); }
       .tz-guia-icono:active { transform: scale(.88); }
-      .tz-guia-texto { margin: 0 0 12px; min-height: 3.2em; font-size: 15.5px; font-weight: 600; line-height: 1.5; cursor: pointer;
+      .tz-guia-texto { margin: 0 0 12px; min-height: 3.2em; font-size: 15.5px; font-weight: 600; line-height: 1.5; cursor: pointer; white-space: pre-line;
         text-shadow: 0 0 6px rgba(var(--cyan-rgb), .35); }
       .tz-guia-oido { margin: 0 0 6px; font-size: 12.5px; color: rgba(var(--cyan-rgb), .85); font-style: italic;
         display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
@@ -7948,6 +7948,14 @@ export default function Styles() {
       .tz-dp-cupo-barra i.is-casi { background: #ff9f43; box-shadow: 0 0 10px rgba(255,159,67,.7); }
       @keyframes tz-dp-barra-in { from { transform: scaleX(0); } }
       .tz-dp-cupo-nota { display: block; color: var(--text-dim); font-size: 11.5px; line-height: 1.45; }
+      .tz-dp-cupo-plan { display: block; margin-bottom: 6px; color: var(--cyan); font-size: 11.5px; font-weight: 700; }
+      .tz-dp-mejorar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding: 8px 14px; width: 100%;
+        border: 1px solid rgba(255,159,67,.6); border-radius: 999px; background: linear-gradient(135deg, rgba(255,159,67,.22), rgba(255,47,158,.18));
+        color: #ffb36b; font-size: 12.5px; font-weight: 800; cursor: pointer; box-shadow: 0 0 14px rgba(255,159,67,.25);
+        animation: tz-dp-mejorar-in .55s cubic-bezier(.34,1.5,.64,1) both; transition: transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .25s; }
+      .tz-dp-mejorar:hover { box-shadow: 0 0 22px rgba(255,159,67,.45); }
+      .tz-dp-mejorar:active { transform: scale(.95); }
+      @keyframes tz-dp-mejorar-in { from { opacity: 0; transform: translateY(6px) scale(.92); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
       .tz-dp-opcion { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border-radius: 12px; cursor: pointer; text-align: left;
         border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); color: var(--text); font-size: 13.5px; }
       .tz-dp-opcion span { flex: 1; }

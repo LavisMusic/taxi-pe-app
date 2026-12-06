@@ -120,7 +120,9 @@ function instalarJalar() {
     simbolo.style.transform = `rotate(${d * 4}deg)`;
   };
 
-  const hayModal = () => !!document.querySelector(".tz-modal-backdrop, .tz-modal");
+  // Con un modal o un pantallazo (escenas de tarjetas, el chat…) encima,
+  // jalar hacia abajo es desplazarse dentro de él: nunca recarga.
+  const hayModal = () => !!document.querySelector(".tz-modal-backdrop, .tz-modal, .tz-fid-escena-fondo");
 
   window.addEventListener(
     "touchstart",
