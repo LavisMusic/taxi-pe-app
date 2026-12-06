@@ -32,10 +32,14 @@ export function usePaquetesRecolectores() {
       "id, tipo_item, nombre, precio, precio_base, descuento_pct, descuento_desde, descuento_hasta, dias_membresia, creditos, cupo_conductores, descripcion, activo, orden";
     // precio = vigente (con el descuento programado); precio_base y descuento_* para mostrar y editar.
     // `dashboard` (20261219100000): sin ella, se lee sin esa columna.
+    // `donpeje_tokens` / `donpeje_nivel` (20261227100000): IA de Don Peje.
     let { data, error: fetchError } = await supabase
       .from("paquetes_recolectores")
-      .select(`${COLS}, dashboard`)
+      .select(`${COLS}, dashboard, donpeje_tokens, donpeje_nivel`)
       .order("orden", { ascending: true });
+    if (fetchError && /donpeje/.test(fetchError.message || "")) {
+      ({ data, error: fetchError } = await supabase.from("paquetes_recolectores").select(`${COLS}, dashboard`).order("orden", { ascending: true }));
+    }
     if (fetchError && /dashboard/.test(fetchError.message || "")) {
       ({ data, error: fetchError } = await supabase.from("paquetes_recolectores").select(COLS).order("orden", { ascending: true }));
     }
