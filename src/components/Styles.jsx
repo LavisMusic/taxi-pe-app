@@ -7926,7 +7926,9 @@ export default function Styles() {
       .tz-dp-chat-foto { display: block; max-width: 100%; max-height: 220px; border-radius: 9px; margin-bottom: 4px; object-fit: cover; }
       .tz-dp-chat .tz-dlv-bubble-time { display: inline-flex; align-items: center; gap: 3px; }
       /* Detalles (tocar "DON PEJE"). */
-      .tz-dp-detalles { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+      .tz-dp-detalles { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px;
+        scrollbar-width: none; -ms-overflow-style: none; }
+      .tz-dp-detalles::-webkit-scrollbar { display: none; }
       .tz-dp-ia { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; color: var(--cyan);
         border: 1px solid rgba(var(--cyan-rgb), .4); background: rgba(var(--cyan-rgb), .07); }
       .tz-dp-ia strong { display: block; color: var(--text); font-size: 14px; }
