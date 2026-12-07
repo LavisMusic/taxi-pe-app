@@ -53,10 +53,29 @@ export function useConexionRuta(activo, etapa = 0) {
 export function divIconLuz({ className = "", html, iconSize, iconAnchor }, color, encendido) {
   return L.divIcon({
     className,
-    html: `<div class="tz-luz${encendido ? " is-on" : ""}" style="--tz-luz:${color}">${html}</div>`,
+    html: htmlLuz(html, color, encendido),
     iconSize,
     iconAnchor,
   });
+}
+
+// El mismo HTML con su luz, para el mapa de Google (MapaGoogle.jsx).
+export function htmlLuz(html, color, encendido) {
+  return `<div class="tz-luz${encendido ? " is-on" : ""}" style="--tz-luz:${color}">${html}</div>`;
+}
+
+// Spec de ícono (className/html/iconSize/iconAnchor) → marcador de MapaGoogle.
+export function marcadorGoogle(key, punto, spec, color, encendido, z = 1) {
+  return {
+    key,
+    lat: punto.lat,
+    lng: punto.lng,
+    html: htmlLuz(spec.html, color, encendido),
+    className: spec.className,
+    tam: spec.iconSize,
+    ancla: spec.iconAnchor,
+    z,
+  };
 }
 
 function aPar(p) {
@@ -72,7 +91,7 @@ export default function RutaNeon({ desde, hasta, previa = null, color = "#00e0ff
   const previaRef = useRef(null);
   const hay = !!(desde && hasta);
   const hayPrevia = !!(previa && previa[0] && previa[1]);
-  useEstilos();
+  useEstilosRuta();
 
   // Degradado animado: un <linearGradient> en coordenadas del mapa que va
   // del inicio a la mitad de la línea (reflect = verde→celeste→verde) y
@@ -212,7 +231,7 @@ export default function RutaNeon({ desde, hasta, previa = null, color = "#00e0ff
 }
 
 let estilosPuestos = false;
-function useEstilos() {
+export function useEstilosRuta() {
   useEffect(() => {
     if (estilosPuestos) return;
     estilosPuestos = true;

@@ -1,0 +1,434 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Fullscreen, Maximize2, X } from "lucide-react";
+import { GOOGLE_MAP_ID } from "../lib/googleMapas";
+import { useEstilosRuta } from "./RutaNeon";
+
+// Mapa de Google con la MISMA línea neón y los MISMOS íconos que los mapas
+// de Leaflet (RutaNeon.jsx) — MISMO archivo en Taxi-PE y Caja
+// (src/components/MapaGoogle.jsx): mantener las dos copias iguales.
+//
+// Se monta solo con Google ya cargado (useGoogleMapas() === 'ok').
+//   - marcadores: [{ key, lat, lng, html, className, tam: [w, h], ancla: [x, y] }]
+//     (el mismo `html` que divIconLuz/htmlLuz: la luz se enciende igual).
+//   - ruta: [{lat, lng}] por las calles (o null); previa: el tramo siguiente,
+//     tenue y punteado; alternativas: [[{lat, lng}]] en gris (botón «Rutas»).
+//   - encuadre: 'siempre' (cada cambio), 'primera' (solo la primera vez) o
+//     'nuevos' (cuando aparece un punto nuevo); `recentrarTick` lo repite.
+// Todo va en UNA capa (OverlayView) con un SVG: así la línea y los íconos
+// usan las mismas clases y animaciones de siempre.
+//   - ampliable: botón de pantalla completa (arriba a la derecha; con
+//     `ampliarCorrido` deja lugar al botón de encuadre del mapa chico).
+//   - capas(full): lo que va encima del mapa (llegada, «Rutas»…), en la
+//     pantalla completa también.
+
+const NS = "http://www.w3.org/2000/svg";
+const DIBUJO_MS = 800;
+
+function crearCapa(google) {
+  class CapaNeon extends google.maps.OverlayView {
+    constructor(gradId) {
+      super();
+      this.gradId = gradId;
+      this.datos = { marcadores: [], ruta: null, previa: null, alternativas: [], color: "#00e0ff" };
+      this.div = document.createElement("div");
+      this.div.className = "tz-gm-capa";
+      this.svg = document.createElementNS(NS, "svg");
+      this.svg.setAttribute("class", "tz-gm-svg");
+      const defs = document.createElementNS(NS, "defs");
+      const g = document.createElementNS(NS, "linearGradient");
+      g.setAttribute("id", gradId);
+      g.setAttribute("gradientUnits", "userSpaceOnUse");
+      g.setAttribute("spreadMethod", "reflect");
+      [
+        ["0", "#39ffb0"],
+        ["1", "#2be8ff"],
+      ].forEach(([o, c]) => {
+        const s = document.createElementNS(NS, "stop");
+        s.setAttribute("offset", o);
+        s.setAttribute("stop-color", c);
+        g.appendChild(s);
+      });
+      this.anim = document.createElementNS(NS, "animateTransform");
+      this.anim.setAttribute("attributeName", "gradientTransform");
+      this.anim.setAttribute("type", "translate");
+      this.anim.setAttribute("from", "0 0");
+      this.anim.setAttribute("dur", "2.4s");
+      this.anim.setAttribute("repeatCount", "indefinite");
+      g.appendChild(this.anim);
+      defs.appendChild(g);
+      this.grad = g;
+      this.svg.appendChild(defs);
+      this.gAlt = document.createElementNS(NS, "g");
+      this.svg.appendChild(this.gAlt);
+      const linea = (clase, attrs) => {
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("class", clase);
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("stroke-linejoin", "round");
+        Object.entries(attrs).forEach(([k, v]) => p.setAttribute(k, v));
+        this.svg.appendChild(p);
+        return p;
+      };
+      this.pPrevia = linea("tz-ruta-previa", { stroke: "#2be8ff", "stroke-width": 3.5, "stroke-opacity": 0.6, "stroke-dasharray": "2 9" });
+      this.pHalo = linea("tz-ruta-halo", { "stroke-width": 14, "stroke-opacity": 0.4 });
+      this.pNucleo = linea("tz-ruta-nucleo", { stroke: `url(#${gradId})`, "stroke-width": 5.5 });
+      this.pPulsos = linea("tz-ruta-pulsos", { stroke: "#ffffff", "stroke-width": 7, "stroke-dasharray": "1 26" });
+      this.div.appendChild(this.svg);
+      this.marcas = new Map();
+    }
+
+    onAdd() {
+      this.getPanes().overlayLayer.appendChild(this.div);
+    }
+
+    onRemove() {
+      this.div.remove();
+    }
+
+    actualizar(datos) {
+      this.datos = datos;
+      this.draw();
+    }
+
+    draw() {
+      const proj = this.getProjection();
+      if (!proj) return;
+      const px = (p) => {
+        const v = proj.fromLatLngToDivPixel(new google.maps.LatLng(p.lat, p.lng));
+        return { x: v.x, y: v.y };
+      };
+      const { marcadores, ruta, previa, alternativas, color } = this.datos;
+
+      // Línea(s): un SVG que cubre solo lo necesario.
+      const rP = ruta && ruta.length >= 2 ? ruta.map(px) : null;
+      const pP = previa && previa.length >= 2 ? previa.map(px) : null;
+      const aP = (alternativas || []).filter((a) => a && a.length >= 2).map((a) => a.map(px));
+      const todos = [...(rP || []), ...(pP || []), ...aP.flat()];
+      if (todos.length) {
+        const pad = 30;
+        const minX = Math.min(...todos.map((p) => p.x)) - pad;
+        const minY = Math.min(...todos.map((p) => p.y)) - pad;
+        const maxX = Math.max(...todos.map((p) => p.x)) + pad;
+        const maxY = Math.max(...todos.map((p) => p.y)) + pad;
+        Object.assign(this.svg.style, {
+          display: "block",
+          left: `${minX}px`,
+          top: `${minY}px`,
+          width: `${maxX - minX}px`,
+          height: `${maxY - minY}px`,
+        });
+        const d = (lista) =>
+          lista.map((p, i) => `${i ? "L" : "M"}${(p.x - minX).toFixed(1)} ${(p.y - minY).toFixed(1)}`).join("");
+        if (rP) {
+          const dd = d(rP);
+          [this.pHalo, this.pNucleo, this.pPulsos].forEach((p) => p.setAttribute("d", dd));
+          this.pHalo.setAttribute("stroke", color);
+          // Degradado del inicio a la mitad de la línea, viajando hacia el destino.
+          const a = rP[0];
+          const b = rP[rP.length - 1];
+          let dx = (b.x - a.x) / 2;
+          let dy = (b.y - a.y) / 2;
+          if (Math.abs(dx) + Math.abs(dy) < 1) dx = 20;
+          this.grad.setAttribute("x1", a.x - minX);
+          this.grad.setAttribute("y1", a.y - minY);
+          this.grad.setAttribute("x2", a.x - minX + dx);
+          this.grad.setAttribute("y2", a.y - minY + dy);
+          this.anim.setAttribute("to", `${2 * dx} ${2 * dy}`);
+        }
+        [this.pHalo, this.pNucleo, this.pPulsos].forEach((p) => (p.style.display = rP ? "" : "none"));
+        this.pPrevia.style.display = pP ? "" : "none";
+        if (pP) this.pPrevia.setAttribute("d", d(pP));
+        while (this.gAlt.childNodes.length > aP.length) this.gAlt.lastChild.remove();
+        aP.forEach((lista, i) => {
+          let p = this.gAlt.childNodes[i];
+          if (!p) {
+            p = document.createElementNS(NS, "path");
+            p.setAttribute("class", "tz-gm-alt");
+            p.setAttribute("fill", "none");
+            p.setAttribute("stroke-linecap", "round");
+            p.setAttribute("stroke-linejoin", "round");
+            this.gAlt.appendChild(p);
+          }
+          p.setAttribute("d", d(lista));
+        });
+      } else {
+        this.svg.style.display = "none";
+      }
+
+      // Íconos: solo se reescribe el HTML si cambió (no reinicia su animación).
+      const vistos = new Set();
+      (marcadores || []).forEach((m) => {
+        vistos.add(m.key);
+        let el = this.marcas.get(m.key);
+        if (!el) {
+          el = document.createElement("div");
+          el.style.position = "absolute";
+          this.div.appendChild(el);
+          this.marcas.set(m.key, el);
+        }
+        if (el.dataset.html !== m.html) {
+          el.innerHTML = m.html;
+          el.dataset.html = m.html;
+        }
+        el.className = `tz-gm-marca ${m.className || ""}`;
+        const [w, h] = m.tam || [26, 26];
+        const [ax, ay] = m.ancla || [w / 2, h / 2];
+        const p = px(m);
+        el.style.width = `${w}px`;
+        el.style.height = `${h}px`;
+        el.style.left = `${p.x - ax}px`;
+        el.style.top = `${p.y - ay}px`;
+        el.style.zIndex = String(m.z || 1);
+      });
+      for (const [k, el] of this.marcas) {
+        if (!vistos.has(k)) {
+          el.remove();
+          this.marcas.delete(k);
+        }
+      }
+    }
+
+    // La línea se dibuja sola; pulsos y previa aparecen cuando terminó.
+    dibujar() {
+      const trazos = [this.pHalo, this.pNucleo];
+      const extras = [this.pPulsos, this.pPrevia];
+      extras.forEach((e) => e.classList.add("tz-ruta-espera"));
+      trazos.forEach((p) => {
+        const l = p.getTotalLength ? p.getTotalLength() : 0;
+        if (!l) return;
+        p.style.transition = "none";
+        p.style.strokeDasharray = `${l} ${l}`;
+        p.style.strokeDashoffset = `${l}`;
+        p.getBoundingClientRect();
+        p.style.transition = `stroke-dashoffset ${DIBUJO_MS}ms cubic-bezier(.3,.7,.3,1)`;
+        p.style.strokeDashoffset = "0";
+      });
+      clearTimeout(this.tDibujo);
+      this.tDibujo = setTimeout(() => {
+        trazos.forEach((p) => {
+          p.style.transition = "";
+          p.style.strokeDasharray = "";
+          p.style.strokeDashoffset = "";
+        });
+        extras.forEach((e) => e.classList.remove("tz-ruta-espera"));
+      }, DIBUJO_MS + 60);
+    }
+  }
+  return CapaNeon;
+}
+
+function encuadrar(google, mapa, puntos) {
+  const v = puntos.filter(Boolean);
+  if (v.length >= 2) {
+    const b = new google.maps.LatLngBounds();
+    v.forEach((p) => b.extend(p));
+    mapa.fitBounds(b, 40);
+    google.maps.event.addListenerOnce(mapa, "idle", () => {
+      if (mapa.getZoom() > 16) mapa.setZoom(16);
+    });
+  } else if (v.length === 1) {
+    mapa.panTo(v[0]);
+    mapa.setZoom(15);
+  }
+}
+
+function MapaBase({
+  className = "",
+  centro,
+  zoom = 15,
+  marcadores = [],
+  ruta = null,
+  previa = null,
+  alternativas = null,
+  color = "#00e0ff",
+  dibujoKey = 0,
+  encuadre = [],
+  modoEncuadre = "siempre",
+  recentrarTick = 0,
+  gestos = "greedy",
+}) {
+  const caja = useRef(null);
+  const mapa = useRef(null);
+  const capa = useRef(null);
+  const gradId = `tz-gm-grad-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const vistos = useRef(0);
+  useEstilosRuta();
+  useEstilosMapa();
+
+  // El mapa (una vez).
+  useEffect(() => {
+    const google = window.google;
+    if (!google?.maps?.Map || !caja.current) return undefined;
+    const m = new google.maps.Map(caja.current, {
+      center: centro,
+      zoom,
+      mapId: GOOGLE_MAP_ID,
+      colorScheme: google.maps.ColorScheme?.DARK ?? "DARK",
+      disableDefaultUI: true,
+      clickableIcons: false,
+      gestureHandling: gestos,
+      backgroundColor: "#10141c",
+      keyboardShortcuts: false,
+    });
+    const Capa = crearCapa(google);
+    const c = new Capa(gradId);
+    c.setMap(m);
+    mapa.current = m;
+    vistos.current = 0; // mapa nuevo: se vuelve a encuadrar
+    capa.current = c;
+    return () => {
+      c.setMap(null);
+      clearTimeout(c.tDibujo);
+      mapa.current = null;
+      capa.current = null;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Datos de la capa en cada cambio.
+  useEffect(() => {
+    capa.current?.actualizar({ marcadores, ruta, previa, alternativas, color });
+  });
+
+  useEffect(() => {
+    if (!dibujoKey || !capa.current) return undefined;
+    // Un cuadro después: la línea ya tiene su trazo.
+    const t = setTimeout(() => capa.current?.dibujar(), 30);
+    return () => clearTimeout(t);
+  }, [dibujoKey, !!ruta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Encuadre.
+  const clave = JSON.stringify(encuadre.filter(Boolean).map((p) => [p.lat.toFixed(5), p.lng.toFixed(5)]));
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    const n = encuadre.filter(Boolean).length;
+    if (!n) return;
+    if (modoEncuadre === "primera" && vistos.current) return;
+    if (modoEncuadre === "nuevos" && n <= vistos.current) return;
+    encuadrar(window.google, m, encuadre);
+    vistos.current = n;
+  }, [clave, modoEncuadre]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (recentrarTick && mapa.current) encuadrar(window.google, mapa.current, encuadre);
+  }, [recentrarTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return <div ref={caja} className={`tz-gm ${className}`} />;
+}
+
+const CIERRE_MS = 280;
+
+export default function MapaGoogle({ ampliable = true, ampliarCorrido = false, capas = null, ...props }) {
+  const [full, setFull] = useState(false); // false | 'abierto' | 'cerrando'
+  const [tick, setTick] = useState(0);
+  useEstilosMapa();
+
+  // Mientras está ampliado, la página de atrás no se desplaza.
+  useEffect(() => {
+    if (!full) return undefined;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = antes;
+    };
+  }, [!!full]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cerrar = () => {
+    setFull("cerrando");
+    setTimeout(() => setFull(false), CIERRE_MS);
+  };
+
+  return (
+    <>
+      <MapaBase {...props} />
+      {ampliable && (
+        <button
+          type="button"
+          className={`tz-gm-ampliar ${ampliarCorrido ? "is-corrido" : ""}`}
+          onClick={() => setFull("abierto")}
+          aria-label="Ver el mapa en pantalla completa"
+          title="Pantalla completa"
+        >
+          <Fullscreen size={15} />
+        </button>
+      )}
+      {full &&
+        createPortal(
+          <div className={`tz-gm-full ${full === "cerrando" ? "is-cerrando" : ""}`} role="dialog" aria-label="Mapa">
+            <MapaBase
+              {...props}
+              className="tz-gm-full-mapa"
+              gestos="greedy"
+              modoEncuadre="primera"
+              recentrarTick={tick}
+              dibujoKey={(props.dibujoKey || 0) + 1}
+            />
+            {capas?.(true)}
+            <div className="tz-gm-full-botones">
+              <button type="button" className="tz-gm-full-btn" onClick={() => setTick((n) => n + 1)} aria-label="Volver a vista amplia" title="Volver a vista amplia">
+                <Maximize2 size={17} />
+              </button>
+              <button type="button" className="tz-gm-full-btn is-cerrar" onClick={cerrar} aria-label="Cerrar el mapa" title="Cerrar">
+                <X size={19} />
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
+let estilosPuestos = false;
+function useEstilosMapa() {
+  useEffect(() => {
+    if (estilosPuestos) return;
+    estilosPuestos = true;
+    const s = document.createElement("style");
+    s.setAttribute("data-tz", "mapa-google");
+    s.textContent = `
+      .tz-gm { background: #10141c; }
+      .tz-gm-capa { position: absolute; left: 0; top: 0; pointer-events: none; }
+      .tz-gm-svg { position: absolute; overflow: visible; pointer-events: none; }
+      .tz-gm-marca { pointer-events: none; display: flex; align-items: center; justify-content: center; }
+      .tz-gm-ampliar { position: absolute; z-index: 501; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center;
+        width: 30px; height: 30px; border-radius: 999px; cursor: pointer; color: #00e0ff;
+        background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.15);
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-gm-ampliar.is-corrido { right: 44px; }
+      .tz-gm-ampliar:hover { box-shadow: 0 0 12px rgba(0, 224, 255, 0.45); }
+      .tz-gm-ampliar:active { transform: scale(.88); }
+      .tz-gm-full { position: fixed; inset: 0; z-index: 100000; background: #05080f;
+        animation: tz-gm-full-in .45s cubic-bezier(.34,1.3,.64,1) both; transform-origin: center; }
+      .tz-gm-full.is-cerrando { animation: tz-gm-full-out ${CIERRE_MS}ms ease-in both; }
+      @keyframes tz-gm-full-in { from { opacity: 0; transform: scale(.9); border-radius: 24px; } to { opacity: 1; transform: none; border-radius: 0; } }
+      @keyframes tz-gm-full-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.92); } }
+      .tz-gm-full-mapa { position: absolute; inset: 0; }
+      .tz-gm-full .tz-rutas-btn { top: calc(14px + env(safe-area-inset-top, 0px)); left: 12px; padding: 8px 14px; font-size: 13px; }
+      .tz-gm-full .tz-gm-eta { left: 12px; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); font-size: 13px; padding: 7px 13px; }
+      .tz-gm-full-botones { position: absolute; z-index: 7; top: calc(14px + env(safe-area-inset-top, 0px)); right: 12px; display: flex; gap: 8px; }
+      .tz-gm-full-btn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; cursor: pointer;
+        color: #00e0ff; background: rgba(5, 8, 16, 0.8); border: 1px solid rgba(0, 224, 255, 0.4); box-shadow: 0 0 14px rgba(0, 224, 255, 0.25);
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        animation: tz-gm-eta-in .5s cubic-bezier(.34,1.56,.64,1) .1s both;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-gm-full-btn.is-cerrar { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+      .tz-gm-full-btn:active { transform: scale(.88); }
+      .tz-gm-alt { stroke: #9aa7c7; stroke-width: 5px; stroke-opacity: 0.55; stroke-dasharray: 1 0; }
+      /* Sin el logo ni los créditos tapando los botones del mapa chico. */
+      .tz-gm .gm-style-cc { opacity: 0.55; transform: scale(0.85); transform-origin: right bottom; }
+
+      /* Llegada estimada sobre el mapa (Taxi y Caja), por encima del logo de Google (debe verse). */
+      .tz-gm-eta { position: absolute; z-index: 500; left: 8px; bottom: 32px; display: inline-flex; align-items: center; gap: 6px;
+        padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #eafcff;
+        background: rgba(5, 8, 16, 0.78); border: 1px solid rgba(43, 232, 255, 0.45); box-shadow: 0 0 14px rgba(43, 232, 255, 0.28);
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none;
+        animation: tz-gm-eta-in 0.55s cubic-bezier(.34, 1.56, .64, 1) both; }
+      .tz-gm-eta b { color: #39ffb0; }
+      .tz-gm-eta small { font-weight: 700; color: #9fb3c8; }
+      @keyframes tz-gm-eta-in { from { opacity: 0; transform: translateY(10px) scale(0.85); } to { opacity: 1; transform: none; } }
+    `;
+    document.head.appendChild(s);
+  }, []);
+}
