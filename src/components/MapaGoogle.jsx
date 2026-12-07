@@ -326,8 +326,8 @@ function useEstilosMapa() {
       /* Sin el logo ni los créditos tapando los botones del mapa chico. */
       .tz-gm .gm-style-cc { opacity: 0.55; transform: scale(0.85); transform-origin: right bottom; }
 
-      /* Llegada estimada sobre el mapa (Taxi y Caja). */
-      .tz-gm-eta { position: absolute; z-index: 500; left: 8px; bottom: 26px; display: inline-flex; align-items: center; gap: 6px;
+      /* Llegada estimada sobre el mapa (Taxi y Caja), por encima del logo de Google (debe verse). */
+      .tz-gm-eta { position: absolute; z-index: 500; left: 8px; bottom: 32px; display: inline-flex; align-items: center; gap: 6px;
         padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #eafcff;
         background: rgba(5, 8, 16, 0.78); border: 1px solid rgba(43, 232, 255, 0.45); box-shadow: 0 0 14px rgba(43, 232, 255, 0.28);
         backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none;
