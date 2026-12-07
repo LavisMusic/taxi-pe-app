@@ -356,6 +356,31 @@ export default function MapaViaje({
     : [];
   const rutaRecta = posicionConductor && hastaRuta ? [posicionConductor, hastaRuta] : null;
   const alternativasDibujo = Array.isArray(ruta.alternativas) ? ruta.alternativas.map((r) => r.puntos) : null;
+  // Encima del mapa (también en la pantalla completa): llegada y «Rutas».
+  const capasGoogle = (full) => (
+    <>
+      {textoEta && !ruta.alternativas && (
+        <div className="tz-gm-eta" key={textoEta}>
+          {textoEta} <b>{textoMinutos(eta)}</b>
+          <small>· {textoDistancia(ruta.vista.restante_m)}</small>
+        </div>
+      )}
+      {!soyPasajero && posicionConductor && hastaRuta && (
+        <RutasConductor
+          flotante={full}
+          alternativas={ruta.alternativas}
+          actual={ruta.ruta}
+          vista={ruta.vista}
+          onAbrir={ruta.pedirAlternativas}
+          onElegir={(r) => {
+            ruta.fijar(r);
+            ruta.cerrarAlternativas();
+          }}
+          onCerrar={ruta.cerrarAlternativas}
+        />
+      )}
+    </>
+  );
 
   return (
     <div style={{ position: "relative" }}>
@@ -379,26 +404,9 @@ export default function MapaViaje({
             encuadre={puntosParaEncuadre}
             modoEncuadre="siempre"
             gestos="cooperative"
+            capas={capasGoogle}
           />
-          {textoEta && !ruta.alternativas && (
-            <div className="tz-gm-eta" key={textoEta}>
-              {textoEta} <b>{textoMinutos(eta)}</b>
-              <small>· {textoDistancia(ruta.vista.restante_m)}</small>
-            </div>
-          )}
-          {!soyPasajero && posicionConductor && hastaRuta && (
-            <RutasConductor
-              alternativas={ruta.alternativas}
-              actual={ruta.ruta}
-              vista={ruta.vista}
-              onAbrir={ruta.pedirAlternativas}
-              onElegir={(r) => {
-                ruta.fijar(r);
-                ruta.cerrarAlternativas();
-              }}
-              onCerrar={ruta.cerrarAlternativas}
-            />
-          )}
+          {capasGoogle(false)}
         </>
       ) : (
       <MapContainer

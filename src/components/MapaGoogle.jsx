@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Fullscreen, Maximize2, X } from "lucide-react";
 import { GOOGLE_MAP_ID } from "../lib/googleMapas";
 import { useEstilosRuta } from "./RutaNeon";
 
@@ -15,6 +17,10 @@ import { useEstilosRuta } from "./RutaNeon";
 //     'nuevos' (cuando aparece un punto nuevo); `recentrarTick` lo repite.
 // Todo va en UNA capa (OverlayView) con un SVG: así la línea y los íconos
 // usan las mismas clases y animaciones de siempre.
+//   - ampliable: botón de pantalla completa (arriba a la derecha; con
+//     `ampliarCorrido` deja lugar al botón de encuadre del mapa chico).
+//   - capas(full): lo que va encima del mapa (llegada, «Rutas»…), en la
+//     pantalla completa también.
 
 const NS = "http://www.w3.org/2000/svg";
 const DIBUJO_MS = 800;
@@ -228,7 +234,7 @@ function encuadrar(google, mapa, puntos) {
   }
 }
 
-export default function MapaGoogle({
+function MapaBase({
   className = "",
   centro,
   zoom = 15,
@@ -247,6 +253,7 @@ export default function MapaGoogle({
   const mapa = useRef(null);
   const capa = useRef(null);
   const gradId = `tz-gm-grad-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const vistos = useRef(0);
   useEstilosRuta();
   useEstilosMapa();
 
@@ -269,6 +276,7 @@ export default function MapaGoogle({
     const c = new Capa(gradId);
     c.setMap(m);
     mapa.current = m;
+    vistos.current = 0; // mapa nuevo: se vuelve a encuadrar
     capa.current = c;
     return () => {
       c.setMap(null);
@@ -291,7 +299,6 @@ export default function MapaGoogle({
   }, [dibujoKey, !!ruta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Encuadre.
-  const vistos = useRef(0);
   const clave = JSON.stringify(encuadre.filter(Boolean).map((p) => [p.lat.toFixed(5), p.lng.toFixed(5)]));
   useEffect(() => {
     const m = mapa.current;
@@ -310,6 +317,69 @@ export default function MapaGoogle({
   return <div ref={caja} className={`tz-gm ${className}`} />;
 }
 
+const CIERRE_MS = 280;
+
+export default function MapaGoogle({ ampliable = true, ampliarCorrido = false, capas = null, ...props }) {
+  const [full, setFull] = useState(false); // false | 'abierto' | 'cerrando'
+  const [tick, setTick] = useState(0);
+  useEstilosMapa();
+
+  // Mientras está ampliado, la página de atrás no se desplaza.
+  useEffect(() => {
+    if (!full) return undefined;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = antes;
+    };
+  }, [!!full]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cerrar = () => {
+    setFull("cerrando");
+    setTimeout(() => setFull(false), CIERRE_MS);
+  };
+
+  return (
+    <>
+      <MapaBase {...props} />
+      {ampliable && (
+        <button
+          type="button"
+          className={`tz-gm-ampliar ${ampliarCorrido ? "is-corrido" : ""}`}
+          onClick={() => setFull("abierto")}
+          aria-label="Ver el mapa en pantalla completa"
+          title="Pantalla completa"
+        >
+          <Fullscreen size={15} />
+        </button>
+      )}
+      {full &&
+        createPortal(
+          <div className={`tz-gm-full ${full === "cerrando" ? "is-cerrando" : ""}`} role="dialog" aria-label="Mapa">
+            <MapaBase
+              {...props}
+              className="tz-gm-full-mapa"
+              gestos="greedy"
+              modoEncuadre="primera"
+              recentrarTick={tick}
+              dibujoKey={(props.dibujoKey || 0) + 1}
+            />
+            {capas?.(true)}
+            <div className="tz-gm-full-botones">
+              <button type="button" className="tz-gm-full-btn" onClick={() => setTick((n) => n + 1)} aria-label="Volver a vista amplia" title="Volver a vista amplia">
+                <Maximize2 size={17} />
+              </button>
+              <button type="button" className="tz-gm-full-btn is-cerrar" onClick={cerrar} aria-label="Cerrar el mapa" title="Cerrar">
+                <X size={19} />
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
 let estilosPuestos = false;
 function useEstilosMapa() {
   useEffect(() => {
@@ -322,6 +392,29 @@ function useEstilosMapa() {
       .tz-gm-capa { position: absolute; left: 0; top: 0; pointer-events: none; }
       .tz-gm-svg { position: absolute; overflow: visible; pointer-events: none; }
       .tz-gm-marca { pointer-events: none; display: flex; align-items: center; justify-content: center; }
+      .tz-gm-ampliar { position: absolute; z-index: 501; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center;
+        width: 30px; height: 30px; border-radius: 999px; cursor: pointer; color: #00e0ff;
+        background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.15);
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-gm-ampliar.is-corrido { right: 44px; }
+      .tz-gm-ampliar:hover { box-shadow: 0 0 12px rgba(0, 224, 255, 0.45); }
+      .tz-gm-ampliar:active { transform: scale(.88); }
+      .tz-gm-full { position: fixed; inset: 0; z-index: 100000; background: #05080f;
+        animation: tz-gm-full-in .45s cubic-bezier(.34,1.3,.64,1) both; transform-origin: center; }
+      .tz-gm-full.is-cerrando { animation: tz-gm-full-out ${CIERRE_MS}ms ease-in both; }
+      @keyframes tz-gm-full-in { from { opacity: 0; transform: scale(.9); border-radius: 24px; } to { opacity: 1; transform: none; border-radius: 0; } }
+      @keyframes tz-gm-full-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.92); } }
+      .tz-gm-full-mapa { position: absolute; inset: 0; }
+      .tz-gm-full .tz-rutas-btn { top: calc(14px + env(safe-area-inset-top, 0px)); left: 12px; padding: 8px 14px; font-size: 13px; }
+      .tz-gm-full .tz-gm-eta { left: 12px; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); font-size: 13px; padding: 7px 13px; }
+      .tz-gm-full-botones { position: absolute; z-index: 7; top: calc(14px + env(safe-area-inset-top, 0px)); right: 12px; display: flex; gap: 8px; }
+      .tz-gm-full-btn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; cursor: pointer;
+        color: #00e0ff; background: rgba(5, 8, 16, 0.8); border: 1px solid rgba(0, 224, 255, 0.4); box-shadow: 0 0 14px rgba(0, 224, 255, 0.25);
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        animation: tz-gm-eta-in .5s cubic-bezier(.34,1.56,.64,1) .1s both;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-gm-full-btn.is-cerrar { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+      .tz-gm-full-btn:active { transform: scale(.88); }
       .tz-gm-alt { stroke: #9aa7c7; stroke-width: 5px; stroke-opacity: 0.55; stroke-dasharray: 1 0; }
       /* Sin el logo ni los créditos tapando los botones del mapa chico. */
       .tz-gm .gm-style-cc { opacity: 0.55; transform: scale(0.85); transform-origin: right bottom; }

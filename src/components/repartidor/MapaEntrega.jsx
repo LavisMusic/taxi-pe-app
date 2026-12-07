@@ -227,6 +227,31 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
         repartidor && marcadorGoogle("repartidor", repartidor, iconoRepartidor(color, marcador.iconoUrl), color, luces >= 1, 3),
       ].filter(Boolean)
     : [];
+  // Encima del mapa (también en la pantalla completa): llegada y «Rutas».
+  const capasGoogle = (full) => (
+    <>
+      {eta != null && !ruta.alternativas && (
+        <div className="tz-gm-eta" key={enRuta ? "c" : "t"}>
+          {enRuta ? "Al cliente en" : "A la tienda en"} <b>{textoMinutos(eta)}</b>
+          <small>· {textoDistancia(ruta.vista.restante_m)}</small>
+        </div>
+      )}
+      {repartidor && hastaRuta && (
+        <RutasConductor
+          flotante={full}
+          alternativas={ruta.alternativas}
+          actual={ruta.ruta}
+          vista={ruta.vista}
+          onAbrir={ruta.pedirAlternativas}
+          onElegir={(r) => {
+            ruta.fijar(r);
+            ruta.cerrarAlternativas();
+          }}
+          onCerrar={ruta.cerrarAlternativas}
+        />
+      )}
+    </>
+  );
 
   return (
     <div className="tz-entrega-mapa-wrap">
@@ -269,26 +294,10 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
                 encuadre={puntos}
                 modoEncuadre="primera"
                 recentrarTick={recentrarTick}
+                ampliarCorrido
+                capas={capasGoogle}
               />
-              {eta != null && !ruta.alternativas && (
-                <div className="tz-gm-eta" key={enRuta ? "c" : "t"}>
-                  {enRuta ? "Al cliente en" : "A la tienda en"} <b>{textoMinutos(eta)}</b>
-                  <small>· {textoDistancia(ruta.vista.restante_m)}</small>
-                </div>
-              )}
-              {repartidor && hastaRuta && (
-                <RutasConductor
-                  alternativas={ruta.alternativas}
-                  actual={ruta.ruta}
-                  vista={ruta.vista}
-                  onAbrir={ruta.pedirAlternativas}
-                  onElegir={(r) => {
-                    ruta.fijar(r);
-                    ruta.cerrarAlternativas();
-                  }}
-                  onCerrar={ruta.cerrarAlternativas}
-                />
-              )}
+              {capasGoogle(false)}
             </>
           ) : (
           <MapContainer

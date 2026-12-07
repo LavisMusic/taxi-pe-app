@@ -177,7 +177,10 @@ export function textoDistancia(m) {
 // { origen, destino, paradas?, alternativas?, trafico? } → [ruta] | null
 export async function pedirRutas(client, cuerpo) {
   try {
-    const { data, error } = await client.functions.invoke("ruta-google", { body: cuerpo });
+    const { data, error } = await Promise.race([
+      client.functions.invoke("ruta-google", { body: cuerpo }),
+      new Promise((r) => setTimeout(() => r({ data: null, error: new Error("tiempo") }), 15000)),
+    ]);
     if (error || !data || !Array.isArray(data.rutas) || !data.rutas.length) return null;
     return data.rutas;
   } catch {
@@ -226,15 +229,15 @@ const DESTINO_MOVIDO_M = 80; // el destino se mueve (pasajero / cliente en vivo)
 // Devuelve la vista recortada desde el vehículo y el tiempo que falta.
 export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hasta, despues = null, emisor = true, alPublicar }) {
   const [ruta, setRuta] = useState(null);
-  const [alternativas, setAlternativas] = useState(null); // null | 'cargando' | [ruta]
+  const [alternativas, setAlternativas] = useState(null); // null | 'cargando' | 'error' | [ruta]
   const est = useRef({ calc: null, recibida: 0, vuelo: false, falla: 0, inicio: 0 });
   const vivo = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    vivo.current = true;
+    return () => {
       vivo.current = false;
-    },
-    []
-  );
+    };
+  }, []);
   const publicarRef = useRef(alPublicar);
   publicarRef.current = alPublicar;
   const rutaRef = useRef(null);
@@ -338,7 +341,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
     setAlternativas("cargando");
     const rutas = await pedirRutas(client, { origen: d, destino: h, alternativas: true, trafico: true });
     if (!vivo.current) return;
-    setAlternativas(rutas ? rutas.map((r) => ({ ...r, puntos: decodificarPolilinea(r.polilinea) })) : []);
+    setAlternativas(rutas ? rutas.map((r) => ({ ...r, puntos: decodificarPolilinea(r.polilinea) })) : "error");
   }, [client]);
 
   const fijar = useCallback(

@@ -5,7 +5,8 @@ import { textoDistancia, textoMinutos } from "../lib/googleMapas";
 // Botón «Rutas» del conductor / repartidor (mapa de Google): la ruta actual
 // con sus detalles y las sugeridas por Google, para elegir otra. MISMO
 // archivo en Taxi-PE y Caja (src/components/RutasConductor.jsx).
-//   - alternativas: null (cerrado) | 'cargando' | [ruta]
+//   - alternativas: null (cerrado) | 'cargando' | 'error' | [ruta]
+//   - flotante: en la pantalla completa el panel va encima del mapa (abajo).
 //   - actual: la ruta en uso (useRutaViva().ruta); vista: lo que falta.
 
 const ETIQUETA = {
@@ -25,11 +26,13 @@ function trafico(r) {
 const misma = (a, b) =>
   !!(a && b) && Math.abs((a.distancia_m || 0) - (b.distancia_m || 0)) < 40 && Math.abs((a.duracion_s || 0) - (b.duracion_s || 0)) < 45;
 
-export default function RutasConductor({ alternativas, actual, vista, onAbrir, onElegir, onCerrar }) {
+export default function RutasConductor({ alternativas, actual, vista, onAbrir, onElegir, onCerrar, flotante = false }) {
   useEstilos();
   const abierto = alternativas != null;
   const lista = Array.isArray(alternativas) ? alternativas : [];
   const base = lista.find((r) => misma(r, actual)) || lista[0] || null;
+  // Google solo devolvió la que ya se usa: no hay otra por dónde ir.
+  const unica = Array.isArray(alternativas) && lista.length <= 1;
   const tActual = trafico(actual);
 
   return (
@@ -44,7 +47,7 @@ export default function RutasConductor({ alternativas, actual, vista, onAbrir, o
         Rutas
       </button>
       {abierto && (
-        <div className="tz-rutas-panel" role="dialog" aria-label="Rutas">
+        <div className={`tz-rutas-panel ${flotante ? "is-flotante" : ""}`} role="dialog" aria-label="Rutas">
           <div className="tz-rutas-cab">
             <strong>Rutas</strong>
             <button type="button" className="tz-rutas-x" onClick={onCerrar} aria-label="Cerrar">
@@ -71,10 +74,22 @@ export default function RutasConductor({ alternativas, actual, vista, onAbrir, o
               <span className="tz-rutas-scan" />
             </div>
           )}
-          {Array.isArray(alternativas) && !lista.length && <p className="tz-rutas-vacio">Google no encontró otras rutas ahora.</p>}
+          {unica && (
+            <p className="tz-rutas-vacio">
+              {lista.length ? "Es la única ruta disponible ahora: Google no encontró otro camino." : "Google no encontró rutas para este tramo."}
+            </p>
+          )}
+          {alternativas === "error" && (
+            <div className="tz-rutas-vacio">
+              No pudimos buscar rutas ahora.
+              <button type="button" className="tz-rutas-reintentar" onClick={onAbrir}>
+                Reintentar
+              </button>
+            </div>
+          )}
 
           <div className="tz-rutas-lista">
-            {lista.map((r, i) => {
+            {!unica && lista.map((r, i) => {
               const enUso = misma(r, actual);
               const t = trafico(r);
               const dif = base && r !== base ? Math.round((r.duracion_s - base.duracion_s) / 60) : 0;
@@ -165,7 +180,14 @@ function useEstilos() {
       .tz-rutas-scan { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(43,232,255,0.25), transparent);
         animation: tz-rutas-scan 1.2s ease-in-out infinite; }
       @keyframes tz-rutas-scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-      .tz-rutas-vacio { margin: 4px 2px 0; font-size: 12px; color: #9fb3c8; }
+      .tz-rutas-vacio { margin: 4px 2px 0; font-size: 12px; color: #9fb3c8; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+        animation: tz-rutas-item .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-rutas-reintentar { padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; cursor: pointer; color: #2be8ff;
+        background: rgba(43,232,255,0.1); border: 1px solid rgba(43,232,255,0.45); }
+      /* Pantalla completa: hoja flotante abajo, el mapa sigue a la vista arriba. */
+      .tz-rutas-panel.is-flotante { position: absolute; z-index: 6; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        margin: 0; max-height: 46vh; animation-name: tz-rutas-sube; transform-origin: bottom center; }
+      @keyframes tz-rutas-sube { from { opacity: 0; transform: translateY(30px) scale(.95); } to { opacity: 1; transform: none; } }
     `;
     document.head.appendChild(s);
   }, []);
