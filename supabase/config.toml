@@ -18,3 +18,7 @@ verify_jwt = false
 # IA de Don Peje (DeepSeek): verifica la sesión dentro de la función.
 [functions.donpeje-ia]
 verify_jwt = false
+
+# Rutas por las calles con Google (mapas en vivo): autentica dentro.
+[functions.ruta-google]
+verify_jwt = false

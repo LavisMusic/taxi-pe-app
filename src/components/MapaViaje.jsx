@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
-import RutaNeon, { divIconLuz, useConexionRuta } from "./RutaNeon";
+import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "./RutaNeon";
+import MapaGoogle from "./MapaGoogle";
+import RutasConductor from "./RutasConductor";
+import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../lib/googleMapas";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Loader2 } from "lucide-react";
@@ -124,6 +127,9 @@ export default function MapaViaje({
   const [posicionPasajero, setPosicionPasajero] = useState(null);
   const [posicionConductor, setPosicionConductor] = useState(null);
   const soyPasajero = remitentePropio === REMITENTE_PASAJERO;
+  const canalRef = useRef(null);
+  const google = useGoogleMapas();
+  const usarGoogle = google === "ok";
 
   // Mientras este mapa está montado (chat/viaje abierto) mantiene la
   // pantalla encendida — así el watchPosition de más abajo no se
@@ -160,6 +166,15 @@ export default function MapaViaje({
     if (!conductorId || !pasajeroId || !navigator.geolocation) return undefined;
 
     const channel = supabase.channel(canalViaje(conductorId, pasajeroId), CANAL_VIAJE_PRIVADO);
+    canalRef.current = channel;
+    // Ruta de Google: la calcula el conductor y la comparte acá (el
+    // pasajero no gasta otra consulta); quien entra tarde la pide.
+    channel.on("broadcast", { event: "ruta" }, ({ payload }) => {
+      if (soyPasajero) rutaRef.current.recibir(payload);
+    });
+    channel.on("broadcast", { event: "pedir_ruta" }, () => {
+      if (!soyPasajero) rutaRef.current.republicar();
+    });
     channel.on("broadcast", { event: "gps_update" }, ({ payload }) => {
       if (typeof payload?.lat !== "number" || typeof payload?.lng !== "number") return;
       const punto = { lat: payload.lat, lng: payload.lng };
@@ -169,7 +184,9 @@ export default function MapaViaje({
         setPosicionConductor(punto);
       }
     });
-    channel.subscribe();
+    channel.subscribe((estado) => {
+      if (estado === "SUBSCRIBED" && soyPasajero) channel.send({ type: "broadcast", event: "pedir_ruta", payload: {} });
+    });
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
@@ -191,6 +208,7 @@ export default function MapaViaje({
 
     return () => {
       navigator.geolocation.clearWatch(watchId);
+      if (canalRef.current === channel) canalRef.current = null;
       supabase.removeChannel(channel);
     };
   }, [conductorId, pasajeroId, soyPasajero]);
@@ -303,6 +321,42 @@ export default function MapaViaje({
   const iconoPasajero = useMemo(() => divIconLuz(ICONO_PASAJERO, colorCategoria, luces >= 2), [colorCategoria, luces >= 2]); // eslint-disable-line react-hooks/exhaustive-deps
   const iconoDestino = useMemo(() => divIconLuz(ICONO_DESTINO, colorCategoria, luzDestino), [colorCategoria, luzDestino]);
 
+  // Google Maps: ruta por las calles + llegada estimada (sin clave, Leaflet
+  // con la línea recta de siempre). Antes de recoger, el mismo pedido trae
+  // también el tramo pasajero → destino.
+  const ruta = useRutaViva({
+    client: supabase,
+    activo: usarGoogle && !!(posicionConductor && hastaRuta),
+    etapa: ocultarPasajero ? "destino" : "recojo",
+    desde: posicionConductor,
+    hasta: hastaRuta,
+    despues: previaRuta ? destinoLL : null,
+    emisor: !soyPasajero,
+    alPublicar: (payload) => canalRef.current?.send({ type: "broadcast", event: "ruta", payload }),
+  });
+  const rutaRef = useRef(ruta);
+  rutaRef.current = ruta;
+  const eta = ruta.vista?.eta_s;
+  const textoEta =
+    eta == null
+      ? null
+      : ocultarPasajero
+        ? soyPasajero
+          ? "Llegan al destino en"
+          : "Al destino en"
+        : soyPasajero
+          ? "Tu conductor llega en"
+          : "Llegas al pasajero en";
+  const marcadoresGoogle = usarGoogle
+    ? [
+        destino && marcadorGoogle("destino", destinoLL, ICONO_DESTINO, colorCategoria, luzDestino, 1),
+        pasajeroVisible && marcadorGoogle("pasajero", pasajeroVisible, ICONO_PASAJERO, colorCategoria, luces >= 2, 2),
+        posicionConductor && marcadorGoogle("conductor", posicionConductor, specConductor, colorCategoria, luces >= 1, 3),
+      ].filter(Boolean)
+    : [];
+  const rutaRecta = posicionConductor && hastaRuta ? [posicionConductor, hastaRuta] : null;
+  const alternativasDibujo = Array.isArray(ruta.alternativas) ? ruta.alternativas.map((r) => r.puntos) : null;
+
   return (
     <div style={{ position: "relative" }}>
       {ubicando && (
@@ -311,6 +365,42 @@ export default function MapaViaje({
           <span>Ubicando…</span>
         </div>
       )}
+      {usarGoogle ? (
+        <>
+          <MapaGoogle
+            className="tz-mapa-viaje"
+            centro={centro}
+            marcadores={marcadoresGoogle}
+            ruta={ruta.vista?.puntos || rutaRecta}
+            previa={ruta.vista?.previa || previaRuta}
+            alternativas={alternativasDibujo}
+            color={colorCategoria}
+            dibujoKey={dibujoKey}
+            encuadre={puntosParaEncuadre}
+            modoEncuadre="siempre"
+            gestos="cooperative"
+          />
+          {textoEta && !ruta.alternativas && (
+            <div className="tz-gm-eta" key={textoEta}>
+              {textoEta} <b>{textoMinutos(eta)}</b>
+              <small>· {textoDistancia(ruta.vista.restante_m)}</small>
+            </div>
+          )}
+          {!soyPasajero && posicionConductor && hastaRuta && (
+            <RutasConductor
+              alternativas={ruta.alternativas}
+              actual={ruta.ruta}
+              vista={ruta.vista}
+              onAbrir={ruta.pedirAlternativas}
+              onElegir={(r) => {
+                ruta.fijar(r);
+                ruta.cerrarAlternativas();
+              }}
+              onCerrar={ruta.cerrarAlternativas}
+            />
+          )}
+        </>
+      ) : (
       <MapContainer
         center={[centro.lat, centro.lng]}
         zoom={15}
@@ -328,6 +418,7 @@ export default function MapaViaje({
         {pasajeroVisible && <Marker position={[pasajeroVisible.lat, pasajeroVisible.lng]} icon={iconoPasajero} />}
         {posicionConductor && <Marker position={[posicionConductor.lat, posicionConductor.lng]} icon={iconoConductor} />}
       </MapContainer>
+      )}
     </div>
   );
 }

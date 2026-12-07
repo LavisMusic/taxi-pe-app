@@ -7,7 +7,10 @@ import { supabase } from "../../supabaseClient";
 import { canalEntrega } from "../../hooks/useEntregasRepartidor";
 import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
 import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
-import RutaNeon, { divIconLuz, useConexionRuta } from "../RutaNeon";
+import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "../RutaNeon";
+import MapaGoogle from "../MapaGoogle";
+import RutasConductor from "../RutasConductor";
+import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
 import { iconoTienda } from "../../lib/marcadorTienda";
 
 // Mapa en vivo de la entrega — MISMO estilo que el mapa del chat de un
@@ -108,6 +111,10 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
   const [posAt, setPosAt] = useState(posInicial?.at ? new Date(posInicial.at).getTime() : 0);
   const [recentrarTick, setRecentrarTick] = useState(0);
   const ultimo = useRef(0);
+  const canalRef = useRef(null);
+  const rutaRef = useRef(null);
+  const google = useGoogleMapas();
+  const usarGoogle = google === "ok";
 
   // Re-render del chip de frescura cada 20 s.
   const [, setTick] = useState(0);
@@ -150,8 +157,13 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
         setClienteVivo({ lat: payload.lat, lng: payload.lng });
       })
       .on("broadcast", { event: "cliente_gps_off" }, () => setClienteVivo(null))
+      // El repartidor calcula la ruta de Google y la comparte: la tienda y
+      // el cliente (Caja) la ven sin gastar otra consulta.
+      .on("broadcast", { event: "pedir_ruta" }, () => rutaRef.current?.republicar())
       .subscribe();
+    canalRef.current = ch;
     return () => {
+      if (canalRef.current === ch) canalRef.current = null;
       client.removeChannel(ch);
     };
   }, [entregaId, client]);
@@ -184,6 +196,38 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
   const iconoDestino = useMemo(() => divIconLuz(ICONO_DESTINO, color, luzDestino), [color, luzDestino]);
   const iconoClienteVivo = useMemo(() => divIconLuz(ICONO_CLIENTE_VIVO, color, luzDestino), [color, luzDestino]);
 
+  // Google Maps: ruta por las calles + llegada estimada (antes de recoger,
+  // la misma consulta trae el tramo tienda → cliente).
+  const ruta = useRutaViva({
+    client,
+    activo: usarGoogle && !!(repartidor && hastaRuta),
+    etapa: enRuta ? "cliente" : "tienda",
+    desde: repartidor,
+    hasta: hastaRuta,
+    despues: previaRuta ? destinoRuta : null,
+    emisor: true,
+    alPublicar: (payload) => {
+      const ch = canalRef.current;
+      if (!ch) return;
+      try {
+        if (ch.state === "joined") ch.send({ type: "broadcast", event: "ruta", payload });
+        else ch.httpSend?.("ruta", payload)?.catch?.(() => {});
+      } catch {
+        /* el próximo recálculo la vuelve a mandar */
+      }
+    },
+  });
+  rutaRef.current = ruta;
+  const eta = ruta.vista?.eta_s;
+  const marcadoresGoogle = usarGoogle
+    ? [
+        origen && marcadorGoogle("tienda", origen, iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), color, luzOrigen, 1),
+        destino && !clienteVivo && marcadorGoogle("destino", destino, ICONO_DESTINO, color, luzDestino, 1),
+        clienteVivo && marcadorGoogle("cliente", clienteVivo, ICONO_CLIENTE_VIVO, color, luzDestino, 2),
+        repartidor && marcadorGoogle("repartidor", repartidor, iconoRepartidor(color, marcador.iconoUrl), color, luces >= 1, 3),
+      ].filter(Boolean)
+    : [];
+
   return (
     <div className="tz-entrega-mapa-wrap">
       <div className="tz-entrega-mapa-bar">
@@ -211,6 +255,42 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
           >
             <Maximize2 size={15} />
           </button>
+          {usarGoogle ? (
+            <>
+              <MapaGoogle
+                className="tz-mapa-viaje"
+                centro={centro}
+                marcadores={marcadoresGoogle}
+                ruta={ruta.vista?.puntos || (repartidor && hastaRuta ? [repartidor, hastaRuta] : null)}
+                previa={ruta.vista?.previa || previaRuta}
+                alternativas={Array.isArray(ruta.alternativas) ? ruta.alternativas.map((r) => r.puntos) : null}
+                color={color}
+                dibujoKey={dibujoKey}
+                encuadre={puntos}
+                modoEncuadre="primera"
+                recentrarTick={recentrarTick}
+              />
+              {eta != null && !ruta.alternativas && (
+                <div className="tz-gm-eta" key={enRuta ? "c" : "t"}>
+                  {enRuta ? "Al cliente en" : "A la tienda en"} <b>{textoMinutos(eta)}</b>
+                  <small>· {textoDistancia(ruta.vista.restante_m)}</small>
+                </div>
+              )}
+              {repartidor && hastaRuta && (
+                <RutasConductor
+                  alternativas={ruta.alternativas}
+                  actual={ruta.ruta}
+                  vista={ruta.vista}
+                  onAbrir={ruta.pedirAlternativas}
+                  onElegir={(r) => {
+                    ruta.fijar(r);
+                    ruta.cerrarAlternativas();
+                  }}
+                  onCerrar={ruta.cerrarAlternativas}
+                />
+              )}
+            </>
+          ) : (
           <MapContainer
             center={[centro.lat, centro.lng]}
             zoom={15}
@@ -226,6 +306,7 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
             {clienteVivo && <Marker position={[clienteVivo.lat, clienteVivo.lng]} icon={iconoClienteVivo} />}
             {repartidor && <Marker position={[repartidor.lat, repartidor.lng]} icon={iconoRep} />}
           </MapContainer>
+          )}
         </div>
       )}
     </div>
