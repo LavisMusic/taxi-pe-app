@@ -16,7 +16,7 @@ export default function ChatConductorHeader({ conductor }) {
       <span className="tz-chat-conductor-compact-name">{conductor.nombre}</span>
       <span className="tz-chat-conductor-compact-meta">
         <span className="tz-price" style={{ fontSize: 13 }}>
-          {conductor.placa}
+          {conductor.placa ? `Placa ${conductor.placa}` : "Sin placa"}
         </span>
         <span className={`tz-tag ${activo ? "tz-tag-ok" : "tz-tag-warn"}`}>{activo ? "Libre" : "En carrera"}</span>
       </span>

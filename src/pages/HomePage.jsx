@@ -389,7 +389,7 @@ export default function HomePage() {
           return {
             id: c.id,
             titulo: c.nombre,
-            detalle: [libre ? "Libre" : "En carrera", c.placa].filter(Boolean).join(" · "),
+            detalle: [libre ? "Libre" : "En carrera", c.placa && `Placa ${c.placa}`].filter(Boolean).join(" · "),
             insignia: <ReputacionDe tipo="conductor" id={c.id} tamano="chico" />,
             arte: c.foto_url ? <img src={c.foto_url} alt="" draggable="false" /> : <Car size={46} />,
             boton: !libre ? "Ver su perfil" : destinoSeleccionado ? "Pedirle el viaje" : "Marcar mi destino",

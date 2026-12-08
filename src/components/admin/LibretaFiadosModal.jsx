@@ -57,7 +57,7 @@ function DeudorRow({ conductor, info, registrarPago, eliminarCuentaConductor }) 
         <span className="tz-history-row-method tz-cliente-nombre">
           {conductor?.nombre ?? "Conductor eliminado"}
           {conductor?.placa && (
-            <span style={{ color: "var(--text-dim)", fontWeight: 600 }}> · {conductor.placa}</span>
+            <span style={{ color: "var(--text-dim)", fontWeight: 600 }}> · Placa {conductor.placa}</span>
           )}
         </span>
         <span className={`tz-history-row-amount ${info.saldo > 0 ? "tz-cliente-debe" : "tz-cliente-aldia"}`}>
@@ -285,7 +285,7 @@ export default function LibretaFiadosModal({
                 <option value="">Elige un conductor…</option>
                 {conductores.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.nombre} · {c.placa}
+                    {c.nombre}{c.placa ? ` · Placa ${c.placa}` : ""}
                   </option>
                 ))}
               </Select>

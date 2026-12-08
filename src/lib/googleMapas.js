@@ -212,9 +212,49 @@ function armar(r, etapa, hasta, despues, fijada = false) {
 const MOVIDO_M = 150; // se movió ~150 m…
 const CADA_MS = 60_000; // …o pasó 1 min (moviéndose)
 const MIN_GAP_MS = 15_000;
-const FUERA_M = 100; // con una ruta elegida: solo si se sale de ella
+const FUERA_M = 100; // con una ruta elegida: solo si se sale de ella…
+const FUERA_VECES = 2; // …en dos lecturas seguidas (el GPS de una PC salta cientos de metros)
 const ESPERA_AJENA_MS = 8_000;
 const DESTINO_MOVIDO_M = 80; // el destino se mueve (pasajero / cliente en vivo)
+// Sin ruta de Google todavía: no se dibuja la línea recta (para que no
+// aparezca un instante antes de la de las calles) salvo que Google no
+// responda en este tiempo.
+const ESPERA_EMISOR_MS = 16_000;
+const ESPERA_QUIEN_MIRA_MS = 26_000;
+const FIJADA_VIGENTE_MS = 45 * 60_000;
+
+// Qué tan distinta es la ruta `b` de la `a` (promedio de metros de una
+// muestra de puntos de `b` a la línea `a`): para seguir por la elegida.
+function separacion(a, b) {
+  if (!a?.length || !b?.length) return Infinity;
+  const paso = Math.max(1, Math.floor(b.length / 20));
+  let suma = 0;
+  let n = 0;
+  for (let i = 0; i < b.length; i += paso) {
+    suma += Math.min(distanciaARuta(a, b[i]), 2000);
+    n++;
+  }
+  return n ? suma / n : Infinity;
+}
+
+// La ruta elegida se recuerda (por entrega / viaje y etapa) aunque se
+// cierre y se vuelva a abrir el mapa.
+function guardarFijada(clave, r) {
+  try {
+    if (r) sessionStorage.setItem(clave, JSON.stringify(r));
+    else sessionStorage.removeItem(clave);
+  } catch {
+    /* sin almacenamiento: solo no se recuerda */
+  }
+}
+function leerFijada(clave) {
+  try {
+    const r = JSON.parse(sessionStorage.getItem(clave) || "null");
+    return r && typeof r.polilinea === "string" && Date.now() - (r.fijada_at || 0) < FIJADA_VIGENTE_MS ? r : null;
+  } catch {
+    return null;
+  }
+}
 
 // Ruta viva entre `desde` (el vehículo) y `hasta`, con un tramo previo
 // opcional `despues` (p. ej. pasajero → destino) en la misma consulta.
@@ -226,11 +266,14 @@ const DESTINO_MOVIDO_M = 80; // el destino se mueve (pasajero / cliente en vivo)
 //     sin gastar otra consulta.
 //   - quien mira la calcula por su cuenta solo si nadie se la manda
 //     (el conductor cerró el chat, etc.).
-// Devuelve la vista recortada desde el vehículo y el tiempo que falta.
-export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hasta, despues = null, emisor = true, alPublicar }) {
+//   - `clave` (id de la entrega / viaje): recuerda la ruta elegida.
+// Devuelve la vista recortada desde el vehículo y el tiempo que falta;
+// `esperando`: todavía no llegó la de Google (no dibujar la recta).
+export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hasta, despues = null, emisor = true, alPublicar, clave = null }) {
   const [ruta, setRuta] = useState(null);
   const [alternativas, setAlternativas] = useState(null); // null | 'cargando' | 'error' | [ruta]
-  const est = useRef({ calc: null, recibida: 0, vuelo: false, falla: 0, inicio: 0 });
+  const [vencida, setVencida] = useState(false);
+  const est = useRef({ calc: null, recibida: 0, vuelo: false, falla: 0, inicio: 0, fuera: 0 });
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -248,38 +291,84 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
   const etapa = activo && hasta ? `${etapaBase || "ruta"}|${despues ? "+" : ""}` : "";
   const etapaRef = useRef(etapa);
   etapaRef.current = etapa;
+  const claveFija = clave && etapa ? `tz-ruta-fija:${clave}:${etapa}` : null;
+  const claveFijaRef = useRef(claveFija);
+  claveFijaRef.current = claveFija;
 
-  // Etapa nueva (otro destino, ya recogió, se apagó): empieza de cero.
+  // Etapa nueva (otro destino, ya recogió, se apagó): empieza de cero, o
+  // con la ruta que se había elegido para esta etapa.
   useEffect(() => {
-    setRuta(null);
+    const guardada = emisor && claveFija ? leerFijada(claveFija) : null;
+    const inicial = guardada && guardada.etapa === etapa ? { ...guardada, at: Date.now() } : null;
+    setRuta(inicial);
     setAlternativas(null);
-    est.current = { calc: null, recibida: 0, vuelo: false, falla: 0, inicio: Date.now() };
-  }, [etapa]);
+    setVencida(false);
+    est.current = {
+      calc: inicial ? { at: Date.now(), desde: pos.current.desde } : null,
+      recibida: 0,
+      vuelo: false,
+      falla: 0,
+      inicio: Date.now(),
+      fuera: 0,
+    };
+    if (inicial) publicarRef.current?.(inicial);
+    if (!etapa) return undefined;
+    const t = setTimeout(() => setVencida(true), emisor ? ESPERA_EMISOR_MS : ESPERA_QUIEN_MIRA_MS);
+    return () => clearTimeout(t);
+  }, [etapa]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const calcular = useCallback(async () => {
-    const { desde: d, hasta: h, despues: x } = pos.current;
-    if (!d || !h || est.current.vuelo) return;
-    const suEtapa = etapaRef.current;
-    est.current.vuelo = true;
-    est.current.calc = { at: Date.now(), desde: d };
-    const rutas = await pedirRutas(client, {
-      origen: d,
-      destino: x || h,
-      paradas: x ? [h] : [],
-      trafico: true,
-    });
-    est.current.vuelo = false;
-    if (!vivo.current) return;
-    if (!rutas) {
-      est.current.falla = Date.now();
-      return;
-    }
-    // La etapa pudo cambiar mientras tanto.
-    if (etapaRef.current !== suEtapa) return;
-    const nueva = armar(rutas[0], suEtapa, h, x);
-    setRuta(nueva);
-    if (emisor) publicarRef.current?.(nueva);
-  }, [client, emisor]);
+  // `preferir`: la ruta elegida a mano — se pide con alternativas y se
+  // sigue por la más parecida (no vuelve a la recomendada de Google).
+  const calcular = useCallback(
+    async (preferir = null) => {
+      const { desde: d, hasta: h, despues: x } = pos.current;
+      if (!d || !h || est.current.vuelo) return;
+      const suEtapa = etapaRef.current;
+      est.current.vuelo = true;
+      est.current.calc = { at: Date.now(), desde: d };
+      const rutas = await pedirRutas(
+        client,
+        preferir
+          ? { origen: d, destino: h, alternativas: true, trafico: true }
+          : { origen: d, destino: x || h, paradas: x ? [h] : [], trafico: true }
+      );
+      est.current.vuelo = false;
+      if (!vivo.current) return;
+      if (!rutas) {
+        est.current.falla = Date.now();
+        setVencida(true);
+        return;
+      }
+      // La etapa pudo cambiar mientras tanto.
+      if (etapaRef.current !== suEtapa) return;
+      let nueva;
+      if (preferir) {
+        const base = decodificarPolilinea(preferir.polilinea);
+        let elegida = rutas[0];
+        let mejor = Infinity;
+        rutas.forEach((r) => {
+          const s =
+            preferir.descripcion && r.descripcion === preferir.descripcion ? -1 : separacion(base, decodificarPolilinea(r.polilinea));
+          if (s < mejor) {
+            mejor = s;
+            elegida = r;
+          }
+        });
+        nueva = {
+          ...armar(elegida, suEtapa, h, x, true),
+          previa: preferir.previa ?? null,
+          previa_s: preferir.previa_s ?? null,
+          fijada_at: preferir.fijada_at || Date.now(),
+        };
+        if (claveFijaRef.current) guardarFijada(claveFijaRef.current, nueva);
+      } else {
+        nueva = armar(rutas[0], suEtapa, h, x);
+      }
+      setRuta(nueva);
+      if (emisor) publicarRef.current?.(nueva);
+    },
+    [client, emisor]
+  );
 
   // ¿Toca recalcular? Con cada punto nuevo y cada 15 s.
   const revisar = useCallback(() => {
@@ -300,15 +389,22 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
       return;
     }
     if (ahora - e.calc.at < MIN_GAP_MS) return;
+    const preferir = r.fijada ? r : null;
     if (!cerca(r.hasta, pos.current.hasta, DESTINO_MOVIDO_M)) {
-      calcular();
+      calcular(preferir);
+      return;
+    }
+    if (r.fijada) {
+      // Elegida a mano: se respeta mientras siga por ella.
+      const fuera = distanciaARuta(decodificarPolilinea(r.polilinea), d) > FUERA_M;
+      e.fuera = fuera ? (e.fuera || 0) + 1 : 0;
+      if (e.fuera >= FUERA_VECES) {
+        e.fuera = 0;
+        calcular(r);
+      }
       return;
     }
     const movido = metros(e.calc.desde, d);
-    if (r.fijada) {
-      if (distanciaARuta(decodificarPolilinea(r.polilinea), d) > FUERA_M) calcular();
-      return;
-    }
     if (movido >= MOVIDO_M || (ahora - e.calc.at >= CADA_MS && movido >= 25)) calcular();
   }, [etapa, emisor, calcular]);
 
@@ -348,8 +444,15 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
     (r) => {
       const { hasta: h, despues: x } = pos.current;
       const previa = rutaRef.current?.previa ?? null;
-      const nueva = { ...armar(r, etapaRef.current, h, x, true), previa, previa_s: rutaRef.current?.previa_s ?? null };
+      const nueva = {
+        ...armar(r, etapaRef.current, h, x, true),
+        previa,
+        previa_s: rutaRef.current?.previa_s ?? null,
+        fijada_at: Date.now(),
+      };
       est.current.calc = { at: Date.now(), desde: pos.current.desde };
+      est.current.fuera = 0;
+      if (claveFijaRef.current) guardarFijada(claveFijaRef.current, nueva);
       setRuta(nueva);
       if (emisor) publicarRef.current?.(nueva);
     },
@@ -375,5 +478,6 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
     };
   }, [ruta, puntos, puntosPrevia, desde?.lat, desde?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { ruta, vista, recibir, republicar, alternativas, pedirAlternativas, fijar, cerrarAlternativas };
+  const esperando = !!etapa && !ruta && !vencida;
+  return { ruta, vista, esperando, recibir, republicar, alternativas, pedirAlternativas, fijar, cerrarAlternativas };
 }

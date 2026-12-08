@@ -21,6 +21,12 @@ import { useEstilosRuta } from "./RutaNeon";
 //     `ampliarCorrido` deja lugar al botón de encuadre del mapa chico).
 //   - capas(full): lo que va encima del mapa (llegada, «Rutas»…), en la
 //     pantalla completa también.
+//   - abrirTick: al cambiar, abre la pantalla completa (p. ej. «Rutas»);
+//     onCerrarFull() al cerrarla.
+//   - ampliarIcono / ampliarTitulo / onAmpliar: otro ícono y acción para el
+//     botón de ampliar (p. ej. «buscar repartidor» en la Caja).
+//   - enfocar: { lat, lng, n } — al cambiar `n`, el mapa va a ese punto.
+//   - marcadores con onClick: se pueden tocar (los demás dejan pasar el gesto).
 
 const NS = "http://www.w3.org/2000/svg";
 const DIBUJO_MS = 800;
@@ -80,7 +86,8 @@ function crearCapa(google) {
     }
 
     onAdd() {
-      this.getPanes().overlayLayer.appendChild(this.div);
+      // En la capa que recibe toques: los íconos con onClick se pueden tocar.
+      this.getPanes().overlayMouseTarget.appendChild(this.div);
     }
 
     onRemove() {
@@ -172,7 +179,17 @@ function crearCapa(google) {
           el.innerHTML = m.html;
           el.dataset.html = m.html;
         }
-        el.className = `tz-gm-marca ${m.className || ""}`;
+        el.className = `tz-gm-marca ${m.className || ""}${m.onClick ? " is-tocable" : ""}`;
+        el.onclick = m.onClick
+          ? (ev) => {
+              ev.stopPropagation();
+              m.onClick();
+            }
+          : null;
+        if (m.onClick && !el.dataset.sinGestos) {
+          el.dataset.sinGestos = "1";
+          google.maps.OverlayView.preventMapHitsAndGesturesFrom(el);
+        }
         const [w, h] = m.tam || [26, 26];
         const [ax, ay] = m.ancla || [w / 2, h / 2];
         const p = px(m);
@@ -248,6 +265,7 @@ function MapaBase({
   modoEncuadre = "siempre",
   recentrarTick = 0,
   gestos = "greedy",
+  enfocar = null,
 }) {
   const caja = useRef(null);
   const mapa = useRef(null);
@@ -313,16 +331,38 @@ function MapaBase({
   useEffect(() => {
     if (recentrarTick && mapa.current) encuadrar(window.google, mapa.current, encuadre);
   }, [recentrarTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ir a un punto (tocar una tarjeta: el mapa va al repartidor).
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !enfocar || typeof enfocar.lat !== "number") return;
+    m.panTo({ lat: enfocar.lat, lng: enfocar.lng });
+    if ((m.getZoom() || 0) < 16) m.setZoom(16);
+  }, [enfocar?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={caja} className={`tz-gm ${className}`} />;
 }
 
 const CIERRE_MS = 280;
 
-export default function MapaGoogle({ ampliable = true, ampliarCorrido = false, capas = null, ...props }) {
+export default function MapaGoogle({
+  ampliable = true,
+  ampliarCorrido = false,
+  capas = null,
+  abrirTick = 0,
+  onCerrarFull = null,
+  ampliarIcono: IconoAmpliar = Fullscreen,
+  ampliarTitulo = "Pantalla completa",
+  onAmpliar = null,
+  ...props
+}) {
   const [full, setFull] = useState(false); // false | 'abierto' | 'cerrando'
   const [tick, setTick] = useState(0);
   useEstilosMapa();
+
+  // Abrir desde afuera (p. ej. «Rutas» en el mapa chico).
+  useEffect(() => {
+    if (abrirTick) setFull("abierto");
+  }, [abrirTick]);
 
   // Mientras está ampliado, la página de atrás no se desplaza.
   useEffect(() => {
@@ -336,6 +376,7 @@ export default function MapaGoogle({ ampliable = true, ampliarCorrido = false, c
 
   const cerrar = () => {
     setFull("cerrando");
+    onCerrarFull?.();
     setTimeout(() => setFull(false), CIERRE_MS);
   };
 
@@ -346,11 +387,14 @@ export default function MapaGoogle({ ampliable = true, ampliarCorrido = false, c
         <button
           type="button"
           className={`tz-gm-ampliar ${ampliarCorrido ? "is-corrido" : ""}`}
-          onClick={() => setFull("abierto")}
-          aria-label="Ver el mapa en pantalla completa"
-          title="Pantalla completa"
+          onClick={() => {
+            onAmpliar?.();
+            setFull("abierto");
+          }}
+          aria-label={ampliarTitulo}
+          title={ampliarTitulo}
         >
-          <Fullscreen size={15} />
+          <IconoAmpliar size={15} />
         </button>
       )}
       {full &&
@@ -392,6 +436,9 @@ function useEstilosMapa() {
       .tz-gm-capa { position: absolute; left: 0; top: 0; pointer-events: none; }
       .tz-gm-svg { position: absolute; overflow: visible; pointer-events: none; }
       .tz-gm-marca { pointer-events: none; display: flex; align-items: center; justify-content: center; }
+      .tz-gm-marca.is-tocable { pointer-events: auto; cursor: pointer; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-gm-marca.is-tocable:hover { transform: scale(1.15); }
+      .tz-gm-marca.is-tocable:active { transform: scale(.9); }
       .tz-gm-ampliar { position: absolute; z-index: 501; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center;
         width: 30px; height: 30px; border-radius: 999px; cursor: pointer; color: #00e0ff;
         background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.15);
@@ -426,6 +473,7 @@ function useEstilosMapa() {
         backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none;
         animation: tz-gm-eta-in 0.55s cubic-bezier(.34, 1.56, .64, 1) both; }
       .tz-gm-eta b { color: #39ffb0; }
+      .tz-gm-trazando { color: #9fe9ff; font-weight: 700; }
       .tz-gm-eta small { font-weight: 700; color: #9fb3c8; }
       @keyframes tz-gm-eta-in { from { opacity: 0; transform: translateY(10px) scale(0.85); } to { opacity: 1; transform: none; } }
     `;

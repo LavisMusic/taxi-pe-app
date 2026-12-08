@@ -1073,7 +1073,7 @@ export default function ConductorPage() {
          dice claro de entrada. "Ver Chat" cierra el modal Y redirige la
          pestaña activa de la bandeja al pasajero nuevo. */}
       {alertaSenas && (
-        <div className="tz-modal-backdrop">
+        <div className="tz-modal-backdrop tz-senas-fondo" key={alertaSenas.mensajeId}>
           <div className="tz-senas-alert" onClick={(e) => e.stopPropagation()}>
             <span className="tz-senas-alert-icon" aria-hidden="true">
               🙋‍♂️

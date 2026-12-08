@@ -1551,32 +1551,8 @@ export default function ChatWindow({
                 ? "Negociando tarifa…"
                 : "Viaje Confirmado — Geolocalizando pasajero…"}
             </span>
-            {/* Navegación Externa: reemplaza al trazado interno de OSRM
-               (Extirpación Total de OSRM) — en vez de dibujar una ruta
-               adentro de esta app, el Conductor navega con la app que
-               ya usa a diario. Solo visible en_transito (pasajeroABordo)
-               y con destino conocido — antes de recoger al pasajero no
-               hay destino todavía (ver destinoViaje más arriba). */}
-            {pasajeroABordo && destinoViaje && (
-              <div className="tz-chat-nav-externa-row">
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${destinoViaje.lat},${destinoViaje.lon}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="tz-chat-nav-externa-btn tz-chat-nav-maps-btn"
-                >
-                  🗺️ Navegar en Maps
-                </a>
-                <a
-                  href={`https://waze.com/ul?ll=${destinoViaje.lat},${destinoViaje.lon}&navigate=yes`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="tz-chat-nav-externa-btn tz-chat-nav-waze-btn"
-                >
-                  👻 Navegar en Waze
-                </a>
-              </div>
-            )}
+            {/* Sin Waze / Google Maps: la ruta por las calles, la llegada
+               y «Rutas» ya están en el mapa del viaje (MapaViaje). */}
             {/* Fase 1 (negociación): este botón no debe existir —
                ni siquiera oculto por CSS, directamente no se monta.
                Recién aparece en Fase 2 (oferta aceptada). */}

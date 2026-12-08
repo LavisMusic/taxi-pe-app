@@ -171,12 +171,20 @@ export default function EntregasRepartidorPanel({
   const ofertasVistasRef = useRef(new Set());
   const hidratadoRef = useRef(false);
   useEffect(() => {
-    const ids = ofertas.map((o) => o.oferta_id);
+    // Clave por oferta + hora de envío: si el negocio vuelve a mandarle
+    // la petición (misma fila, created_at nuevo) cuenta como NUEVA y el
+    // pantallazo vuelve a salir.
+    const ids = ofertas.map((o) => `${o.oferta_id}:${o.oferta_creada_at || ""}`);
     if (!hidratadoRef.current) {
-      // Primera pasada: sembrar lo que ya había sin avisar (ej. el
-      // conductor recargó la página con una oferta pendiente).
+      // Primera pasada (abrió la app, recargó, volvió desde el aviso):
+      // lo que ya había no se repite, salvo una petición recién llegada
+      // que todavía puede responder.
       hidratadoRef.current = true;
       ids.forEach((id) => ofertasVistasRef.current.add(id));
+      const fresca = ofertas.some(
+        (o) => o.oferta_creada_at && Date.now() - new Date(o.oferta_creada_at).getTime() < 25000
+      );
+      if (fresca && !bloqueado) setAlertaOferta(true);
       return;
     }
     if (bloqueado) {
@@ -380,7 +388,7 @@ export default function EntregasRepartidorPanel({
       )}
 
       {alertaOferta && !bloqueado && (
-        <div className="tz-modal-backdrop">
+        <div className="tz-modal-backdrop tz-senas-fondo">
           <div className="tz-senas-alert" onClick={(e) => e.stopPropagation()}>
             <span className="tz-senas-alert-icon" aria-hidden="true">
               🙋‍♂️
