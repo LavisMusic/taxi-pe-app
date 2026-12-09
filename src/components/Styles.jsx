@@ -8066,7 +8066,10 @@ export default function Styles() {
       }
       /* Caras en los chats (personas y tiendas): la foto sola, sin marco ni
          fondo, como los logos de Taxi PE y Tonazo; sin foto, solo el sticker. */
-      .tz-chat-cara { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; border: none; border-radius: 0; background: none; }
+      /* Fotos de perfil en Mensajes: marco de bordes redondos e invisible
+         (sin borde ni fondo); la foto llena el marco y se recorta en sus esquinas. */
+      .tz-chat-cara { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border: none; border-radius: 12px; background: none; overflow: hidden; }
+      .tz-chatfijo-logo, .tz-chatped-foto { border-radius: 12px !important; border: none; overflow: hidden; }
       .tz-chat-sticker {
         width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
         color: var(--cyan); background: none; border: none; filter: drop-shadow(0 0 6px rgba(43,232,255,0.45));

@@ -60,8 +60,15 @@ export function divIconLuz({ className = "", html, iconSize, iconAnchor }, color
 }
 
 // El mismo HTML con su luz, para el mapa de Google (MapaGoogle.jsx).
+// Un brillo gris no se ve como luz (nivel «económico» = #9ca3af): esos
+// grises se encienden en el cian neón de la ruta.
+function colorDeLuz(color) {
+  const c = String(color || "").trim().toLowerCase();
+  if (!c || ["#9ca3af", "#9aa7c7", "#94a3b8", "#a1a1aa", "#6b7280", "gray", "grey"].includes(c)) return "#2be8ff";
+  return color;
+}
 export function htmlLuz(html, color, encendido) {
-  return `<div class="tz-luz${encendido ? " is-on" : ""}" style="--tz-luz:${color}">${html}</div>`;
+  return `<div class="tz-luz${encendido ? " is-on" : ""}" style="--tz-luz:${colorDeLuz(color)}">${html}</div>`;
 }
 
 // Spec de ícono (className/html/iconSize/iconAnchor) → marcador de MapaGoogle.
@@ -285,6 +292,11 @@ export function useEstilosRuta() {
         flex-shrink: 0; width: 31px !important; height: 31px !important; object-fit: contain !important; }
       .tz-luz .tz-mt { width: calc(var(--tam) + 5px); height: calc(var(--tam) + 5px); }
       .tz-luz .tz-mt-cara img { object-fit: contain; border-radius: 7px; }
+      /* Fotos del vehículo con fondo propio (p. ej. negro): sin el círculo
+         se veía un cuadrado; se funden suave en la luz, sin bordes duros. */
+      .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img {
+        -webkit-mask-image: radial-gradient(circle closest-side, #000 74%, transparent 100%);
+        mask-image: radial-gradient(circle closest-side, #000 74%, transparent 100%); }
       .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }
     `;
     document.head.appendChild(s);
