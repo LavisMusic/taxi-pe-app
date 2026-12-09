@@ -721,15 +721,21 @@ export default function ConductorPage() {
                     {rechazado ? "Enviar mi verificación de nuevo" : "Verificar mi cuenta"}
                   </button>
                 )}
-                <label className="tz-field-label">Tu vehículo</label>
-                <Dropdown
-                  value={conductor.categoria_id ?? ""}
-                  onChange={elegirVehiculo}
-                  options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
-                  placeholder="¿Qué vehículo manejas?"
-                  disabled={guardandoVehiculo}
-                  ariaLabel="Tu vehículo"
-                />
+                {/* Solo mientras no envió la verificación: el formulario ya
+                    pide el vehículo (en revisión o al reenviarla). */}
+                {!enRevision && !rechazado && (
+                  <>
+                    <label className="tz-field-label">Tu vehículo</label>
+                    <Dropdown
+                      value={conductor.categoria_id ?? ""}
+                      onChange={elegirVehiculo}
+                      options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
+                      placeholder="¿Qué vehículo manejas?"
+                      disabled={guardandoVehiculo}
+                      ariaLabel="Tu vehículo"
+                    />
+                  </>
+                )}
               </div>
             )}
             {/* Aviso antes de vencer y días de gracia (20261214110000). */}

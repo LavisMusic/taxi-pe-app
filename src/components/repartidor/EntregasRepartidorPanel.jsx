@@ -103,6 +103,8 @@ export default function EntregasRepartidorPanel({
   // no hay dos sondeos); sin él, el panel abre el suyo.
   const propio = useEntregasRepartidor(datos ? null : conductorId);
   const {
+    reasignada,
+    cerrarReasignada,
     ofertas,
     entregasActivas,
     loading,
@@ -385,6 +387,22 @@ export default function EntregasRepartidorPanel({
             refresh?.();
           }}
         />
+      )}
+
+      {/* La tienda le quitó el pedido para dárselo a otro (no llegó / demora). */}
+      {reasignada && (
+        <div className="tz-modal-backdrop tz-senas-fondo" key={reasignada.id}>
+          <div className="tz-senas-alert tz-reasignada" onClick={(e) => e.stopPropagation()}>
+            <span className="tz-senas-alert-icon" aria-hidden="true">
+              🔁
+            </span>
+            <h2>{reasignada.sucursal} reasignó el pedido</h2>
+            <p className="tz-reasignada-txt">Se lo dio a otro repartidor: ya no tienes que recogerlo.</p>
+            <button type="button" className="tz-scan-btn tz-senas-alert-btn" onClick={cerrarReasignada}>
+              Entendido
+            </button>
+          </div>
+        </div>
       )}
 
       {alertaOferta && !bloqueado && (

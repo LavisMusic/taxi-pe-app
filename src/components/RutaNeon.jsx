@@ -255,21 +255,37 @@ export function useEstilosRuta() {
       .tz-ruta-pulsos, .tz-ruta-previa { transition: opacity 0.5s ease; }
       .tz-ruta-espera { opacity: 0 !important; }
 
+      /* Íconos de la ruta SIN círculo (2026-12-09): solo el ícono (vehículo,
+         logo de la tienda, bandera, cliente) con su luz detrás. La luz tiene
+         un centro más denso, así el inicio y el fin del trazo quedan debajo
+         del ícono sin verse el corte. Sin drop-shadow en el ícono: en iPhone
+         dibujaba un cuadro alrededor dentro del mapa chico. */
       .tz-luz { position: relative; isolation: isolate; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
       .tz-luz::before, .tz-luz::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; }
-      .tz-luz::before { inset: -9px; z-index: -1; background: radial-gradient(circle, var(--tz-luz) 0%, transparent 68%); }
+      .tz-luz::before { inset: -11px; z-index: -1; opacity: .8;
+        background: radial-gradient(circle closest-side, color-mix(in srgb, var(--tz-luz) 62%, #05030c) 0%, color-mix(in srgb, var(--tz-luz) 62%, #05030c) 34%,
+          color-mix(in srgb, var(--tz-luz) 38%, transparent) 58%, transparent 100%); }
       .tz-luz::after { inset: -2px; border: 2px solid var(--tz-luz); box-shadow: 0 0 10px var(--tz-luz); }
       .tz-luz.is-on::before { animation: tz-luz-respira 2.2s ease-in-out infinite; }
       .tz-luz.is-on::after { animation: tz-luz-aro 0.9s cubic-bezier(.2,.8,.3,1) 1; }
-      .tz-luz.is-on > * { filter: drop-shadow(0 0 6px var(--tz-luz)); transition: filter 0.4s ease; }
       @keyframes tz-luz-aro {
         0% { transform: scale(0.6); opacity: 1; }
         100% { transform: scale(2.8); opacity: 0; }
       }
       @keyframes tz-luz-respira {
-        0%, 100% { transform: scale(0.85); opacity: 0.35; }
-        50% { transform: scale(1.2); opacity: 0.75; }
+        0%, 100% { transform: scale(0.92); opacity: 0.8; }
+        50% { transform: scale(1.18); opacity: 1; }
       }
+      .tz-luz .tz-radar-marker, .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-destino, .tz-luz .tz-dlv-veh,
+      .tz-luz .tz-dlv-veh-img, .tz-luz .tz-mt-cara {
+        background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+      .tz-luz .tz-radar-marker, .tz-luz .tz-dlv-destino, .tz-luz .tz-dlv-veh {
+        width: auto; height: auto; font-size: 25px !important; line-height: 1; animation: none; }
+      .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img {
+        flex-shrink: 0; width: 31px !important; height: 31px !important; object-fit: contain !important; }
+      .tz-luz .tz-mt { width: calc(var(--tam) + 5px); height: calc(var(--tam) + 5px); }
+      .tz-luz .tz-mt-cara img { object-fit: contain; border-radius: 7px; }
+      .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }
     `;
     document.head.appendChild(s);
   }, []);

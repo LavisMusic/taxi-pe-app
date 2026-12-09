@@ -10,7 +10,7 @@ import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
 import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "../RutaNeon";
 import MapaGoogle from "../MapaGoogle";
 import RutasConductor from "../RutasConductor";
-import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
+import { metros, textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
 import { iconoTienda } from "../../lib/marcadorTienda";
 
 // Mapa en vivo de la entrega — MISMO estilo que el mapa del chat de un
@@ -101,7 +101,7 @@ function frescura(atMs) {
 }
 
 // `tienda` ({ nombre, logo }): la sucursal con el logo del negocio en un círculo.
-export default function MapaEntrega({ entregaId, conductorId = null, destino = null, origen = null, posInicial = null, estado = null, tienda = null, client = supabase }) {
+export default function MapaEntrega({ entregaId, conductorId = null, destino = null, origen = null, posInicial = null, estado = null, tienda = null, client = supabase, onDistancia = null }) {
   const [repartidor, setRepartidor] = useState(
     posInicial && typeof posInicial.lat === "number" ? { lat: posInicial.lat, lng: posInicial.lng } : null
   );
@@ -222,6 +222,13 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
   const [abrirFull, setAbrirFull] = useState(0);
   rutaRef.current = ruta;
   const eta = ruta.vista?.eta_s;
+  // Cuánto le falta al repartidor hasta el punto de esta etapa (la tienda o
+  // el cliente): por las calles si hay ruta de Google; si no, en línea recta.
+  const faltaM = ruta.vista?.restante_m ?? (repartidor && hastaRuta ? metros(repartidor, hastaRuta) : null);
+  const faltaRedondo = faltaM == null ? null : Math.round(faltaM / 10) * 10;
+  useEffect(() => {
+    onDistancia?.(faltaRedondo);
+  }, [faltaRedondo]); // eslint-disable-line react-hooks/exhaustive-deps
   const marcadoresGoogle = usarGoogle
     ? [
         origen && marcadorGoogle("tienda", origen, iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), color, luzOrigen, 1),

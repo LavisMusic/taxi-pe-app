@@ -42,18 +42,19 @@ function conveniencia(r, masRapida) {
   return "rojo";
 }
 
-const misma = (a, b) =>
-  !!(a && b) && Math.abs((a.distancia_m || 0) - (b.distancia_m || 0)) < 40 && Math.abs((a.duracion_s || 0) - (b.duracion_s || 0)) < 45;
-
+// `enUso` lo marca useRutaViva (googleMapas.js): una sola, por el trazo.
 export default function RutasConductor({ alternativas, actual, vista, onAbrir, onElegir, onCerrar, flotante = false }) {
   useEstilos();
   const abierto = alternativas != null;
-  const lista = Array.isArray(alternativas) ? alternativas : [];
+  const todas = Array.isArray(alternativas) ? alternativas : [];
+  const actualEnLista = todas.some((r) => r.enUso);
+  // Hasta 3 tarjetas en total, fijas (sin deslizar): si la en uso no está
+  // entre las sugeridas, ocupa uno de los 3 lugares.
+  const lista = actual && !actualEnLista ? todas.slice(0, 2) : todas.slice(0, 3);
   const masRapida = lista.length ? Math.min(...lista.map((r) => r.duracion_s || Infinity)) : 0;
-  const base = lista.find((r) => misma(r, actual)) || lista[0] || null;
+  const base = lista.find((r) => r.enUso) || lista[0] || null;
   // Google solo devolvió la que ya se usa: no hay otra por dónde ir.
-  const unica = Array.isArray(alternativas) && lista.length <= 1;
-  const actualEnLista = lista.some((r) => misma(r, actual));
+  const unica = Array.isArray(alternativas) && todas.length <= 1;
   const tActual = trafico(actual);
 
   return (
@@ -68,7 +69,7 @@ export default function RutasConductor({ alternativas, actual, vista, onAbrir, o
         Rutas
       </button>
       {abierto && flotante && (
-        <div className="tz-rutas-cards" role="list" aria-label="Rutas">
+        <div className="tz-rutas-cards is-fijas" role="list" aria-label="Rutas">
           {actual && !actualEnLista && (
             <div className="tz-rutas-card is-uso" style={{ "--c": "#39ffb0" }} role="listitem">
               <span className="tz-rutas-tag">En uso</span>
@@ -107,7 +108,7 @@ export default function RutasConductor({ alternativas, actual, vista, onAbrir, o
           )}
 
           {lista.map((r, i) => {
-            const enUso = misma(r, actual);
+            const enUso = !!r.enUso;
             const t = trafico(r);
             const dif = base && r !== base ? Math.round((r.duracion_s - base.duracion_s) / 60) : 0;
             const etiqueta = r.etiquetas?.map((e) => ETIQUETA[e]).find(Boolean) || (i === 0 ? "Recomendada" : "Alternativa");
@@ -172,12 +173,24 @@ function useEstilos() {
       /* Tarjetas en fila hacia abajo, sin cuadro: arriba a la izquierda del
          mapa ampliado (centradas en el celular). Mismo diseño que las de
          los repartidores del mapa de la Caja (.tz-rutas-cards). */
-      .tz-rutas-cards { position: absolute; z-index: 6; top: calc(62px + env(safe-area-inset-top, 0px)); left: 12px;
-        width: min(270px, calc(100vw - 24px)); max-height: calc(100% - 150px); overflow-y: auto; overscroll-behavior: contain;
-        display: flex; flex-direction: column; gap: 9px; padding: 2px 4px 8px; scrollbar-width: none; }
+      /* El contenedor deja aire alrededor (padding con margen negativo)
+         para que el brillo de las tarjetas no se corte. Los repartidores
+         de la Caja sí se deslizan; las rutas (.is-fijas, máximo 3) no. Sin
+         máscara de desvanecido: con el desenfoque de las tarjetas pintaba
+         un rectángulo claro sobre el mapa. */
+      .tz-rutas-cards { position: absolute; z-index: 6; top: calc(48px + env(safe-area-inset-top, 0px)); left: -2px;
+        width: min(298px, calc(100vw - 4px)); box-sizing: border-box; max-height: calc(100% - 120px); overflow-y: auto; overscroll-behavior: contain;
+        display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 22px; scrollbar-width: none; }
       .tz-rutas-cards::-webkit-scrollbar { display: none; }
+      .tz-rutas-cards.is-fijas { overflow: visible; max-height: none; }
       @media (max-width: 640px) {
         .tz-rutas-cards { left: 50%; transform: translateX(-50%); }
+        .tz-rutas-cards.is-fijas { gap: 8px; }
+        .tz-rutas-cards.is-fijas .tz-rutas-card { padding: 8px 11px 9px; border-radius: 14px; }
+        .tz-rutas-cards.is-fijas .tz-rutas-linea b { font-size: 16px; }
+        .tz-rutas-cards.is-fijas .tz-rutas-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+        .tz-rutas-cards.is-fijas .tz-rutas-nivel { margin-top: 3px; }
+        .tz-rutas-cards.is-fijas .tz-rutas-usar { margin-top: 6px; padding: 6px 10px; }
       }
       .tz-rutas-card { position: relative; overflow: hidden; flex-shrink: 0; padding: 10px 12px 11px; border-radius: 16px; color: #eafcff; text-align: left;
         background: linear-gradient(150deg, color-mix(in srgb, var(--c) 16%, rgba(6,9,18,0.94)), rgba(6,9,18,0.92) 70%);

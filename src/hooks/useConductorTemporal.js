@@ -73,8 +73,12 @@ export function useConductorTemporal() {
     if (resultado?.estado === "pin_invalido") {
       return { error: new Error("pin_invalido"), message: "El PIN debe tener 6 dígitos." };
     }
-    if (resultado?.estado === "duplicado") {
-      return { error: new Error("duplicado"), message: "Ya existe una cuenta con ese teléfono." };
+    if (["duplicado", "bloqueado", "cuenta_previa"].includes(resultado?.estado)) {
+      return {
+        error: new Error(resultado.estado),
+        message: "Ya existe una cuenta con ese teléfono.",
+        existente: { estado: resultado.estado, rol: resultado.rol || null, telefono },
+      };
     }
     if (resultado?.estado !== "ok") {
       return { error: new Error(resultado?.estado || "error"), message: "No se pudo crear tu cuenta. Intenta de nuevo." };

@@ -60,7 +60,7 @@ export function useConductores({ recolector = false } = {}) {
               "id, nombre, placa, telefono, localidad, foto_url, foto_portada_url, descripcion, estado, creditos, vencimiento_suscripcion, categoria_id, subgrupo_id, nivel_servicio, aprobado, asientos_totales, asientos_ocupados, membresia_paquete_id, nivel_servicio_solicitado, created_at"
             )
             .order("created_at", { ascending: false }),
-      supabase.from("categorias").select("id, nombre, orden, icono_url").order("orden", { ascending: true }),
+      supabase.from("categorias").select("*").order("orden", { ascending: true }),
       // Solo lectura acá — el CRUD completo de subgrupos vive en
       // useCategorias.js (usado por CategoriasModal). Esto es para
       // poblar los desplegables de Directorio/Registro de conductor.

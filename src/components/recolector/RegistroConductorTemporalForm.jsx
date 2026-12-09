@@ -5,6 +5,7 @@ import { useTaxiAuth } from "../../contexts/TaxiAuthContext";
 import { useConductorTemporal } from "../../hooks/useConductorTemporal";
 import { useLocalidades } from "../../hooks/useLocalidades";
 import Dropdown from "../Dropdown";
+import AvisoCuentaExistente from "../AvisoCuentaExistente";
 import { esNombreCompletoValido, esTelefonoValido } from "../../lib/taxiEnums";
 
 // Bug reportado: mismo aviso chico que el resto de logins — este
@@ -24,7 +25,7 @@ const ENTRAR_DELAY_MS = 700;
 // `rol="recolector"`: mismo registro (nombre y teléfono); entra de una a
 // /recolector con sus créditos de bienvenida y verifica su cuenta desde
 // ahí (VerificarRecolectorForm) dentro de los 7 días.
-export default function RegistroConductorTemporalForm({ onSuccess, rol = "conductor" }) {
+export default function RegistroConductorTemporalForm({ onSuccess, rol = "conductor", onIngresar = null }) {
   const { loginUsuario } = useTaxiAuth();
   const { registrarTemporal, loading } = useConductorTemporal();
   const navigate = useNavigate();
@@ -34,6 +35,8 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
   const [pin, setPin] = useState("");
   const [confirmarPin, setConfirmarPin] = useState("");
   const [error, setError] = useState("");
+  // El número ya tiene cuenta: aviso con «Ingresar» (no se crea otra).
+  const [existente, setExistente] = useState(null);
   const esRecolector = rol === "recolector";
   const { localidades } = useLocalidades();
 
@@ -62,13 +65,17 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
       return;
     }
 
-    const { usuario, message } = await registrarTemporal({
+    const { usuario, message, existente: ya } = await registrarTemporal({
       nombre: nombre.trim(),
       telefono: telefonoTrim,
       rol,
       pin,
       localidad: esRecolector ? null : localidad,
     });
+    if (ya) {
+      setExistente(ya);
+      return;
+    }
     if (!usuario) {
       setError(message);
       return;
@@ -82,6 +89,15 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
 
   return (
     <form onSubmit={handleSubmit}>
+      <AvisoCuentaExistente
+        aviso={existente}
+        onCerrar={() => setExistente(null)}
+        onIngresar={(tel) => {
+          setExistente(null);
+          if (onIngresar) onIngresar(tel);
+          else navigate("/login", { state: { telefono: tel } });
+        }}
+      />
       <p className="tz-stock-editor-sub">
         {esRecolector
           ? "Ingresa ya mismo con tus créditos de bienvenida — dentro de la app verificas tu cuenta (DNI y foto); podrás recargar cuando el Admin la apruebe. Si no la verificas en 7 días, se eliminará."

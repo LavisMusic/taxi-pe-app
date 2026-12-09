@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AvisoCuentaExistente from "./AvisoCuentaExistente";
 import { LogIn, UserPlus, ShieldCheck, KeyRound } from "lucide-react";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { usePasajeroAuth } from "../hooks/usePasajeroAuth";
@@ -47,6 +48,7 @@ export default function PasajeroAuthForm({ onSuccess }) {
   const [pin, setPin] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
+  const [existente, setExistente] = useState(null);
 
   // Primer ingreso sin PIN todavía: `login` devuelve `usuarioSinPin` en
   // vez de `usuario`. Puede ser 1) una cuenta temporal del registro
@@ -182,6 +184,17 @@ export default function PasajeroAuthForm({ onSuccess }) {
     return (
       <form onSubmit={handleVerificarCuenta}>
         <AvisoTop aviso={aviso} />
+      <AvisoCuentaExistente
+        aviso={existente}
+        onCerrar={() => setExistente(null)}
+        onIngresar={(tel) => {
+          setExistente(null);
+          setTelefono(tel);
+          setPin("");
+          setError("");
+          setModo("ingresar");
+        }}
+      />
         <p className="tz-stock-editor-sub">
           Hola, {usuarioSinPin.nombre_usuario} — completa tus datos para que tu cuenta deje de ser temporal.
         </p>
@@ -349,11 +362,15 @@ export default function PasajeroAuthForm({ onSuccess }) {
       setError("Para registrarte debes aceptar los Términos y Condiciones.");
       return;
     }
-    const { usuario, message } = await registrarTemporal({
+    const { usuario, message, existente: ya } = await registrarTemporal({
       nombre: nombreRegistro.trim(),
       telefono: telefonoTrim,
       pin: pinRegistro,
     });
+    if (ya) {
+      setExistente(ya);
+      return;
+    }
     if (!usuario) {
       setError(message);
       mostrar(message || "No se pudo crear la cuenta.", "error");

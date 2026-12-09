@@ -222,6 +222,9 @@ const DESTINO_MOVIDO_M = 80; // el destino se mueve (pasajero / cliente en vivo)
 const ESPERA_EMISOR_MS = 16_000;
 const ESPERA_QUIEN_MIRA_MS = 26_000;
 const FIJADA_VIGENTE_MS = 45 * 60_000;
+const MAX_RUTAS = 3; // «Rutas»: hasta 3 opciones, sin repetidas
+const MISMA_RUTA_M = 25; // dos rutas a menos de esto (en promedio) son la misma
+const EN_USO_M = 60; // la en uso: la más parecida a la actual, si está a menos de esto
 
 // Qué tan distinta es la ruta `b` de la `a` (promedio de metros de una
 // muestra de puntos de `b` a la línea `a`): para seguir por la elegida.
@@ -437,7 +440,17 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
     setAlternativas("cargando");
     const rutas = await pedirRutas(client, { origen: d, destino: h, alternativas: true, trafico: true });
     if (!vivo.current) return;
-    setAlternativas(rutas ? rutas.map((r) => ({ ...r, puntos: decodificarPolilinea(r.polilinea) })) : "error");
+    if (!rutas) return setAlternativas("error");
+    // Sin repetidas (Google a veces devuelve el mismo camino dos veces) y
+    // hasta 3.
+    const unicas = [];
+    for (const r of rutas) {
+      const puntos = decodificarPolilinea(r.polilinea);
+      if (unicas.some((u) => separacion(u.puntos, puntos) < MISMA_RUTA_M && separacion(puntos, u.puntos) < MISMA_RUTA_M)) continue;
+      unicas.push({ ...r, puntos });
+      if (unicas.length >= MAX_RUTAS) break;
+    }
+    setAlternativas(unicas);
   }, [client]);
 
   const fijar = useCallback(
@@ -461,6 +474,24 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
   const cerrarAlternativas = useCallback(() => setAlternativas(null), []);
 
   const puntos = useMemo(() => (ruta ? decodificarPolilinea(ruta.polilinea) : null), [ruta]);
+  // Cuál de las sugeridas es la que se usa: UNA sola, la más parecida al
+  // trazo actual (antes se comparaban solo distancia y tiempo, y dos
+  // caminos distintos de 550 m y ~2 min salían «En uso» a la vez).
+  const alternativasMarcadas = useMemo(() => {
+    if (!Array.isArray(alternativas)) return alternativas;
+    let mejor = -1;
+    let menor = Infinity;
+    if (puntos?.length) {
+      alternativas.forEach((r, i) => {
+        const d = r.polilinea === ruta?.polilinea ? 0 : separacion(puntos, r.puntos);
+        if (d < menor) {
+          menor = d;
+          mejor = i;
+        }
+      });
+    }
+    return alternativas.map((r, i) => ({ ...r, enUso: i === mejor && menor < EN_USO_M }));
+  }, [alternativas, puntos, ruta?.polilinea]);
   const puntosPrevia = useMemo(() => (ruta?.previa ? decodificarPolilinea(ruta.previa) : null), [ruta]);
   const vista = useMemo(() => {
     if (!ruta || !puntos || puntos.length < 2) return null;
@@ -479,5 +510,5 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
   }, [ruta, puntos, puntosPrevia, desde?.lat, desde?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const esperando = !!etapa && !ruta && !vencida;
-  return { ruta, vista, esperando, recibir, republicar, alternativas, pedirAlternativas, fijar, cerrarAlternativas };
+  return { ruta, vista, esperando, recibir, republicar, alternativas: alternativasMarcadas, pedirAlternativas, fijar, cerrarAlternativas };
 }

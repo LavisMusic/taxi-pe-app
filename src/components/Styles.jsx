@@ -3083,7 +3083,7 @@ export default function Styles() {
       .tz-pagoc-comprobante .tz-pegar-comprobante { margin-top: 0; }
       .tz-pagoc-pista { margin: 2px 0 0; font-size: 12px; color: var(--text-dim); text-align: center; animation: tz-pagoc-in 0.5s cubic-bezier(.34,1.56,.64,1) both; }
       /* Espera de 8 s tras copiar: línea de carga en el borde inferior del modal. */
-      .tz-pagoc-espera { position: fixed; height: 3px; z-index: 100000; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; pointer-events: none; }
+      .tz-pagoc-espera { position: fixed; height: 3px; z-index: 3600; /* debajo de Don Peje (3700) */ border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; pointer-events: none; }
       .tz-pagoc-espera-fill {
         display: block; height: 100%; width: 100%; transform-origin: left center; border-radius: 3px;
         background: linear-gradient(90deg, #2be8ff, #39ffb0); box-shadow: 0 0 10px rgba(43,232,255,0.8);
@@ -3461,7 +3461,10 @@ export default function Styles() {
         box-shadow: none;
         animation: tz-senas-entra .6s cubic-bezier(.34,1.56,.64,1) both;
       }
-      .tz-senas-alert-icon { font-size: 54px; display: block; margin-bottom: 12px; filter: drop-shadow(0 0 18px rgba(57,255,176,0.55));
+      /* inline-block con aire alrededor: en iPhone el emoji (más ancho que su
+         caja) se cortaba con el filtro de brillo y al girar. */
+      .tz-senas-alert-icon { font-size: 54px; line-height: 1.15; display: inline-block; padding: 14px 20px; margin: -14px 0 0; overflow: visible;
+        filter: drop-shadow(0 0 18px rgba(57,255,176,0.55));
         animation: tz-senas-saludo 1.6s ease-in-out .4s infinite; transform-origin: 60% 90%; }
       .tz-senas-alert h2 {
         margin: 0 0 22px;
@@ -3480,6 +3483,7 @@ export default function Styles() {
          .tz-scan-btn está definido MÁS ABAJO en esta hoja con la misma
          especificidad (una clase) — sin el .tz-scan-btn acá adelante,
          su cian ganaba por orden de aparición y pisaba este verde. */
+      .tz-reasignada-txt { margin: -12px 0 20px; font-size: 14px; line-height: 1.45; color: var(--text-dim); }
       .tz-scan-btn.tz-senas-alert-btn { background: var(--green-bg); border-color: rgba(57,255,176,0.5); color: var(--green); }
 
       /* ---- Chat Interno (ChatModal / ConductorChatInboxModal) ----
@@ -4672,6 +4676,14 @@ export default function Styles() {
         color: var(--text-dim);
         font-size: 13px;
       }
+      /* Títulos y subtítulos de los modales siempre centrados (2026-12-09);
+         la X de cerrar no los tapa. */
+      .tz-modal > h2, .tz-modal > .tz-stock-editor > h2, .tz-payment-modal > h2 {
+        text-align: center; justify-content: center; padding-left: 34px; padding-right: 34px; }
+      .tz-stock-editor > h2 { text-align: center; justify-content: center; }
+      .tz-modal > h2 + p, .tz-modal > h2 + .tz-stock-editor-sub, .tz-stock-editor > h2 + p, .tz-payment-modal > h2 + p { text-align: center; }
+      .tz-image-manager-actions { justify-content: center; }
+      .tz-image-manager-btn { justify-content: center; align-items: center; text-align: center; }
       .tz-stock-list {
         display: flex;
         flex-direction: column;
@@ -7948,6 +7960,29 @@ export default function Styles() {
       .tz-dp-ia strong { display: block; color: var(--text); font-size: 14px; }
       .tz-dp-ia small { display: block; color: var(--text-dim); font-size: 12px; line-height: 1.4; margin-top: 2px; }
       .tz-dp-titulo { margin: 6px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+      /* «Personaliza a Don Peje» (temasDonPeje.js): muestras del metal con su luz. */
+      .tz-dp-temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .tz-dp-tema { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; border-radius: 14px;
+        cursor: pointer; font-family: inherit; color: var(--text); background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft);
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), border-color .3s ease, box-shadow .3s ease, background .3s ease; }
+      .tz-dp-tema:hover { transform: translateY(-2px); }
+      .tz-dp-tema:active { transform: scale(.94); }
+      .tz-dp-tema.is-on { border-color: var(--led); background: color-mix(in srgb, var(--led) 10%, transparent);
+        box-shadow: 0 0 0 1px var(--led), 0 0 18px color-mix(in srgb, var(--led) 45%, transparent); }
+      .tz-dp-tema-muestra { position: relative; width: 38px; height: 38px; border-radius: 50%;
+        background: radial-gradient(circle at 32% 28%, #fff 0%, var(--cuerpo) 28%, color-mix(in srgb, var(--cuerpo) 45%, #0b0b14) 78%);
+        box-shadow: 0 0 14px color-mix(in srgb, var(--led) 55%, transparent); }
+      .tz-dp-tema-muestra i { position: absolute; left: 50%; top: 50%; width: 20px; height: 6px; margin: -3px 0 0 -10px; border-radius: 4px;
+        background: var(--led); box-shadow: 0 0 10px var(--led); animation: tz-dp-tema-led 2.2s ease-in-out infinite; }
+      @keyframes tz-dp-tema-led { 50% { opacity: .55; } }
+      .tz-dp-tema.is-on .tz-dp-tema-muestra { animation: tz-dp-tema-pop .5s cubic-bezier(.34,1.56,.64,1); }
+      @keyframes tz-dp-tema-pop { from { transform: scale(.7) rotate(-20deg); } to { transform: none; } }
+      .tz-dp-tema-nombre { font-size: 11.5px; font-weight: 800; }
+      .tz-dp-tema.is-bloqueado { opacity: .55; }
+      .tz-dp-tema.is-bloqueado .tz-dp-tema-muestra { filter: grayscale(.6); }
+      .tz-dp-tema-candado { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+        color: #ffd36b; background: rgba(0,0,0,0.45); }
+      .tz-dp-temas-nota { display: block; font-size: 11px; color: var(--text-dim); text-align: center; }
       .tz-dp-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
       .tz-dp-cifras span { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); }
       .tz-dp-cifras b { display: block; font-size: 22px; color: var(--cyan); font-family: 'Orbitron', sans-serif; }
@@ -8728,6 +8763,47 @@ export default function Styles() {
       /* Entrega en curso del repartidor: mismo diseño que los modales de
          delivery de la Caja (tarjeta del mapa + tarjeta de la persona). */
       .tz-dlv-estado-fila { display: flex; justify-content: center; margin-top: 2px; }
+      .tz-modal h2.tz-dlv-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 0 36px; }
+      .tz-dlv-rep-foto.is-redonda { border-radius: 50%; }
+      /* Contador propio de asientos (ContadorAsientos.jsx): mismo alto que los campos. */
+      .tz-contador-asientos { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box;
+        min-height: 46px; padding: 6px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); }
+      .tz-contador-asientos button { width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; border: 1px solid rgba(43,232,255,0.4); cursor: pointer;
+        display: flex; align-items: center; justify-content: center; color: #2be8ff; background: rgba(43,232,255,0.08);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s ease, box-shadow .3s ease; }
+      .tz-contador-asientos button:not(:disabled):hover { box-shadow: 0 0 12px rgba(43,232,255,0.45); }
+      .tz-contador-asientos button:active { transform: scale(.85); }
+      .tz-contador-asientos button:disabled { opacity: .3; cursor: not-allowed; }
+      .tz-contador-asientos-n { display: flex; align-items: baseline; gap: 6px; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 17px; color: #fff;
+        animation: tz-contador-pop .4s cubic-bezier(.34,1.56,.64,1); }
+      .tz-contador-asientos-n small { font-family: inherit; font-size: 10px; font-weight: 700; color: var(--text-dim); letter-spacing: .04em; text-transform: uppercase; }
+      @keyframes tz-contador-pop { from { transform: scale(.6); opacity: .3; } to { transform: none; opacity: 1; } }
+      .tz-cat-asientos { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; padding: 10px; border-radius: 12px;
+        background: rgba(43,232,255,0.05); border: 1px solid rgba(43,232,255,0.2); }
+      .tz-cat-asientos > span { flex: 1 1 140px; display: flex; flex-direction: column; font-size: 13px; font-weight: 700; color: var(--text); }
+      .tz-cat-asientos > span small { font-size: 11px; font-weight: 500; color: var(--text-dim); }
+      .tz-cat-asientos .tz-contador-asientos { width: auto; flex: 0 0 190px; }
+      .tz-cat-asientos-btn { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer; color: var(--text-dim);
+        background: transparent; border: 1px solid var(--border-soft); }
+      .tz-cat-asientos-btn.is-on { color: #2be8ff; border-color: rgba(43,232,255,0.5); background: rgba(43,232,255,0.08); }
+      /* Aviso «Ya tienes una cuenta» del registro (AvisoCuentaExistente.jsx). */
+      .tz-aviso-cuenta-fondo { z-index: 4000; }
+      .tz-aviso-cuenta { position: relative; width: min(360px, calc(100vw - 32px)); padding: 26px 22px 22px; border-radius: 20px; text-align: center;
+        background: linear-gradient(160deg, rgba(43,232,255,0.1), rgba(10,8,24,0.97) 60%); border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 18px 50px rgba(0,0,0,0.6), 0 0 30px rgba(43,232,255,0.25);
+        animation: tz-aviso-cuenta-in .55s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-aviso-cuenta.is-bloqueado { background: linear-gradient(160deg, rgba(255,90,110,0.12), rgba(10,8,24,0.97) 60%);
+        border-color: rgba(255,90,110,0.5); box-shadow: 0 18px 50px rgba(0,0,0,0.6), 0 0 30px rgba(255,90,110,0.25); }
+      @keyframes tz-aviso-cuenta-in { from { opacity: 0; transform: translateY(18px) scale(.9); } to { opacity: 1; transform: none; } }
+      .tz-aviso-cuenta-icono { display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%;
+        color: #2be8ff; background: rgba(43,232,255,0.12); box-shadow: 0 0 22px rgba(43,232,255,0.4); animation: tz-aviso-cuenta-luz 2.4s ease-in-out infinite; }
+      .tz-aviso-cuenta.is-bloqueado .tz-aviso-cuenta-icono { color: #ff6b81; background: rgba(255,90,110,0.12); box-shadow: 0 0 22px rgba(255,90,110,0.4); }
+      @keyframes tz-aviso-cuenta-luz { 50% { transform: scale(1.06); filter: brightness(1.25); } }
+      .tz-aviso-cuenta h3 { margin: 12px 0 6px; font-size: 18px; color: #fff; }
+      .tz-aviso-cuenta p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text-dim, #b9c6d8); }
+      .tz-aviso-cuenta p b { color: #fff; }
+      .tz-aviso-cuenta-btn { width: 100%; margin-top: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+      .tz-dlv-rep-rol { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--cyan, #2be8ff); }
       .tz-dlv-details-card .tz-entrega-mapa-wrap { margin-top: 0; }
       .tz-dlv-details-card { margin-top: 10px; padding: 10px 12px; border-radius: 12px;
         background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }

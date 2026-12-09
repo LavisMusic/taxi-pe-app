@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ContadorAsientos from "../ContadorAsientos";
 import {
   LayoutGrid,
   X,
@@ -326,6 +327,30 @@ function CategoriaAccordionRow({
 
       {open && (
         <div className="tz-vis-accordion-inner">
+          {/* Tope de pasajeros de la categoría (20261230110000): el
+              formulario de verificación y Peticiones no dejan pasar de aquí. */}
+          <div className="tz-cat-asientos">
+            <span>
+              Máximo de pasajeros
+              <small>{categoria.asientos_max ? "Nadie de esta categoría puede poner más." : "Sin tope: hasta 50."}</small>
+            </span>
+            {categoria.asientos_max ? (
+              <>
+                <ContadorAsientos
+                  value={categoria.asientos_max}
+                  onChange={(n) => onActualizar(categoria.id, { asientos_max: n })}
+                  ariaLabel={`Máximo de pasajeros de ${categoria.nombre}`}
+                />
+                <button type="button" className="tz-cat-asientos-btn" onClick={() => onActualizar(categoria.id, { asientos_max: null })}>
+                  Quitar tope
+                </button>
+              </>
+            ) : (
+              <button type="button" className="tz-cat-asientos-btn is-on" onClick={() => onActualizar(categoria.id, { asientos_max: 4 })}>
+                Poner tope
+              </button>
+            )}
+          </div>
           {misSubgrupos.length === 0 ? (
             <p className="tz-method-history-empty">Sin subgrupos todavía — se usa "Independiente" por defecto.</p>
           ) : (

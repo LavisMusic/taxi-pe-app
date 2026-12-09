@@ -4,6 +4,7 @@ import { Volume2, VolumeX, ChevronRight, SkipForward, Play, Moon, Mic, MessageCi
 import { supabase } from "../../supabaseClient";
 import DonPeje from "./DonPeje";
 import ChatDonPeje from "./ChatDonPeje";
+import { TEMA_BASE, temaDe, temaPermitido } from "./temasDonPeje";
 import AuraVoz from "../chat/AuraVoz";
 import { PASOS, leerEstado } from "./pasosGuia";
 import { useEscucha, entenderOrden } from "./useEscucha";
@@ -421,6 +422,9 @@ export default function GuiaDonPeje({
   // IA del mes (0213: donpeje_ia_mi_uso). null = sin IA (responde lo local).
   const [ia, setIa] = useState(null);
   const motor = useRef(null);
+  // Tema elegido (en la cuenta: mi_guia_guardar "mascota_tema"); se usa solo
+  // si su plan lo incluye (si no, el de siempre).
+  const [tema, setTema] = useState(TEMA_BASE);
   const { despertar: despertarAudio, pitido } = usePitidos(sonido);
   const primerNombre = (nombre || "").split(" ")[0] || "amigo";
 
@@ -520,6 +524,7 @@ export default function GuiaDonPeje({
       const mio = g?.[rol] || {};
       setGuia(mio);
       setOculta(!!g?.mascota?.oculta);
+      if (g?.mascota_tema?.tema) setTema(g.mascota_tema.tema);
       setEstado(e);
       setEstadoAhora(e);
       setModo(sinGuia || mio.terminada || mio.dormido ? "dormido" : "guia");
@@ -528,6 +533,16 @@ export default function GuiaDonPeje({
       vivo = false;
     };
   }, [rol, negocioId]);
+
+  const temaEnUso = temaPermitido(tema, ia?.nivel) ? tema : TEMA_BASE;
+  useEffect(() => {
+    motor.current?.tema?.(temaDe(temaEnUso));
+  }, [temaEnUso]);
+  const elegirTema = useCallback((id) => {
+    setTema(id);
+    supabase.rpc("mi_guia_guardar", { p_rol: "mascota_tema", p_estado: { tema: id } }).then(() => {});
+    motor.current?.hacer?.("celebrar");
+  }, []);
 
   // Mostrar / ocultar desde Configuraciones.
   useEffect(() => {
@@ -1650,6 +1665,7 @@ export default function GuiaDonPeje({
         dormido={modo === "dormido"}
         onListo={(m) => {
           motor.current = m;
+          m?.tema?.(temaDe(temaEnUso));
           if (m && paso?.accion) m.hacer(paso.accion);
           m?.observar?.(ladoObserva);
         }}
@@ -1805,6 +1821,8 @@ export default function GuiaDonPeje({
           escucha={escucha}
           ia={ia}
           onLeerIa={leerIa}
+          tema={temaEnUso}
+          onTema={elegirTema}
           registrarCerrar={(f) => (cerrarChatRef.current = f)}
         />
       )}
