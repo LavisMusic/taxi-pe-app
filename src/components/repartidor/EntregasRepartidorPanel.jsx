@@ -8,6 +8,8 @@ import { useEntregasRepartidor, MAX_REPARTOS } from "../../hooks/useEntregasRepa
 import { useEntregaGpsBroadcaster } from "../../hooks/useEntregaGpsBroadcaster";
 import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
 import { iconoTienda } from "../../lib/marcadorTienda";
+import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
+import { supabase } from "../../supabaseClient";
 import EntregaActivaModal from "./EntregaActivaModal";
 import ReputacionEntrega from "./ReputacionEntrega";
 import { formatSoles } from "../../utils/format";
@@ -34,23 +36,46 @@ const ICONO_DESTINO = divIconLuz(
   "#2be8ff",
   false
 );
-const ICONO_YO = divIconLuz(
-  {
-    className: "tz-radar-marker-wrap",
-    html: '<span class="tz-radar-marker" style="--tz-marker-color:var(--cyan)">🚖</span>',
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
-  },
-  "#2be8ff",
-  false
-);
+// Él mismo en el mapa: el ícono de la categoría de su vehículo y la luz de
+// su nivel (rpc_conductor_marcador), igual que en el mapa de la entrega.
+// Sin ícono configurado: 🚖.
+function iconoYo(iconoUrl, color) {
+  const vehiculo = iconoUrl
+    ? `<img class="tz-radar-marker-mini-img" src="${iconoUrl}" alt="" style="--tz-marker-color:${color}" />`
+    : `<span class="tz-radar-marker" style="--tz-marker-color:${color}">🚖</span>`;
+  return divIconLuz(
+    {
+      className: "tz-radar-marker-wrap",
+      html: `<div class="tz-entrega-marker-group">${vehiculo}</div>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+    },
+    color,
+    false
+  );
+}
 
 // Vista previa del trayecto — modal tradicional (botón "Ver ruta" junto
 // al nombre del cliente lo abre, se cierra con la X o tocando afuera).
 // Portal a <body> para superponer TODA la interfaz sin pelearse con el
 // z-index/overflow de la tarjeta.
-function RutaPreviewModal({ origen, destino, miPos, tienda = null, onClose }) {
+function RutaPreviewModal({ origen, destino, miPos, tienda = null, conductorId = null, onClose }) {
   const puntos = [origen, destino, miPos].filter(Boolean);
+  const [marcador, setMarcador] = useState({ iconoUrl: null, nivel: "economico" });
+  useEffect(() => {
+    if (!conductorId) return undefined;
+    let vivo = true;
+    supabase.rpc("rpc_conductor_marcador", { p_conductor_id: conductorId }).then(({ data }) => {
+      if (vivo && data && data[0]) setMarcador({ iconoUrl: data[0].icono_url || null, nivel: data[0].nivel_servicio || "economico" });
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [conductorId]);
+  const iconoMio = useMemo(
+    () => iconoYo(marcador.iconoUrl, MAPA_NIVEL_COLOR[marcador.nivel] || MAPA_NIVEL_COLOR.economico),
+    [marcador.iconoUrl, marcador.nivel]
+  );
   // La sucursal con el logo del negocio en un círculo (lib/marcadorTienda.js).
   const iconoOrigen = useMemo(
     () => divIconLuz(iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), "#2be8ff", false),
@@ -74,7 +99,7 @@ function RutaPreviewModal({ origen, destino, miPos, tienda = null, onClose }) {
           <TileLayer url={MAPBOX_TILE_URL} attribution={MAPBOX_ATTRIBUTION} />
           {origen && <Marker position={[origen.lat, origen.lng]} icon={iconoOrigen} />}
           {destino && <Marker position={[destino.lat, destino.lng]} icon={ICONO_DESTINO} />}
-          {miPos && <Marker position={[miPos.lat, miPos.lng]} icon={ICONO_YO} />}
+          {miPos && <Marker position={[miPos.lat, miPos.lng]} icon={iconoMio} />}
         </MapContainer>
         <div className="tz-ruta-preview-caption">
           <span className={origen ? "" : "tz-ruta-preview-faltante"}>🏪 Sucursal{!origen && " (sin coordenadas)"}</span>
@@ -444,6 +469,7 @@ export default function EntregasRepartidorPanel({
               : null
           }
           miPos={miPos}
+          conductorId={conductorId}
           tienda={{ nombre: ofertaConRuta.caja_sucursal, logo: ofertaConRuta.caja_logo_url }}
           onClose={cerrarVistaRuta}
         />
