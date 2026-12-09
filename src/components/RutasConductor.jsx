@@ -178,9 +178,11 @@ function useEstilos() {
          de la Caja sí se deslizan; las rutas (.is-fijas, máximo 3) no. Sin
          máscara de desvanecido: con el desenfoque de las tarjetas pintaba
          un rectángulo claro sobre el mapa. */
-      .tz-rutas-cards { position: absolute; z-index: 6; top: calc(48px + env(safe-area-inset-top, 0px)); left: -2px;
-        width: min(298px, calc(100vw - 4px)); box-sizing: border-box; max-height: calc(100% - 120px); overflow-y: auto; overscroll-behavior: contain;
-        display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 22px; scrollbar-width: none; }
+      /* Aire de 26-34 px alrededor: el brillo de la tarjeta elegida (hasta
+         ~32 px) entra entero; el contenedor que se desliza lo cortaba. */
+      .tz-rutas-cards { position: absolute; z-index: 6; top: calc(38px + env(safe-area-inset-top, 0px)); left: -16px;
+        width: min(326px, calc(100vw + 24px)); box-sizing: border-box; max-height: calc(100% - 100px); overflow-y: auto; overscroll-behavior: contain;
+        display: flex; flex-direction: column; gap: 10px; padding: 26px 28px 34px; scrollbar-width: none; }
       .tz-rutas-cards::-webkit-scrollbar { display: none; }
       .tz-rutas-cards.is-fijas { overflow: visible; max-height: none; }
       @media (max-width: 640px) {
