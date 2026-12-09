@@ -2081,6 +2081,13 @@ export default function Styles() {
       /* Tarjeta de oferta de reparto: relative para que la barra de
          los 30s (abajo, absolute) se apoye en su propio borde. */
       .tz-oferta-card { position: relative; overflow: hidden; padding-bottom: 16px; }
+      /* «Ver pedido» desde el aviso: la petición parpadea 2 veces. */
+      .tz-oferta-card.is-resaltada { animation: tz-oferta-parpadeo .7s ease-in-out .45s 2; }
+      @keyframes tz-oferta-parpadeo {
+        0%, 100% { box-shadow: none; }
+        50% { background-color: rgba(var(--cyan-rgb), 0.16); border-color: var(--cyan);
+              box-shadow: 0 0 0 2px var(--cyan), 0 0 26px rgba(var(--cyan-rgb), 0.6); }
+      }
       .tz-oferta-ruta-btn {
         flex-shrink: 0;
         display: inline-flex;

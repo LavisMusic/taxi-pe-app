@@ -204,6 +204,20 @@ export default function EntregasRepartidorPanel({
   // intrusivo de "¡Alguien necesita tu servicio!" que ya se usa para las
   // señas de un pasajero (ver alertaSenas en ConductorPage.jsx).
   const [alertaOferta, setAlertaOferta] = useState(false);
+  // «Ver pedido»: la petición más nueva se muestra (baja hasta ella) y
+  // parpadea dos veces para que se note cuál es.
+  const [resaltada, setResaltada] = useState(null);
+  useEffect(() => {
+    if (!resaltada) return undefined;
+    const t1 = setTimeout(() => {
+      document.querySelector(`[data-oferta="${resaltada}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 260);
+    const t2 = setTimeout(() => setResaltada(null), 2600);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [resaltada]);
   const ofertasVistasRef = useRef(new Set());
   const hidratadoRef = useRef(false);
   useEffect(() => {
@@ -265,10 +279,29 @@ export default function EntregasRepartidorPanel({
   // `mensajeVacio`: en el panel Delivery del conductor el espacio queda
   // reservado con ese aviso en vez de desaparecer.
   const vacio = mensajeVacio ? <p className="tz-reparto-vacio">{mensajeVacio}</p> : null;
+  // La tienda le quitó el pedido para dárselo a otro (no llegó / demora).
+  // Va también con el panel vacío: si era su único pedido, antes el aviso
+  // recién salía cuando le llegaba otra petición.
+  const avisoReasignada =
+    reasignada && (
+        <div className="tz-modal-backdrop tz-senas-fondo" key={reasignada.id}>
+          <div className="tz-senas-alert tz-reasignada" onClick={(e) => e.stopPropagation()}>
+            <span className="tz-senas-alert-icon" aria-hidden="true">
+              🔁
+            </span>
+            <h2>{reasignada.sucursal} reasignó el pedido</h2>
+            <p className="tz-reasignada-txt">Se lo dio a otro repartidor: ya no tienes que recogerlo.</p>
+            <button type="button" className="tz-scan-btn tz-senas-alert-btn" onClick={cerrarReasignada}>
+              Entendido
+            </button>
+          </div>
+        </div>
+      );
   const nada = listaEntregas.length === 0 && (ofertas.length === 0 || enCarrera);
-  if (loading && nada) return vacio;
-  if (error) return vacio;
-  if (nada) return vacio;
+  const conAviso = (x) => (avisoReasignada ? <>{x}{avisoReasignada}</> : x);
+  if (loading && nada) return conAviso(vacio);
+  if (error) return conAviso(vacio);
+  if (nada) return conAviso(vacio);
 
   const onAceptar = async (id) => {
     setBusyId(id);
@@ -344,7 +377,12 @@ export default function EntregasRepartidorPanel({
           const pct = Math.max(0, Math.min(1, 1 - transcurrido / TIMEOUT_OFERTA_MS));
           const tieneRuta = (o.entrega_lat && o.entrega_lng) || o.origen_lat != null;
           return (
-            <div key={o.oferta_id} className="tz-add-entry tz-oferta-card" style={{ marginTop: 8 }}>
+            <div
+              key={o.oferta_id}
+              data-oferta={o.oferta_id}
+              className={`tz-add-entry tz-oferta-card ${resaltada === o.oferta_id ? "is-resaltada" : ""}`}
+              style={{ marginTop: 8 }}
+            >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 4px" }}>
                 <p className="tz-nombre-rep" style={{ margin: 0, fontWeight: 600 }}>
                   {o.cliente_nombre || "Cliente"}
@@ -423,21 +461,7 @@ export default function EntregasRepartidorPanel({
         />
       )}
 
-      {/* La tienda le quitó el pedido para dárselo a otro (no llegó / demora). */}
-      {reasignada && (
-        <div className="tz-modal-backdrop tz-senas-fondo" key={reasignada.id}>
-          <div className="tz-senas-alert tz-reasignada" onClick={(e) => e.stopPropagation()}>
-            <span className="tz-senas-alert-icon" aria-hidden="true">
-              🔁
-            </span>
-            <h2>{reasignada.sucursal} reasignó el pedido</h2>
-            <p className="tz-reasignada-txt">Se lo dio a otro repartidor: ya no tienes que recogerlo.</p>
-            <button type="button" className="tz-scan-btn tz-senas-alert-btn" onClick={cerrarReasignada}>
-              Entendido
-            </button>
-          </div>
-        </div>
-      )}
+      {avisoReasignada}
 
       {alertaOferta && !bloqueado && (
         <div className="tz-modal-backdrop tz-senas-fondo">
@@ -451,6 +475,10 @@ export default function EntregasRepartidorPanel({
               className="tz-scan-btn tz-senas-alert-btn"
               onClick={() => {
                 setAlertaOferta(false);
+                const nueva = [...ofertas].sort(
+                  (x, y) => new Date(y.oferta_creada_at || 0).getTime() - new Date(x.oferta_creada_at || 0).getTime()
+                )[0];
+                if (nueva) setResaltada(nueva.oferta_id);
                 onVerPedido?.();
               }}
             >

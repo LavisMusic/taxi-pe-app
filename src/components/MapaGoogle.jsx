@@ -458,9 +458,12 @@ function useEstilosMapa() {
       .tz-gm-capa { position: absolute; left: 0; top: 0; pointer-events: none; }
       .tz-gm-svg { position: absolute; overflow: visible; pointer-events: none; }
       .tz-gm-marca { pointer-events: none; display: flex; align-items: center; justify-content: center; }
-      .tz-gm-marca.is-tocable { pointer-events: auto; cursor: pointer; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
-      .tz-gm-marca.is-tocable:hover { transform: scale(1.15); }
-      .tz-gm-marca.is-tocable:active { transform: scale(.9); }
+      .tz-gm-marca.is-tocable { pointer-events: auto; cursor: pointer; }
+      .tz-gm-marca.is-tocable > * { will-change: transform; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-gm-marca.is-tocable:hover > * { transform: scale(1.15); }
+      .tz-gm-marca.is-tocable:hover > .tz-luz.is-grande { transform: scale(1.5); }
+      .tz-gm-marca.is-tocable:active > * { transform: scale(.9); }
+      .tz-gm-marca.is-tocable:active > .tz-luz.is-grande { transform: scale(1.17); }
       .tz-gm-ampliar { position: absolute; z-index: 501; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center;
         width: 30px; height: 30px; border-radius: 999px; cursor: pointer; color: #00e0ff;
         background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.15);
