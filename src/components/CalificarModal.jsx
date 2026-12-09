@@ -108,7 +108,7 @@ export default function CalificarModal({ nombre, foto, titulo, detalle, onEnviar
               <textarea
                 value={comentario}
                 maxLength={MAX}
-                rows={3}
+                rows={2}
                 placeholder="Cuéntanos más (opcional)"
                 onChange={(e) => setComentario(e.target.value)}
                 disabled={enviando}
@@ -235,4 +235,20 @@ const ESTILO = `
 @keyframes tz-calif-chispa { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.3); } 30% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1); } }
 @keyframes tz-calif-grande { 0% { transform: scale(0) rotate(-90deg); } 100% { transform: scale(1) rotate(0); } }
+
+/* Compacto (pantallas 9:16): entra completo; si aun así no cabe, se
+   desliza dentro del fondo sin barra y sin cortar el borde de arriba. */
+.tz-calif-fondo { display: flex; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
+.tz-calif-fondo::-webkit-scrollbar { display: none; }
+.tz-calif { margin: auto; width: min(340px, 100%); gap: 5px; padding: 18px 16px 14px; border-radius: 22px; }
+.tz-calif-cerrar { top: 8px; right: 8px; width: 30px; height: 30px; }
+.tz-calif-foto { width: 58px; height: 58px; font-size: 22px; }
+.tz-calif-titulo { margin: 2px 0 0; font-size: 16px; }
+.tz-calif-nombre { margin: 0 0 2px; font-size: 13px; }
+.tz-calif-texto { min-height: 18px; font-size: 14px; }
+.tz-calif-comentario textarea { padding: 8px 10px; font-size: 13.5px; }
+.tz-calif-acciones { margin-top: 4px; }
+.tz-calif-acciones button { padding: 9px; }
+.tz-calif-explosion { width: 100px; height: 88px; }
 `;

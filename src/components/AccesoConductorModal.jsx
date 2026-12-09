@@ -13,6 +13,7 @@ import RegistroConductorTemporalForm from "./recolector/RegistroConductorTempora
 // StaffLoginForm — ya no cae directo al Centro de Peticiones acá.
 export default function AccesoConductorModal({ onClose }) {
   const [modo, setModo] = useState("ingresar");
+  const [telefonoIngreso, setTelefonoIngreso] = useState("");
 
   return (
     <div className="tz-modal-backdrop">
@@ -43,9 +44,15 @@ export default function AccesoConductorModal({ onClose }) {
           </div>
 
           {modo === "ingresar" ? (
-            <StaffLoginForm onSuccess={onClose} />
+            <StaffLoginForm key={telefonoIngreso} onSuccess={onClose} telefonoInicial={telefonoIngreso} />
           ) : (
-            <RegistroConductorTemporalForm onSuccess={onClose} />
+            <RegistroConductorTemporalForm
+              onSuccess={onClose}
+              onIngresar={(tel) => {
+                setTelefonoIngreso(tel);
+                setModo("ingresar");
+              }}
+            />
           )}
         </div>
       </div>

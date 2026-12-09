@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ContadorAsientos from "../ContadorAsientos";
 import {
   Inbox,
   X,
@@ -63,6 +64,12 @@ function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, 
   const [error, setError] = useState("");
   const subgruposDeLaCategoria = subgrupos.filter((sg) => String(sg.categoria_id) === String(categoriaId));
   const selectStyle = { padding: "7px 8px", fontSize: 12 };
+  // Tope de asientos de la categoría (categorias.asientos_max; null = 50).
+  const categoriaElegida = categorias.find((c) => String(c.id) === String(categoriaId));
+  const maxAsientos = categoriaElegida?.asientos_max || 50;
+  useEffect(() => {
+    setAsientos((n) => Math.min(Number(n) || 1, maxAsientos));
+  }, [maxAsientos]);
 
   return (
     <li className="tz-history-row">
@@ -135,15 +142,7 @@ function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, 
           </label>
           <label>
             <span>Asientos</span>
-            <input
-              type="number"
-              min={1}
-              max={50}
-              className="tz-text-input"
-              style={selectStyle}
-              value={asientos}
-              onChange={(e) => setAsientos(e.target.value.replace(/\D/g, "").slice(0, 2))}
-            />
+            <ContadorAsientos value={asientos} onChange={setAsientos} max={maxAsientos} />
           </label>
           <label>
             <span>
@@ -168,8 +167,8 @@ function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, 
             disabled={busy || !categoriaId}
             onClick={async () => {
               const n = Number(asientos);
-              if (!Number.isInteger(n) || n < 1 || n > 50) {
-                setError("Los asientos deben ser un número entero entre 1 y 50.");
+              if (!Number.isInteger(n) || n < 1 || n > maxAsientos) {
+                setError(`Los asientos deben ser de 1 a ${maxAsientos}.`);
                 return;
               }
               if (!localidad) {

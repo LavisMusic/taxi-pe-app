@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
-import L from "leaflet";
+import { divIconLuz } from "../RutaNeon";
 import "leaflet/dist/leaflet.css";
 import { PackageCheck, Bike, MapPin, Store, Check, X, Loader2, Map as MapIcon, AlertTriangle } from "lucide-react";
 import { useEntregasRepartidor, MAX_REPARTOS } from "../../hooks/useEntregasRepartidor";
 import { useEntregaGpsBroadcaster } from "../../hooks/useEntregaGpsBroadcaster";
 import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
 import { iconoTienda } from "../../lib/marcadorTienda";
+import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
+import { supabase } from "../../supabaseClient";
 import EntregaActivaModal from "./EntregaActivaModal";
 import ReputacionEntrega from "./ReputacionEntrega";
 import { formatSoles } from "../../utils/format";
@@ -23,28 +25,60 @@ import { formatSoles } from "../../utils/format";
 
 const TIMEOUT_OFERTA_MS = 30000;
 
-const ICONO_DESTINO = L.divIcon({
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
-});
-const ICONO_YO = L.divIcon({
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker" style="--tz-marker-color:var(--cyan)">🚖</span>',
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
+// Con su luz y sin círculo, como en el mapa de Google (RutaNeon.jsx).
+const ICONO_DESTINO = divIconLuz(
+  {
+    className: "tz-radar-marker-wrap",
+    html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
+  },
+  "#2be8ff",
+  false
+);
+// Él mismo en el mapa: el ícono de la categoría de su vehículo y la luz de
+// su nivel (rpc_conductor_marcador), igual que en el mapa de la entrega.
+// Sin ícono configurado: 🚖.
+function iconoYo(iconoUrl, color) {
+  const vehiculo = iconoUrl
+    ? `<img class="tz-radar-marker-mini-img" src="${iconoUrl}" alt="" style="--tz-marker-color:${color}" />`
+    : `<span class="tz-radar-marker" style="--tz-marker-color:${color}">🚖</span>`;
+  return divIconLuz(
+    {
+      className: "tz-radar-marker-wrap",
+      html: `<div class="tz-entrega-marker-group">${vehiculo}</div>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+    },
+    color,
+    false
+  );
+}
 
 // Vista previa del trayecto — modal tradicional (botón "Ver ruta" junto
 // al nombre del cliente lo abre, se cierra con la X o tocando afuera).
 // Portal a <body> para superponer TODA la interfaz sin pelearse con el
 // z-index/overflow de la tarjeta.
-function RutaPreviewModal({ origen, destino, miPos, tienda = null, onClose }) {
+function RutaPreviewModal({ origen, destino, miPos, tienda = null, conductorId = null, onClose }) {
   const puntos = [origen, destino, miPos].filter(Boolean);
+  const [marcador, setMarcador] = useState({ iconoUrl: null, nivel: "economico" });
+  useEffect(() => {
+    if (!conductorId) return undefined;
+    let vivo = true;
+    supabase.rpc("rpc_conductor_marcador", { p_conductor_id: conductorId }).then(({ data }) => {
+      if (vivo && data && data[0]) setMarcador({ iconoUrl: data[0].icono_url || null, nivel: data[0].nivel_servicio || "economico" });
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [conductorId]);
+  const iconoMio = useMemo(
+    () => iconoYo(marcador.iconoUrl, MAPA_NIVEL_COLOR[marcador.nivel] || MAPA_NIVEL_COLOR.economico),
+    [marcador.iconoUrl, marcador.nivel]
+  );
   // La sucursal con el logo del negocio en un círculo (lib/marcadorTienda.js).
   const iconoOrigen = useMemo(
-    () => L.divIcon(iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 })),
+    () => divIconLuz(iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), "#2be8ff", false),
     [tienda?.nombre, tienda?.logo]
   );
   const centro = miPos || destino || origen || { lat: -12.0464, lng: -77.0428 };
@@ -65,7 +99,7 @@ function RutaPreviewModal({ origen, destino, miPos, tienda = null, onClose }) {
           <TileLayer url={MAPBOX_TILE_URL} attribution={MAPBOX_ATTRIBUTION} />
           {origen && <Marker position={[origen.lat, origen.lng]} icon={iconoOrigen} />}
           {destino && <Marker position={[destino.lat, destino.lng]} icon={ICONO_DESTINO} />}
-          {miPos && <Marker position={[miPos.lat, miPos.lng]} icon={ICONO_YO} />}
+          {miPos && <Marker position={[miPos.lat, miPos.lng]} icon={iconoMio} />}
         </MapContainer>
         <div className="tz-ruta-preview-caption">
           <span className={origen ? "" : "tz-ruta-preview-faltante"}>🏪 Sucursal{!origen && " (sin coordenadas)"}</span>
@@ -103,6 +137,8 @@ export default function EntregasRepartidorPanel({
   // no hay dos sondeos); sin él, el panel abre el suyo.
   const propio = useEntregasRepartidor(datos ? null : conductorId);
   const {
+    reasignada,
+    cerrarReasignada,
     ofertas,
     entregasActivas,
     loading,
@@ -168,15 +204,37 @@ export default function EntregasRepartidorPanel({
   // intrusivo de "¡Alguien necesita tu servicio!" que ya se usa para las
   // señas de un pasajero (ver alertaSenas en ConductorPage.jsx).
   const [alertaOferta, setAlertaOferta] = useState(false);
+  // «Ver pedido»: la petición más nueva se muestra (baja hasta ella) y
+  // parpadea dos veces para que se note cuál es.
+  const [resaltada, setResaltada] = useState(null);
+  useEffect(() => {
+    if (!resaltada) return undefined;
+    const t1 = setTimeout(() => {
+      document.querySelector(`[data-oferta="${resaltada}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 260);
+    const t2 = setTimeout(() => setResaltada(null), 2600);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [resaltada]);
   const ofertasVistasRef = useRef(new Set());
   const hidratadoRef = useRef(false);
   useEffect(() => {
-    const ids = ofertas.map((o) => o.oferta_id);
+    // Clave por oferta + hora de envío: si el negocio vuelve a mandarle
+    // la petición (misma fila, created_at nuevo) cuenta como NUEVA y el
+    // pantallazo vuelve a salir.
+    const ids = ofertas.map((o) => `${o.oferta_id}:${o.oferta_creada_at || ""}`);
     if (!hidratadoRef.current) {
-      // Primera pasada: sembrar lo que ya había sin avisar (ej. el
-      // conductor recargó la página con una oferta pendiente).
+      // Primera pasada (abrió la app, recargó, volvió desde el aviso):
+      // lo que ya había no se repite, salvo una petición recién llegada
+      // que todavía puede responder.
       hidratadoRef.current = true;
       ids.forEach((id) => ofertasVistasRef.current.add(id));
+      const fresca = ofertas.some(
+        (o) => o.oferta_creada_at && Date.now() - new Date(o.oferta_creada_at).getTime() < 25000
+      );
+      if (fresca && !bloqueado) setAlertaOferta(true);
       return;
     }
     if (bloqueado) {
@@ -221,10 +279,29 @@ export default function EntregasRepartidorPanel({
   // `mensajeVacio`: en el panel Delivery del conductor el espacio queda
   // reservado con ese aviso en vez de desaparecer.
   const vacio = mensajeVacio ? <p className="tz-reparto-vacio">{mensajeVacio}</p> : null;
+  // La tienda le quitó el pedido para dárselo a otro (no llegó / demora).
+  // Va también con el panel vacío: si era su único pedido, antes el aviso
+  // recién salía cuando le llegaba otra petición.
+  const avisoReasignada =
+    reasignada && (
+        <div className="tz-modal-backdrop tz-senas-fondo" key={reasignada.id}>
+          <div className="tz-senas-alert tz-reasignada" onClick={(e) => e.stopPropagation()}>
+            <span className="tz-senas-alert-icon" aria-hidden="true">
+              🔁
+            </span>
+            <h2>{reasignada.sucursal} reasignó el pedido</h2>
+            <p className="tz-reasignada-txt">Se lo dio a otro repartidor: ya no tienes que recogerlo.</p>
+            <button type="button" className="tz-scan-btn tz-senas-alert-btn" onClick={cerrarReasignada}>
+              Entendido
+            </button>
+          </div>
+        </div>
+      );
   const nada = listaEntregas.length === 0 && (ofertas.length === 0 || enCarrera);
-  if (loading && nada) return vacio;
-  if (error) return vacio;
-  if (nada) return vacio;
+  const conAviso = (x) => (avisoReasignada ? <>{x}{avisoReasignada}</> : x);
+  if (loading && nada) return conAviso(vacio);
+  if (error) return conAviso(vacio);
+  if (nada) return conAviso(vacio);
 
   const onAceptar = async (id) => {
     setBusyId(id);
@@ -300,7 +377,12 @@ export default function EntregasRepartidorPanel({
           const pct = Math.max(0, Math.min(1, 1 - transcurrido / TIMEOUT_OFERTA_MS));
           const tieneRuta = (o.entrega_lat && o.entrega_lng) || o.origen_lat != null;
           return (
-            <div key={o.oferta_id} className="tz-add-entry tz-oferta-card" style={{ marginTop: 8 }}>
+            <div
+              key={o.oferta_id}
+              data-oferta={o.oferta_id}
+              className={`tz-add-entry tz-oferta-card ${resaltada === o.oferta_id ? "is-resaltada" : ""}`}
+              style={{ marginTop: 8 }}
+            >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 4px" }}>
                 <p className="tz-nombre-rep" style={{ margin: 0, fontWeight: 600 }}>
                   {o.cliente_nombre || "Cliente"}
@@ -379,8 +461,10 @@ export default function EntregasRepartidorPanel({
         />
       )}
 
+      {avisoReasignada}
+
       {alertaOferta && !bloqueado && (
-        <div className="tz-modal-backdrop">
+        <div className="tz-modal-backdrop tz-senas-fondo">
           <div className="tz-senas-alert" onClick={(e) => e.stopPropagation()}>
             <span className="tz-senas-alert-icon" aria-hidden="true">
               🙋‍♂️
@@ -391,6 +475,10 @@ export default function EntregasRepartidorPanel({
               className="tz-scan-btn tz-senas-alert-btn"
               onClick={() => {
                 setAlertaOferta(false);
+                const nueva = [...ofertas].sort(
+                  (x, y) => new Date(y.oferta_creada_at || 0).getTime() - new Date(x.oferta_creada_at || 0).getTime()
+                )[0];
+                if (nueva) setResaltada(nueva.oferta_id);
                 onVerPedido?.();
               }}
             >
@@ -409,6 +497,7 @@ export default function EntregasRepartidorPanel({
               : null
           }
           miPos={miPos}
+          conductorId={conductorId}
           tienda={{ nombre: ofertaConRuta.caja_sucursal, logo: ofertaConRuta.caja_logo_url }}
           onClose={cerrarVistaRuta}
         />

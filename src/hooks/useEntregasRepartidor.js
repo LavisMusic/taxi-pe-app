@@ -38,6 +38,9 @@ export function useEntregasRepartidor(conductorId) {
   const [error, setError] = useState("");
   const yaCargo = useRef(false);
 
+  const activasPrevias = useRef([]);
+  const [reasignada, setReasignada] = useState(null);
+  const cerrarReasignada = useCallback(() => setReasignada(null), []);
   const refresh = useCallback(async () => {
     if (!conductorId) {
       setOfertas((o) => (o.length ? [] : o));
@@ -67,7 +70,19 @@ export function useEntregasRepartidor(conductorId) {
     } else {
       setError("");
       setOfertas(ofertasRes.data ?? []);
-      setEntregasActivas(activaRes.data ?? []);
+      const nuevas = activaRes.data ?? [];
+      // ¿Desapareció una entrega en curso? Puede ser que la tienda la
+      // reasignó a otro repartidor (20261230120000): se le avisa.
+      const ids = new Set(nuevas.map((e) => e.id));
+      const idas = activasPrevias.current.filter((id) => !ids.has(id));
+      activasPrevias.current = nuevas.map((e) => e.id);
+      setEntregasActivas(nuevas);
+      if (idas.length) {
+        supabase.rpc("rpc_entrega_reasignadas_conductor", { p_conductor_id: conductorId }).then(({ data }) => {
+          const r = (data || []).find((f) => idas.includes(f.entrega_id));
+          if (r) setReasignada({ id: r.entrega_id, sucursal: r.caja_sucursal || "La tienda" });
+        });
+      }
     }
     yaCargo.current = true;
     setLoading(false);
@@ -226,6 +241,8 @@ export function useEntregasRepartidor(conductorId) {
   );
 
   return {
+    reasignada,
+    cerrarReasignada,
     ofertas,
     entregasActivas,
     tieneEnRuta,

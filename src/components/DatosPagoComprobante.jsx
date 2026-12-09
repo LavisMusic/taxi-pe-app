@@ -45,7 +45,7 @@ export async function copiarTexto(texto) {
   }
 }
 
-export function BotonCopiar({ etiqueta, valor, onCopiado = null }) {
+export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null }) {
   const [copiado, setCopiado] = useState(false);
   if (!valor) return null;
   return (
@@ -64,6 +64,7 @@ export function BotonCopiar({ etiqueta, valor, onCopiado = null }) {
     >
       <span className="tz-renovar-copiar-etiqueta">{etiqueta}</span>
       <span className="tz-renovar-copiar-valor">{valor}</span>
+      {titular && <span className="tz-renovar-copiar-titular">Titular: {titular}</span>}
       <span className="tz-renovar-copiar-accion">
         {copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? "¡Copiado!" : "Copiar"}
       </span>
@@ -157,9 +158,13 @@ export default function DatosPagoComprobante({
     <div className="tz-pagoc" key={tipo} ref={raiz}>
       {valor ? (
         <div className="tz-pagoc-datos">
-          <BotonCopiar etiqueta={etiqueta} valor={valor} onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))} />
+          <BotonCopiar
+            etiqueta={etiqueta}
+            valor={valor}
+            titular={datos?.titular || null}
+            onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))}
+          />
           {espera === "copiar" && <p className="tz-pagoc-pista">Copia el número, paga y vuelve: aquí adjuntas tu comprobante.</p>}
-          {datos?.titular && <p className="tz-pagoc-titular">Titular: {datos.titular}</p>}
         </div>
       ) : (
         <p className="tz-stock-editor-sub tz-pagoc-sin-datos">{sinDatosTexto}</p>

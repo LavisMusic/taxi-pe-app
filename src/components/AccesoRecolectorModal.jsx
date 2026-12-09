@@ -11,6 +11,7 @@ import RegistroConductorTemporalForm from "./recolector/RegistroConductorTempora
 // `pagina`: como pantalla propia de /recolector (sin la X para cerrar).
 export default function AccesoRecolectorModal({ onClose, pagina = false }) {
   const [modo, setModo] = useState("ingresar");
+  const [telefonoIngreso, setTelefonoIngreso] = useState("");
 
   return (
     <div className="tz-modal-backdrop">
@@ -43,9 +44,15 @@ export default function AccesoRecolectorModal({ onClose, pagina = false }) {
           </div>
 
           {modo === "ingresar" ? (
-            <StaffLoginForm onSuccess={onClose} />
+            <StaffLoginForm key={telefonoIngreso} onSuccess={onClose} telefonoInicial={telefonoIngreso} />
           ) : (
-            <RegistroConductorTemporalForm rol="recolector" onSuccess={onClose} />
+            <RegistroConductorTemporalForm rol="recolector"
+              onSuccess={onClose}
+              onIngresar={(tel) => {
+                setTelefonoIngreso(tel);
+                setModo("ingresar");
+              }}
+            />
           )}
         </div>
       </div>

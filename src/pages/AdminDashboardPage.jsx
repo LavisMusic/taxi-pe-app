@@ -421,7 +421,7 @@ export default function AdminDashboardPage() {
         .map((c) => ({
           id: c.id,
           titulo: c.nombre,
-          detalle: [c.placa, planDe(c)].filter(Boolean).join(" · "),
+          detalle: [c.placa && `Placa ${c.placa}`, planDe(c)].filter(Boolean).join(" · "),
           arte: c.foto_url ? <img src={c.foto_url} alt="" draggable="false" /> : <Car size={46} />,
           boton: opcionesDP.recargar ? "Recargar" : "Ver ficha",
         }));

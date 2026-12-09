@@ -142,7 +142,7 @@ function FichaReportado({ reportado, cargar, children }) {
                 <b>{reportado?.nombre}</b>
                 <small>
                   <I size={11} /> {TIPO[reportado?.tipo] || "Cuenta"}
-                  {extra?.placa || reportado?.detalle ? ` · ${extra?.placa || reportado.detalle}` : ""}
+                  {extra?.placa ? ` · Placa ${extra.placa}` : reportado?.detalle ? ` · ${reportado.detalle}` : ""}
                 </small>
               </span>
             </div>

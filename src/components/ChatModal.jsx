@@ -215,7 +215,7 @@ export function ChatModalContenido({ conductor, pasajeroId, destino, autoContact
           <span className="tz-chat-cab-estrellas">
             <ReputacionDe tipo="conductor" id={conductor.id} tamano="chico" mostrar="estrellas" />
           </span>
-          <small>{conductor.placa || ""}</small>
+          <small>{conductor.placa ? `Placa ${conductor.placa}` : ""}</small>
           <span className="tz-chat-cab-etiqueta">
             <ReputacionDe tipo="conductor" id={conductor.id} tamano="chico" mostrar="etiquetas" />
           </span>

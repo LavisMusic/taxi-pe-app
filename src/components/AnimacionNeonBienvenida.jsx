@@ -57,6 +57,9 @@ const variantesTexto = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
+    // Al terminar se QUITA el filtro: en Safari (iPhone) un filter, aunque
+    // sea blur(0), recorta el brillo del texto a su rectángulo.
+    transitionEnd: { filter: "none" },
     transition: { delay: 1.45 + i * 0.16, duration: 0.65, ease: [0.16, 1, 0.3, 1] },
   }),
 };
@@ -318,7 +321,7 @@ export default function AnimacionNeonBienvenida({
   // se ven oscuras desde el primer instante; al terminar se restaura
   // todo como estaba.
   useEffect(() => {
-    const COLOR = "#020605";
+    const COLOR = "#0a1a1c"; // el tono de arriba de la escena (no negro)
     const html = document.documentElement;
     const previoHtml = html.style.backgroundColor;
     const previoBody = document.body.style.backgroundColor;
@@ -372,6 +375,11 @@ export default function AnimacionNeonBienvenida({
           role="dialog"
           aria-label="Bienvenida"
         >
+        {/* Franjas pegadas a los bordes: Safari (iPhone) pinta la barra de
+            estado y la de abajo con el color del elemento fijo que toca cada
+            borde; así toman el tono de la escena y no quedan bordes negros. */}
+        <div className="tz-neon-borde tz-neon-borde-arriba" aria-hidden="true" />
+        <div className="tz-neon-borde tz-neon-borde-abajo" aria-hidden="true" />
         <motion.div className="tz-neon-bienvenida-overlay" variants={variantesEscena} initial="initial" animate="animate">
           {/* ---- Fondo: manchas de luz + líneas neón fluidas ---- */}
           <div className="tz-neon-blob tz-neon-blob-a" />
@@ -607,8 +615,11 @@ export default function AnimacionNeonBienvenida({
               inset: 0;
               z-index: 999999;
               cursor: pointer;
-              background: #020605;
+              background: #0a1a1c;
             }
+            .tz-neon-borde { position: fixed; left: 0; right: 0; height: 2px; z-index: 1000000; pointer-events: none; }
+            .tz-neon-borde-arriba { top: 0; background: #0a1a1c; }
+            .tz-neon-borde-abajo { bottom: 0; background: #07180f; }
             .tz-neon-bienvenida-overlay {
               --tz-neon-cyan: #2be8ff;
               --tz-neon-pink: #ff2f9e;
@@ -978,8 +989,14 @@ export default function AnimacionNeonBienvenida({
               text-shadow: 0 0 18px rgba(43,232,255,0.55), 0 0 34px rgba(255,47,158,0.35);
               animation: tz-neon-title-pulse 2.6s ease-in-out 2.3s infinite;
             }
+            /* Aire para el brillo: la capa que anima cada texto mide lo
+               que su caja; con el padding (y el margen negativo que lo
+               compensa) el resplandor entra entero y no se ve cortado. */
+            .tz-neon-eyebrow, .tz-neon-title, .tz-neon-desc { padding: 22px 36px; }
+            .tz-neon-eyebrow { margin: -22px -36px -12px; }
+            .tz-neon-title { margin: -22px -36px -8px; }
             .tz-neon-desc {
-              margin: 0;
+              margin: -22px -36px;
               font-family: 'Rajdhani', sans-serif;
               font-weight: 600;
               font-size: clamp(14px, 3vw, 19px);

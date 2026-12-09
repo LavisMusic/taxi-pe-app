@@ -55,7 +55,7 @@ function crearCara() {
   const textura = new THREE.CanvasTexture(lienzo);
   textura.colorSpace = THREE.SRGBColorSpace;
   textura.anisotropy = 4;
-  const estado = { emocion: "normal", parpadeo: 0, mirarX: 0, mirarY: 0, boca: 0 };
+  const estado = { emocion: "normal", parpadeo: 0, mirarX: 0, mirarY: 0, boca: 0, color: "#5ff3ff" };
 
   const redondeado = (x, y, w, h, r) => {
     ctx.beginPath();
@@ -74,7 +74,7 @@ function crearCara() {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, W, H);
 
-    const cian = "#5ff3ff";
+    const cian = estado.color || "#5ff3ff";
     ctx.fillStyle = cian;
     ctx.strokeStyle = cian;
     ctx.lineCap = "round";
@@ -248,8 +248,8 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
   renderer.setClearColor(0x000000, 0);
 
   const escena = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const entorno = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  let pmrem = new THREE.PMREMGenerator(renderer);
+  let entorno = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   escena.environment = entorno;
   escena.environmentIntensity = 0.7;
   escena.add(new THREE.HemisphereLight(0xdff6ff, 0x221a3a, 0.6));
@@ -416,8 +416,9 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
           const led = tono > 168 && tono < 238 && sat > 0.3 && mx > 60;
           // Luz pareja de LED (no la textura manchada), con borde suave.
           const k = led ? Math.min(1, (sat - 0.3) / 0.2) * Math.min(1, (mx - 60) / 60) : 0;
-          p[i] = 70 * k;
-          p[i + 1] = 228 * k;
+          // En gris: el color de la luz lo pone el tema (mat.emissive).
+          p[i] = 255 * k;
+          p[i + 1] = 255 * k;
           p[i + 2] = 255 * k;
         }
         ctx.putImageData(datos, 0, 0);
@@ -425,7 +426,7 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
         mascara.flipY = mat.map.flipY;
         mascara.colorSpace = THREE.SRGBColorSpace;
         mat.emissiveMap = mascara;
-        mat.emissive = new THREE.Color(0xffffff);
+        mat.emissive = new THREE.Color(0x46e4ff);
         mat.emissiveIntensity = 1.6;
         mat.needsUpdate = true;
         materialesLed.push(mat);
@@ -716,6 +717,57 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
   redimensionar(canvas.clientWidth || 200, canvas.clientHeight || 200);
   pintar();
 
+  // ---- Temas (temasDonPeje.js): tinte del metal, brillo, LEDs y ojos.
+  const cuerpoMats = [];
+  {
+    const vistos = new Set();
+    modelo.traverse((o) => {
+      if (!o.isMesh) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (!m || vistos.has(m) || m.emissiveMap === cara.textura) return;
+        vistos.add(m);
+        cuerpoMats.push({ m, color: m.color?.clone(), metal: m.metalness, rugosidad: m.roughness });
+      });
+    });
+  }
+  const aplicarTema = (t) => {
+    if (!t) return;
+    cuerpoMats.forEach(({ m, color, metal, rugosidad }) => {
+      if (m.color && color) m.color.copy(color).multiply(new THREE.Color(t.cuerpo || "#ffffff"));
+      if (typeof metal === "number") m.metalness = t.metal ?? metal;
+      if (typeof rugosidad === "number") m.roughness = t.rugosidad ?? rugosidad;
+      m.needsUpdate = true;
+    });
+    materialesLed.forEach((m) => m.emissive.set(t.led || "#46e4ff"));
+    cara.estado.color = t.ojos || "#5ff3ff";
+  };
+
+  // El iPhone suelta la memoria de gráficos (p. ej. al usar la cámara o
+  // fotos grandes): three.js vuelve a subir texturas y modelos, pero la luz
+  // del entorno (PMREM) queda vacía y el robot se veía NEGRO. Se regenera.
+  const alPerderContexto = (e) => {
+    e.preventDefault();
+    pausado = true;
+    cancelAnimationFrame(cuadro);
+  };
+  const alRecuperarContexto = () => {
+    try {
+      pmrem.dispose();
+    } catch {
+      /* ya no existía */
+    }
+    pmrem = new THREE.PMREMGenerator(renderer);
+    entorno = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    escena.environment = entorno;
+    cara.textura.needsUpdate = true;
+    if (!document.hidden) {
+      pausado = false;
+      pintar();
+    }
+  };
+  canvas.addEventListener("webglcontextlost", alPerderContexto);
+  canvas.addEventListener("webglcontextrestored", alRecuperarContexto);
+
   // Sin pestaña visible no se dibuja (ahorra batería).
   const alCambiarVisibilidad = () => {
     if (document.hidden) {
@@ -752,10 +804,14 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
       meta.observar = Math.max(-1, Math.min(1, Number(v) || 0));
     },
     redimensionar,
+    // Tema (temasDonPeje.js): { cuerpo, metal, rugosidad, led, ojos }.
+    tema: aplicarTema,
     destruir: () => {
       pausado = true;
       cancelAnimationFrame(cuadro);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
+      canvas.removeEventListener("webglcontextlost", alPerderContexto);
+      canvas.removeEventListener("webglcontextrestored", alRecuperarContexto);
       escena.traverse((o) => {
         if (o.isMesh) {
           o.geometry?.dispose();

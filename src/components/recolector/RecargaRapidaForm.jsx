@@ -375,7 +375,7 @@ export default function RecargaRapidaForm({
             <span>
               <strong style={{ color: "var(--text)" }}>{destinatario.nombre}</strong>
               <>
-                  <span style={{ color: "var(--text-dim)", marginLeft: 6 }}>{conductor.placa}</span>
+                  <span style={{ color: "var(--text-dim)", marginLeft: 6 }}>{conductor.placa ? `Placa ${conductor.placa}` : ""}</span>
                   <span
                     style={{
                       display: "inline-flex",
@@ -449,7 +449,7 @@ export default function RecargaRapidaForm({
                           }}
                         >
                           <span className="tz-global-search-item-name">
-                            {c.dni ?? "sin DNI"} - {c.placa} - {categoriaNombre ?? "sin categoría"}
+                            {c.dni ?? "sin DNI"} - {c.placa ? `Placa ${c.placa}` : "sin placa"} - {categoriaNombre ?? "sin categoría"}
                           </span>
                           <span className="tz-global-search-item-meta">
                             {c.nombre} · {c.estado ?? "pendiente"} ·{" "}

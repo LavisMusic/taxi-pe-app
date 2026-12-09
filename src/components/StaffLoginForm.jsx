@@ -26,11 +26,11 @@ const ENTRAR_DELAY_MS = 700;
 // exprés de antes de que el registro pidiera PIN): solo se crea el PIN y
 // entra. La verificación de una cuenta temporal se hace desde su panel,
 // nunca para poder entrar.
-export default function StaffLoginForm({ onSuccess }) {
+export default function StaffLoginForm({ onSuccess, telefonoInicial = "" }) {
   const { loginUsuario } = useTaxiAuth();
   const navigate = useNavigate();
   const { aviso, mostrar } = useAvisoTop();
-  const [telefono, setTelefono] = useState("");
+  const [telefono, setTelefono] = useState(telefonoInicial);
   const [pin, setPin] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");

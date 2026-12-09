@@ -36,10 +36,11 @@ export function usePasajeroAuth() {
     }
 
     setLoading(false);
-    if (resultado?.estado === "duplicado") {
+    if (["duplicado", "bloqueado", "cuenta_previa"].includes(resultado?.estado)) {
       return {
-        error: new Error("duplicado"),
+        error: new Error(resultado.estado),
         message: "Ya existe una cuenta con ese celular. Ingresa con tu PIN (sirve el mismo de Caja Tonazo).",
+        existente: { estado: resultado.estado, rol: resultado.rol || null, telefono },
       };
     }
     if (resultado?.estado !== "ok") {

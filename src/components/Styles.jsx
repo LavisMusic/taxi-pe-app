@@ -1,4 +1,25 @@
+import { useEffect } from "react";
+
+// Ancho de la barra de desplazamiento de la página (--tz-barra): al abrir un
+// pantallazo la barra se quita y ese hueco se reserva, así nada de atrás se
+// corre de lugar (p. ej. el logo que sale volando en la fidelidad).
+function medirBarra() {
+  const html = document.documentElement;
+  if (getComputedStyle(html).overflow === "hidden") return;
+  html.style.setProperty("--tz-barra", `${Math.max(0, window.innerWidth - html.clientWidth)}px`);
+}
+
 export default function Styles() {
+  useEffect(() => {
+    medirBarra();
+    window.addEventListener("resize", medirBarra);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medirBarra) : null;
+    ro?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", medirBarra);
+      ro?.disconnect();
+    };
+  }, []);
   return (
     <style>{`
       @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap');
@@ -262,7 +283,7 @@ export default function Styles() {
          su propia capa — evita que Safari del iPhone dibuje la zona del
          filtro como un recuadro oscuro al cargar (no cambia cómo se ve). */
       .tz-logo {
-        max-width: 130px;
+        max-width: 138px;
         width: 100%;
         height: auto;
         overflow: visible;
@@ -2060,6 +2081,13 @@ export default function Styles() {
       /* Tarjeta de oferta de reparto: relative para que la barra de
          los 30s (abajo, absolute) se apoye en su propio borde. */
       .tz-oferta-card { position: relative; overflow: hidden; padding-bottom: 16px; }
+      /* «Ver pedido» desde el aviso: la petición parpadea 2 veces. */
+      .tz-oferta-card.is-resaltada { animation: tz-oferta-parpadeo .7s ease-in-out .45s 2; }
+      @keyframes tz-oferta-parpadeo {
+        0%, 100% { box-shadow: none; }
+        50% { background-color: rgba(var(--cyan-rgb), 0.16); border-color: var(--cyan);
+              box-shadow: 0 0 0 2px var(--cyan), 0 0 26px rgba(var(--cyan-rgb), 0.6); }
+      }
       .tz-oferta-ruta-btn {
         flex-shrink: 0;
         display: inline-flex;
@@ -3026,11 +3054,15 @@ export default function Styles() {
       .tz-renovar-datos { display: flex; flex-direction: column; gap: 8px; }
       .tz-renovar-copiar {
         display: grid;
-        grid-template-columns: 1fr auto;
-        grid-template-areas: "etiqueta accion" "valor accion";
+        grid-template-columns: auto auto;
+        grid-template-areas: "etiqueta accion" "valor accion" "titular accion";
         align-items: center;
-        gap: 2px 12px;
-        width: 100%;
+        gap: 2px 16px;
+        /* Al largo de los dígitos (y del titular), centrado. */
+        width: max-content;
+        max-width: 100%;
+        align-self: center;
+        margin: 0 auto;
         padding: 10px 14px;
         border-radius: 12px;
         border: 1.5px dashed rgba(43, 232, 255,0.55);
@@ -3040,6 +3072,7 @@ export default function Styles() {
         cursor: pointer;
         font-family: inherit;
       }
+      .tz-renovar-copiar-titular { grid-area: titular; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
       .tz-renovar-copiar-ok { border-style: solid; border-color: var(--green); background: rgba(57, 255, 176,0.1); }
       .tz-renovar-copiar-etiqueta { grid-area: etiqueta; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
       .tz-renovar-copiar-valor { grid-area: valor; font-size: 16px; font-weight: 700; letter-spacing: 0.03em; word-break: break-all; }
@@ -3078,7 +3111,7 @@ export default function Styles() {
       .tz-pagoc-comprobante .tz-pegar-comprobante { margin-top: 0; }
       .tz-pagoc-pista { margin: 2px 0 0; font-size: 12px; color: var(--text-dim); text-align: center; animation: tz-pagoc-in 0.5s cubic-bezier(.34,1.56,.64,1) both; }
       /* Espera de 8 s tras copiar: línea de carga en el borde inferior del modal. */
-      .tz-pagoc-espera { position: fixed; height: 3px; z-index: 100000; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; pointer-events: none; }
+      .tz-pagoc-espera { position: fixed; height: 3px; z-index: 3600; /* debajo de Don Peje (3700) */ border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; pointer-events: none; }
       .tz-pagoc-espera-fill {
         display: block; height: 100%; width: 100%; transform-origin: left center; border-radius: 3px;
         background: linear-gradient(90deg, #2be8ff, #39ffb0); box-shadow: 0 0 10px rgba(43,232,255,0.8);
@@ -3161,6 +3194,13 @@ export default function Styles() {
       .tz-whatsapp-send-btn.tz-print-boleta-btn:hover { background: rgba(43,232,255,0.22); }
 
       /* ---------- MODAL ---------- */
+      /* Pantallazos (modales y escenas a pantalla completa): mientras hay
+         uno abierto la página de atrás no se desliza ni muestra su barra
+         de desplazamiento al costado. */
+      html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon),
+      html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon) body { overflow: hidden !important; }
+      html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon) body {
+        padding-right: var(--tz-barra, 0px) !important; }
       .tz-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -3375,6 +3415,8 @@ export default function Styles() {
          es lo que de verdad está anclado a la coordenada GPS; el badge
          solo flota al lado, no es clickeable (pointer-events:none, el
          click sigue siendo sobre el punto). */
+      /* Radar: el vehículo con su luz (RutaNeon.jsx), sin círculo. */
+      .tz-vehiculo-luz { width: 48px; height: 48px; flex-shrink: 0; }
       .tz-vehiculo-marker-group {
         display: flex;
         align-items: center;
@@ -3443,29 +3485,42 @@ export default function Styles() {
          propósito NO reutiliza .tz-modal (esa tiene padding/scroll
          pensados para formularios largos); esto es una tarjeta chica,
          centrada, que solo interrumpe y deja pasar a "Ver Chat". */
+      /* Sin cuadro: el ícono, el texto y el botón flotan sobre el fondo. */
+      .tz-senas-fondo { background: rgba(3,2,10,0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
       .tz-senas-alert {
         position: relative;
         width: 100%;
-        max-width: 320px;
+        max-width: 340px;
         text-align: center;
-        background: var(--panel-solid);
-        border: 1px solid rgba(57,255,176,0.5);
-        border-radius: 18px;
-        padding: 28px 22px 22px;
-        box-shadow: 0 0 60px rgba(57,255,176,0.25);
+        background: none;
+        border: 0;
+        padding: 8px 18px;
+        box-shadow: none;
+        animation: tz-senas-entra .6s cubic-bezier(.34,1.56,.64,1) both;
       }
-      .tz-senas-alert-icon { font-size: 42px; display: block; margin-bottom: 10px; }
+      /* inline-block con aire alrededor: en iPhone el emoji (más ancho que su
+         caja) se cortaba con el filtro de brillo y al girar. */
+      .tz-senas-alert-icon { font-size: 54px; line-height: 1.15; display: inline-block; padding: 14px 20px; margin: -14px 0 0; overflow: visible;
+        filter: drop-shadow(0 0 18px rgba(57,255,176,0.55));
+        animation: tz-senas-saludo 1.6s ease-in-out .4s infinite; transform-origin: 60% 90%; }
       .tz-senas-alert h2 {
-        margin: 0 0 18px;
+        margin: 0 0 22px;
         font-family: 'Orbitron', sans-serif;
-        font-size: 17px;
+        font-size: 19px;
         color: var(--text);
         line-height: 1.4;
+        background: none;
+        border: 0;
+        box-shadow: none;
+        text-shadow: 0 0 16px rgba(57,255,176,0.55);
       }
+      @keyframes tz-senas-entra { from { opacity: 0; transform: scale(.7) translateY(16px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-senas-saludo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(10deg); } }
       /* Selector compuesto (no .tz-senas-alert-btn solo) a propósito:
          .tz-scan-btn está definido MÁS ABAJO en esta hoja con la misma
          especificidad (una clase) — sin el .tz-scan-btn acá adelante,
          su cian ganaba por orden de aparición y pisaba este verde. */
+      .tz-reasignada-txt { margin: -12px 0 20px; font-size: 14px; line-height: 1.45; color: var(--text-dim); }
       .tz-scan-btn.tz-senas-alert-btn { background: var(--green-bg); border-color: rgba(57,255,176,0.5); color: var(--green); }
 
       /* ---- Chat Interno (ChatModal / ConductorChatInboxModal) ----
@@ -4658,6 +4713,14 @@ export default function Styles() {
         color: var(--text-dim);
         font-size: 13px;
       }
+      /* Títulos y subtítulos de los modales siempre centrados (2026-12-09);
+         la X de cerrar no los tapa. */
+      .tz-modal > h2, .tz-modal > .tz-stock-editor > h2, .tz-payment-modal > h2 {
+        text-align: center; justify-content: center; padding-left: 34px; padding-right: 34px; }
+      .tz-stock-editor > h2 { text-align: center; justify-content: center; }
+      .tz-modal > h2 + p, .tz-modal > h2 + .tz-stock-editor-sub, .tz-stock-editor > h2 + p, .tz-payment-modal > h2 + p { text-align: center; }
+      .tz-image-manager-actions { justify-content: center; }
+      .tz-image-manager-btn { justify-content: center; align-items: center; text-align: center; }
       .tz-stock-list {
         display: flex;
         flex-direction: column;
@@ -7934,6 +7997,29 @@ export default function Styles() {
       .tz-dp-ia strong { display: block; color: var(--text); font-size: 14px; }
       .tz-dp-ia small { display: block; color: var(--text-dim); font-size: 12px; line-height: 1.4; margin-top: 2px; }
       .tz-dp-titulo { margin: 6px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+      /* «Personaliza a Don Peje» (temasDonPeje.js): muestras del metal con su luz. */
+      .tz-dp-temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .tz-dp-tema { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; border-radius: 14px;
+        cursor: pointer; font-family: inherit; color: var(--text); background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft);
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), border-color .3s ease, box-shadow .3s ease, background .3s ease; }
+      .tz-dp-tema:hover { transform: translateY(-2px); }
+      .tz-dp-tema:active { transform: scale(.94); }
+      .tz-dp-tema.is-on { border-color: var(--led); background: color-mix(in srgb, var(--led) 10%, transparent);
+        box-shadow: 0 0 0 1px var(--led), 0 0 18px color-mix(in srgb, var(--led) 45%, transparent); }
+      .tz-dp-tema-muestra { position: relative; width: 38px; height: 38px; border-radius: 50%;
+        background: radial-gradient(circle at 32% 28%, #fff 0%, var(--cuerpo) 28%, color-mix(in srgb, var(--cuerpo) 45%, #0b0b14) 78%);
+        box-shadow: 0 0 14px color-mix(in srgb, var(--led) 55%, transparent); }
+      .tz-dp-tema-muestra i { position: absolute; left: 50%; top: 50%; width: 20px; height: 6px; margin: -3px 0 0 -10px; border-radius: 4px;
+        background: var(--led); box-shadow: 0 0 10px var(--led); animation: tz-dp-tema-led 2.2s ease-in-out infinite; }
+      @keyframes tz-dp-tema-led { 50% { opacity: .55; } }
+      .tz-dp-tema.is-on .tz-dp-tema-muestra { animation: tz-dp-tema-pop .5s cubic-bezier(.34,1.56,.64,1); }
+      @keyframes tz-dp-tema-pop { from { transform: scale(.7) rotate(-20deg); } to { transform: none; } }
+      .tz-dp-tema-nombre { font-size: 11.5px; font-weight: 800; }
+      .tz-dp-tema.is-bloqueado { opacity: .55; }
+      .tz-dp-tema.is-bloqueado .tz-dp-tema-muestra { filter: grayscale(.6); }
+      .tz-dp-tema-candado { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+        color: #ffd36b; background: rgba(0,0,0,0.45); }
+      .tz-dp-temas-nota { display: block; font-size: 11px; color: var(--text-dim); text-align: center; }
       .tz-dp-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
       .tz-dp-cifras span { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: rgba(var(--fg-rgb), .04); }
       .tz-dp-cifras b { display: block; font-size: 22px; color: var(--cyan); font-family: 'Orbitron', sans-serif; }
@@ -8017,7 +8103,10 @@ export default function Styles() {
       }
       /* Caras en los chats (personas y tiendas): la foto sola, sin marco ni
          fondo, como los logos de Taxi PE y Tonazo; sin foto, solo el sticker. */
-      .tz-chat-cara { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; border: none; border-radius: 0; background: none; }
+      /* Fotos de perfil en Mensajes: marco de bordes redondos e invisible
+         (sin borde ni fondo); la foto llena el marco y se recorta en sus esquinas. */
+      .tz-chat-cara { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border: none; border-radius: 12px; background: none; overflow: hidden; }
+      .tz-chatfijo-logo, .tz-chatped-foto { border-radius: 12px !important; border: none; overflow: hidden; }
       .tz-chat-sticker {
         width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
         color: var(--cyan); background: none; border: none; filter: drop-shadow(0 0 6px rgba(43,232,255,0.45));
@@ -8700,14 +8789,76 @@ export default function Styles() {
 
       /* ---- Mapa de entrega (MapaEntrega) — reusa .tz-mapa-viaje ---- */
       .tz-entrega-mapa-wrap { margin-top: 10px; }
+      /* «Ocultar mapa» justo al centro; el estado a su derecha. */
       .tz-entrega-mapa-bar {
-        display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;
+        display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 6px; width: 100%;
       }
+      .tz-entrega-mapa-bar > :last-child { justify-self: start; }
       .tz-fresh {
-        display: inline-flex; align-items: center; gap: 5px;
-        padding: 2px 9px; border-radius: 999px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 22px; box-sizing: border-box;
+        padding: 0 10px; border-radius: 999px; line-height: 1; white-space: nowrap;
         font-size: 11px; font-weight: 700;
       }
+
+      /* Entrega en curso del repartidor: mismo diseño que los modales de
+         delivery de la Caja (tarjeta del mapa + tarjeta de la persona). */
+      .tz-dlv-estado-fila { display: flex; justify-content: center; margin-top: 2px; }
+      .tz-modal h2.tz-dlv-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 0 36px; }
+      .tz-dlv-rep-foto.is-redonda { border-radius: 50%; }
+      /* Contador propio de asientos (ContadorAsientos.jsx): mismo alto que los campos. */
+      .tz-contador-asientos { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box;
+        min-height: 46px; padding: 6px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); }
+      .tz-contador-asientos button { width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; border: 1px solid rgba(43,232,255,0.4); cursor: pointer;
+        display: flex; align-items: center; justify-content: center; color: #2be8ff; background: rgba(43,232,255,0.08);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s ease, box-shadow .3s ease; }
+      .tz-contador-asientos button:not(:disabled):hover { box-shadow: 0 0 12px rgba(43,232,255,0.45); }
+      .tz-contador-asientos button:active { transform: scale(.85); }
+      .tz-contador-asientos button:disabled { opacity: .3; cursor: not-allowed; }
+      .tz-contador-asientos-n { display: flex; align-items: baseline; gap: 6px; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 17px; color: #fff;
+        animation: tz-contador-pop .4s cubic-bezier(.34,1.56,.64,1); }
+      .tz-contador-asientos-n small { font-family: inherit; font-size: 10px; font-weight: 700; color: var(--text-dim); letter-spacing: .04em; text-transform: uppercase; }
+      @keyframes tz-contador-pop { from { transform: scale(.6); opacity: .3; } to { transform: none; opacity: 1; } }
+      .tz-cat-asientos { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; padding: 10px; border-radius: 12px;
+        background: rgba(43,232,255,0.05); border: 1px solid rgba(43,232,255,0.2); }
+      .tz-cat-asientos > span { flex: 1 1 140px; display: flex; flex-direction: column; font-size: 13px; font-weight: 700; color: var(--text); }
+      .tz-cat-asientos > span small { font-size: 11px; font-weight: 500; color: var(--text-dim); }
+      .tz-cat-asientos .tz-contador-asientos { width: auto; flex: 0 0 190px; }
+      .tz-cat-asientos-btn { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer; color: var(--text-dim);
+        background: transparent; border: 1px solid var(--border-soft); }
+      .tz-cat-asientos-btn.is-on { color: #2be8ff; border-color: rgba(43,232,255,0.5); background: rgba(43,232,255,0.08); }
+      /* Aviso «Ya tienes una cuenta» del registro (AvisoCuentaExistente.jsx). */
+      .tz-aviso-cuenta-fondo { z-index: 4000; }
+      .tz-aviso-cuenta { position: relative; width: min(360px, calc(100vw - 32px)); padding: 26px 22px 22px; border-radius: 20px; text-align: center;
+        background: linear-gradient(160deg, rgba(43,232,255,0.1), rgba(10,8,24,0.97) 60%); border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 18px 50px rgba(0,0,0,0.6), 0 0 30px rgba(43,232,255,0.25);
+        animation: tz-aviso-cuenta-in .55s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-aviso-cuenta.is-bloqueado { background: linear-gradient(160deg, rgba(255,90,110,0.12), rgba(10,8,24,0.97) 60%);
+        border-color: rgba(255,90,110,0.5); box-shadow: 0 18px 50px rgba(0,0,0,0.6), 0 0 30px rgba(255,90,110,0.25); }
+      @keyframes tz-aviso-cuenta-in { from { opacity: 0; transform: translateY(18px) scale(.9); } to { opacity: 1; transform: none; } }
+      .tz-aviso-cuenta-icono { display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%;
+        color: #2be8ff; background: rgba(43,232,255,0.12); box-shadow: 0 0 22px rgba(43,232,255,0.4); animation: tz-aviso-cuenta-luz 2.4s ease-in-out infinite; }
+      .tz-aviso-cuenta.is-bloqueado .tz-aviso-cuenta-icono { color: #ff6b81; background: rgba(255,90,110,0.12); box-shadow: 0 0 22px rgba(255,90,110,0.4); }
+      @keyframes tz-aviso-cuenta-luz { 50% { transform: scale(1.06); filter: brightness(1.25); } }
+      .tz-aviso-cuenta h3 { margin: 12px 0 6px; font-size: 18px; color: #fff; }
+      .tz-aviso-cuenta p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text-dim, #b9c6d8); }
+      .tz-aviso-cuenta p b { color: #fff; }
+      .tz-aviso-cuenta-btn { width: 100%; margin-top: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+      .tz-dlv-rep-rol { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--cyan, #2be8ff); }
+      .tz-dlv-details-card .tz-entrega-mapa-wrap { margin-top: 0; }
+      .tz-dlv-details-card { margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
+      .tz-dlv-conductor-card { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border-radius: 12px;
+        border: 1px solid rgba(43,232,255,0.28); background: linear-gradient(135deg, rgba(43,232,255,0.07), rgba(255,255,255,0.02));
+        animation: tz-contrato-llega 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+      .tz-dlv-rep-foto { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; overflow: hidden; display: flex; align-items: center;
+        justify-content: center; color: #2be8ff; background: rgba(255,255,255,0.05); border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 0 8px rgba(43,232,255,0.25); }
+      .tz-dlv-rep-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .tz-dlv-rep-info { flex: 1; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; text-align: left; }
+      .tz-dlv-rep-info strong { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .tz-dlv-rep-placa { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-dim); }
+      .tz-dlv-cronometro { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+        font-variant-numeric: tabular-nums; color: var(--green); border: 1px solid rgba(57,255,176,0.5); background: rgba(57,255,176,0.08); }
       .tz-fresh::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
       .tz-fresh-live  { color: var(--green, #39ffb0); background: rgba(57,255,176,0.12); }
       .tz-fresh-stale { color: var(--orange, #ff9d3d); background: rgba(255,157,61,0.12); }

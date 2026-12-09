@@ -16,6 +16,7 @@ import logo from "../assets/logo.webp";
 // PIN) se completa después, desde StaffLoginForm.
 function AccesoStaff() {
   const [modo, setModo] = useState("ingresar");
+  const [telefonoIngreso, setTelefonoIngreso] = useState("");
 
   return (
     <>
@@ -37,10 +38,16 @@ function AccesoStaff() {
       </div>
 
       {modo === "ingresar" ? (
-        <StaffLoginForm />
+        <StaffLoginForm key={telefonoIngreso} telefonoInicial={telefonoIngreso} />
       ) : (
         // Solo conductores: el recolector se registra en /recolector.
-        <RegistroConductorTemporalForm rol="conductor" />
+        <RegistroConductorTemporalForm
+          rol="conductor"
+          onIngresar={(tel) => {
+            setTelefonoIngreso(tel);
+            setModo("ingresar");
+          }}
+        />
       )}
     </>
   );

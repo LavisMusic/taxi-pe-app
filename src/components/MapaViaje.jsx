@@ -333,7 +333,10 @@ export default function MapaViaje({
     despues: previaRuta ? destinoLL : null,
     emisor: !soyPasajero,
     alPublicar: (payload) => canalRef.current?.send({ type: "broadcast", event: "ruta", payload }),
+    clave: `viaje:${conductorId}:${pasajeroId}`,
   });
+  // «Rutas» en el mapa chico abre el mapa ampliado y busca las rutas ahí.
+  const [abrirFull, setAbrirFull] = useState(0);
   const rutaRef = useRef(ruta);
   rutaRef.current = ruta;
   const eta = ruta.vista?.eta_s;
@@ -354,15 +357,21 @@ export default function MapaViaje({
         posicionConductor && marcadorGoogle("conductor", posicionConductor, specConductor, colorCategoria, luces >= 1, 3),
       ].filter(Boolean)
     : [];
-  const rutaRecta = posicionConductor && hastaRuta ? [posicionConductor, hastaRuta] : null;
+  // Mientras llega la de Google, ninguna línea (no la recta un instante).
+  const rutaRecta = posicionConductor && hastaRuta && !ruta.esperando ? [posicionConductor, hastaRuta] : null;
   const alternativasDibujo = Array.isArray(ruta.alternativas) ? ruta.alternativas.map((r) => r.puntos) : null;
   // Encima del mapa (también en la pantalla completa): llegada y «Rutas».
   const capasGoogle = (full) => (
     <>
-      {textoEta && !ruta.alternativas && (
+      {textoEta && !(full && ruta.alternativas) && (
         <div className="tz-gm-eta" key={textoEta}>
           {textoEta} <b>{textoMinutos(eta)}</b>
           <small>· {textoDistancia(ruta.vista.restante_m)}</small>
+        </div>
+      )}
+      {ruta.esperando && (
+        <div className="tz-gm-eta tz-gm-trazando">
+          <Loader2 size={12} className="tz-spin" /> Trazando la ruta…
         </div>
       )}
       {!soyPasajero && posicionConductor && hastaRuta && (
@@ -371,7 +380,10 @@ export default function MapaViaje({
           alternativas={ruta.alternativas}
           actual={ruta.ruta}
           vista={ruta.vista}
-          onAbrir={ruta.pedirAlternativas}
+          onAbrir={() => {
+            ruta.pedirAlternativas();
+            if (!full) setAbrirFull((n) => n + 1);
+          }}
           onElegir={(r) => {
             ruta.fijar(r);
             ruta.cerrarAlternativas();
@@ -397,8 +409,10 @@ export default function MapaViaje({
             centro={centro}
             marcadores={marcadoresGoogle}
             ruta={ruta.vista?.puntos || rutaRecta}
-            previa={ruta.vista?.previa || previaRuta}
+            previa={ruta.vista?.previa || (ruta.esperando ? null : previaRuta)}
             alternativas={alternativasDibujo}
+            abrirTick={abrirFull}
+            onCerrarFull={ruta.cerrarAlternativas}
             color={colorCategoria}
             dibujoKey={dibujoKey}
             encuadre={puntosParaEncuadre}

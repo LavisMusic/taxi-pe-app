@@ -721,15 +721,21 @@ export default function ConductorPage() {
                     {rechazado ? "Enviar mi verificación de nuevo" : "Verificar mi cuenta"}
                   </button>
                 )}
-                <label className="tz-field-label">Tu vehículo</label>
-                <Dropdown
-                  value={conductor.categoria_id ?? ""}
-                  onChange={elegirVehiculo}
-                  options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
-                  placeholder="¿Qué vehículo manejas?"
-                  disabled={guardandoVehiculo}
-                  ariaLabel="Tu vehículo"
-                />
+                {/* Solo mientras no envió la verificación: el formulario ya
+                    pide el vehículo (en revisión o al reenviarla). */}
+                {!enRevision && !rechazado && (
+                  <>
+                    <label className="tz-field-label">Tu vehículo</label>
+                    <Dropdown
+                      value={conductor.categoria_id ?? ""}
+                      onChange={elegirVehiculo}
+                      options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
+                      placeholder="¿Qué vehículo manejas?"
+                      disabled={guardandoVehiculo}
+                      ariaLabel="Tu vehículo"
+                    />
+                  </>
+                )}
               </div>
             )}
             {/* Aviso antes de vencer y días de gracia (20261214110000). */}
@@ -1073,7 +1079,7 @@ export default function ConductorPage() {
          dice claro de entrada. "Ver Chat" cierra el modal Y redirige la
          pestaña activa de la bandeja al pasajero nuevo. */}
       {alertaSenas && (
-        <div className="tz-modal-backdrop">
+        <div className="tz-modal-backdrop tz-senas-fondo" key={alertaSenas.mensajeId}>
           <div className="tz-senas-alert" onClick={(e) => e.stopPropagation()}>
             <span className="tz-senas-alert-icon" aria-hidden="true">
               🙋‍♂️

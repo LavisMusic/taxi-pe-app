@@ -74,7 +74,7 @@ export default function TarjetaNivel({ datos }) {
 }
 
 const ESTILO = `
-.tz-nivrep-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+.tz-nivrep-chip { display: inline-flex; align-self: flex-start; width: max-content; max-width: 100%; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--c);
   background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--c) 22%, transparent); animation: tz-nivrep-in .5s cubic-bezier(.34,1.56,.64,1) both; }

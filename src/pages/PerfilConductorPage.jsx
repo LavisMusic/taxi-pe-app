@@ -125,7 +125,7 @@ export default function PerfilConductorPage() {
               {desde && <li style={{ "--d": "160ms" }}><CalendarDays size={16} /><b>{desde}</b><span>en Taxi PE</span></li>}
             </ul>
             <div className="tz-pc-vehiculo">
-              {perfil.placa && <span className="tz-pc-placa">{perfil.placa}</span>}
+              {perfil.placa && <span className="tz-pc-placa">Placa {perfil.placa}</span>}
               {nivel && <span><Gauge size={14} /> {nivel}</span>}
               {perfil.asientos_totales ? <span><Users size={14} /> {perfil.asientos_totales} asientos</span> : null}
             </div>

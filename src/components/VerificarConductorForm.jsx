@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, Camera, Check } from "lucide-react";
 import Dropdown from "./Dropdown";
+import ContadorAsientos from "./ContadorAsientos";
 import ImagenGuardada from "./ImagenGuardada";
 import GestionImagenModal from "./admin/GestionImagenModal";
 import { useConductorTemporal } from "../hooks/useConductorTemporal";
@@ -65,6 +66,12 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
   useEffect(() => {
     setSubgrupoId("");
   }, [categoriaId]);
+  // Tope de asientos de la categoría elegida (null = hasta 50).
+  const categoriaElegida = categorias.find((c) => String(c.id) === String(categoriaId));
+  const maxAsientos = categoriaElegida?.asientos_max || 50;
+  useEffect(() => {
+    setAsientosTotales((n) => Math.min(Number(n) || 1, maxAsientos));
+  }, [maxAsientos]);
 
   const faltanFotos = FOTOS_REQUERIDAS.some((f) => !fotos[f.key]);
   const campoUsuario = useCampoUsuario({
@@ -83,8 +90,8 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
     if (!/^\d{8}$/.test(dni.trim())) return setError("El DNI debe tener 8 dígitos.");
     if (!placa.trim()) return setError("La placa es obligatoria.");
     const asientos = Number(asientosTotales);
-    if (!Number.isInteger(asientos) || asientos < 1 || asientos > 50) {
-      return setError("La capacidad de asientos debe ser un número entero entre 1 y 50.");
+    if (!Number.isInteger(asientos) || asientos < 1 || asientos > maxAsientos) {
+      return setError(`La capacidad de asientos debe ser de 1 a ${maxAsientos}${categoriaElegida?.asientos_max ? ` (máximo para ${categoriaElegida.nombre})` : ""}.`);
     }
     if (!localidad) return setError("Selecciona tu localidad.");
     if (!categoriaId) return setError("Elige tu vehículo.");
@@ -182,20 +189,10 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
         <label className="tz-field-label" htmlFor="verif-asientos">
           Capacidad de pasajeros (asientos)
         </label>
-        <input
-          id="verif-asientos"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={50}
-          step={1}
-          className="tz-text-input"
-          placeholder="4"
-          value={asientosTotales}
-          onChange={(e) => setAsientosTotales(e.target.value.replace(/\D/g, "").slice(0, 2))}
-        />
+        <ContadorAsientos id="verif-asientos" value={asientosTotales} onChange={setAsientosTotales} max={maxAsientos} />
         <p className="tz-camera-note" style={{ margin: "2px 0 0" }}>
-          Cuántos pasajeros puede llevar a la vez tu vehículo (sin contarte a ti).
+          Cuántos pasajeros puede llevar a la vez tu vehículo (sin contarte a ti)
+          {categoriaElegida?.asientos_max ? `: un ${categoriaElegida.nombre.toLowerCase()} lleva hasta ${categoriaElegida.asientos_max}.` : "."}
         </p>
 
         {!localidadElegida && (

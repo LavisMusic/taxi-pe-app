@@ -1,7 +1,8 @@
 // Recorte final: react-easy-crop solo da el rectángulo en píxeles
 // (croppedAreaPixels) sobre la imagen ORIGINAL — acá se dibuja ESE
 // rectángulo en un <canvas> del tamaño exacto del recorte y se exporta
-// como Blob JPEG, que es lo que sube GestionImagenModal.
+// como Blob JPEG (o PNG si `formato` lo pide: imágenes con transparencia,
+// como los íconos de categoría), que es lo que sube GestionImagenModal.
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -15,7 +16,7 @@ function loadImage(url) {
 // `maxLado`: tope del lado del recorte — una foto de 4000 px daba un
 // recorte de 4000×4000 (archivo pesado y la IA de "Mejorar" muy lenta);
 // para una foto de perfil 1024 px sobra.
-export async function getCroppedImageBlob(imageSrc, croppedAreaPixels, maxLado = 1024) {
+export async function getCroppedImageBlob(imageSrc, croppedAreaPixels, maxLado = 1024, formato = "image/jpeg") {
   const image = await loadImage(imageSrc);
   const escala = Math.min(1, maxLado / Math.max(croppedAreaPixels.width, croppedAreaPixels.height));
   const canvas = document.createElement("canvas");
@@ -39,8 +40,8 @@ export async function getCroppedImageBlob(imageSrc, croppedAreaPixels, maxLado =
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("No se pudo generar el recorte."))),
-      "image/jpeg",
-      0.92
+      formato,
+      formato === "image/jpeg" ? 0.92 : undefined
     );
   });
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { TEMAS, temaPermitido } from "./temasDonPeje";
 import { createPortal } from "react-dom";
-import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles, Rocket, ShieldCheck } from "lucide-react";
+import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles, Rocket, ShieldCheck, Lock } from "lucide-react";
 import PuntosEscribiendo from "../PuntosEscribiendo";
 import CamaraFoto from "../chat/CamaraFoto";
 
@@ -58,6 +59,8 @@ export default function ChatDonPeje({
   ia = null, // uso de la IA del mes (donpeje_ia_mi_uso) o null
   onLeerIa,
   registrarCerrar,
+  tema = "plata", // temasDonPeje.js
+  onTema = null,
 }) {
   const iaConectada = !!ia?.activa;
   // Su plan o membresía no trae consultas (la IA sí está prendida).
@@ -349,6 +352,42 @@ export default function ChatDonPeje({
                   </span>
                 </div>
                 {(iaConectada || sinConsultas) && <CupoIA ia={ia} onMejorar={mejorar} />}
+                {onTema && (
+                  <>
+                    <p className="tz-dp-titulo">Personaliza a Don Peje</p>
+                    <div className="tz-dp-temas" role="radiogroup" aria-label="Tema de Don Peje">
+                      {TEMAS.map((t) => {
+                        const libre = temaPermitido(t.id, ia?.nivel);
+                        const activo = tema === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={activo}
+                            className={`tz-dp-tema ${activo ? "is-on" : ""} ${libre ? "" : "is-bloqueado"}`}
+                            style={{ "--cuerpo": t.cuerpo, "--led": t.led }}
+                            onClick={() => (libre ? onTema(t.id) : mejorar(ia?.mejorar === "membresia" ? "membresia" : "plan"))}
+                            title={libre ? t.nombre : `${t.nombre}: viene con un plan mayor`}
+                          >
+                            <span className="tz-dp-tema-muestra" aria-hidden="true">
+                              <i />
+                            </span>
+                            <span className="tz-dp-tema-nombre">{t.nombre}</span>
+                            {!libre && (
+                              <span className="tz-dp-tema-candado" aria-hidden="true">
+                                <Lock size={11} />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {TEMAS.some((t) => !temaPermitido(t.id, ia?.nivel)) && (
+                      <small className="tz-dp-temas-nota">Los temas con candado vienen con un plan mayor: tócalos para mejorarlo.</small>
+                    )}
+                  </>
+                )}
                 <p className="tz-dp-titulo">Ajustes</p>
                 <button type="button" className="tz-dp-opcion" onClick={onSonido}>
                   {sonido ? <Volume2 size={16} /> : <VolumeX size={16} />}

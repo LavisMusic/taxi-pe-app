@@ -10,7 +10,7 @@ import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
 import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "../RutaNeon";
 import MapaGoogle from "../MapaGoogle";
 import RutasConductor from "../RutasConductor";
-import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
+import { metros, textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
 import { iconoTienda } from "../../lib/marcadorTienda";
 
 // Mapa en vivo de la entrega — MISMO estilo que el mapa del chat de un
@@ -101,7 +101,7 @@ function frescura(atMs) {
 }
 
 // `tienda` ({ nombre, logo }): la sucursal con el logo del negocio en un círculo.
-export default function MapaEntrega({ entregaId, conductorId = null, destino = null, origen = null, posInicial = null, estado = null, tienda = null, client = supabase }) {
+export default function MapaEntrega({ entregaId, conductorId = null, destino = null, origen = null, posInicial = null, estado = null, tienda = null, client = supabase, onDistancia = null }) {
   const [repartidor, setRepartidor] = useState(
     posInicial && typeof posInicial.lat === "number" ? { lat: posInicial.lat, lng: posInicial.lng } : null
   );
@@ -216,9 +216,19 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
         /* el próximo recálculo la vuelve a mandar */
       }
     },
+    clave: entregaId ? `entrega:${entregaId}` : null,
   });
+  // «Rutas» en el mapa chico abre el mapa ampliado y busca las rutas ahí.
+  const [abrirFull, setAbrirFull] = useState(0);
   rutaRef.current = ruta;
   const eta = ruta.vista?.eta_s;
+  // Cuánto le falta al repartidor hasta el punto de esta etapa (la tienda o
+  // el cliente): por las calles si hay ruta de Google; si no, en línea recta.
+  const faltaM = ruta.vista?.restante_m ?? (repartidor && hastaRuta ? metros(repartidor, hastaRuta) : null);
+  const faltaRedondo = faltaM == null ? null : Math.round(faltaM / 10) * 10;
+  useEffect(() => {
+    onDistancia?.(faltaRedondo);
+  }, [faltaRedondo]); // eslint-disable-line react-hooks/exhaustive-deps
   const marcadoresGoogle = usarGoogle
     ? [
         origen && marcadorGoogle("tienda", origen, iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), color, luzOrigen, 1),
@@ -230,10 +240,15 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
   // Encima del mapa (también en la pantalla completa): llegada y «Rutas».
   const capasGoogle = (full) => (
     <>
-      {eta != null && !ruta.alternativas && (
+      {eta != null && !(full && ruta.alternativas) && (
         <div className="tz-gm-eta" key={enRuta ? "c" : "t"}>
           {enRuta ? "Al cliente en" : "A la tienda en"} <b>{textoMinutos(eta)}</b>
           <small>· {textoDistancia(ruta.vista.restante_m)}</small>
+        </div>
+      )}
+      {ruta.esperando && (
+        <div className="tz-gm-eta tz-gm-trazando">
+          <Loader2 size={12} className="tz-spin" /> Trazando la ruta…
         </div>
       )}
       {repartidor && hastaRuta && (
@@ -242,7 +257,10 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
           alternativas={ruta.alternativas}
           actual={ruta.ruta}
           vista={ruta.vista}
-          onAbrir={ruta.pedirAlternativas}
+          onAbrir={() => {
+            ruta.pedirAlternativas();
+            if (!full) setAbrirFull((n) => n + 1);
+          }}
           onElegir={(r) => {
             ruta.fijar(r);
             ruta.cerrarAlternativas();
@@ -256,6 +274,7 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
   return (
     <div className="tz-entrega-mapa-wrap">
       <div className="tz-entrega-mapa-bar">
+        <span aria-hidden="true" />
         <button type="button" className="tz-entrega-mapa-toggle" onClick={() => setOculto((v) => !v)}>
           {oculto ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
           {oculto ? "Mostrar mapa" : "Ocultar mapa"}
@@ -286,9 +305,11 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
                 className="tz-mapa-viaje"
                 centro={centro}
                 marcadores={marcadoresGoogle}
-                ruta={ruta.vista?.puntos || (repartidor && hastaRuta ? [repartidor, hastaRuta] : null)}
-                previa={ruta.vista?.previa || previaRuta}
+                ruta={ruta.vista?.puntos || (repartidor && hastaRuta && !ruta.esperando ? [repartidor, hastaRuta] : null)}
+                previa={ruta.vista?.previa || (ruta.esperando ? null : previaRuta)}
                 alternativas={Array.isArray(ruta.alternativas) ? ruta.alternativas.map((r) => r.puntos) : null}
+                abrirTick={abrirFull}
+                onCerrarFull={ruta.cerrarAlternativas}
                 color={color}
                 dibujoKey={dibujoKey}
                 encuadre={puntos}

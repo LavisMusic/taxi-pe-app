@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { X, MapPin, Store, PackageCheck, QrCode, KeyRound, Loader2, Send, Check, CheckCheck, Navigation, User } from "lucide-react";
+import { X, MapPin, Store, PackageCheck, QrCode, KeyRound, Loader2, Check, CheckCheck, User, Bike } from "lucide-react";
 import { useEntregaChat } from "../../hooks/useEntregaChat";
 import { useEscribiendo } from "../../hooks/useEscribiendo";
 import { supabase } from "../../supabaseClient";
 import PuntosEscribiendo from "../PuntosEscribiendo";
 import { formatSoles } from "../../utils/format";
+import { textoDistancia } from "../../lib/googleMapas";
 import EscanerQrModal from "./EscanerQrModal";
 import EntradaChat from "../chat/EntradaChat";
 import AdjuntoMensaje from "../chat/AdjuntoMensaje";
@@ -25,6 +26,20 @@ const CHATS = [
   { hilo: "cliente_conductor", label: "Chat cliente", icono: User },
 ];
 const MAX_INTENTOS_QR = 3;
+
+// Tiempo desde que aceptó — mismo cronómetro que ve la tienda en la Caja.
+function Cronometro({ inicioISO }) {
+  const [ahora, setAhora] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const seg = Math.max(0, Math.floor((ahora - new Date(inicioISO).getTime()) / 1000));
+  const h = Math.floor(seg / 3600);
+  const mm = String(Math.floor((seg % 3600) / 60)).padStart(2, "0");
+  const ss = String(seg % 60).padStart(2, "0");
+  return <span className="tz-dlv-cronometro">⏱ {h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`}</span>;
+}
 
 function Chat({ entregaId, conductorId, hilo }) {
   const { mensajes, enviar, marcarLeido } = useEntregaChat({
@@ -94,16 +109,24 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
 
   const estado = entrega.estado;
   const pinDisponible = pinForzado || intentosQr >= MAX_INTENTOS_QR;
-  const dir = entrega.direccion_entrega || "";
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    entrega.entrega_lat && entrega.entrega_lng ? `${entrega.entrega_lat},${entrega.entrega_lng}` : dir
-  )}`;
-  // Waze solo entiende coordenadas (no una dirección de texto libre) —
-  // si el pedido no tiene lat/lng todavía, no hay link posible.
-  const wazeUrl =
-    entrega.entrega_lat && entrega.entrega_lng
-      ? `https://waze.com/ul?ll=${entrega.entrega_lat},${entrega.entrega_lng}&navigate=yes`
-      : null;
+  // Sin Waze / Google Maps: la ruta por las calles y «Rutas» están en el mapa.
+  // La tarjeta de abajo muestra a quién va ahora: la tienda (antes de
+  // recoger) o el cliente (llevando el pedido), con lo que le falta. La
+  // dirección escrita no: venía de Mapbox y no siempre coincidía con el punto
+  // (cuando esté la Geocoding API de Google se saca del punto exacto).
+  const [faltaM, setFaltaM] = useState(null);
+  const [caraCliente, setCaraCliente] = useState(null);
+  useEffect(() => {
+    if (!conductorId) return undefined;
+    let vivo = true;
+    supabase.rpc("rpc_entrega_caras_conductor", { p_conductor_id: conductorId }).then(({ data }) => {
+      const fila = (data || []).find((f) => f.entrega_id === entrega.id);
+      if (vivo && fila) setCaraCliente({ foto: fila.cliente_foto_url || null, usuario: fila.cliente_usuario || null });
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [conductorId, entrega.id]);
 
   // ---- Pago del envío al recoger (contrato, migración 20261107100000):
   // la tienda paga, el repartidor confirma, y recién ahí puede salir. Se
@@ -228,46 +251,22 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
           <X size={18} />
         </button>
 
-        <h2>Entrega en curso</h2>
-        <span className={`tz-entrega-badge tz-entrega-badge-${estado}`}>{estado.replace("_", " ")}</span>
-
-        <div className="tz-method-history" style={{ marginTop: 12 }}>
-          <p style={{ margin: "0 0 6px", fontWeight: 600 }}>{entrega.cliente_nombre || "Cliente"}</p>
-          <p className="tz-camera-note" style={{ margin: "0 0 4px", display: "flex", gap: 6 }}>
-            <MapPin size={14} /> {dir || "Sin dirección"}
-          </p>
-          {entrega.caja_sucursal && (
-            <p className="tz-camera-note" style={{ margin: "0 0 4px", display: "flex", gap: 6 }}>
-              <Store size={14} /> {entrega.caja_sucursal}
-            </p>
-          )}
-          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", justifyContent: "center" }}>
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="tz-camera-cancel tz-image-manager-btn"
-              style={{ display: "inline-flex" }}
-            >
-              <MapPin size={14} /> Google Maps
-            </a>
-            {wazeUrl && (
-              <a
-                href={wazeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="tz-camera-cancel tz-image-manager-btn"
-                style={{ display: "inline-flex" }}
-              >
-                <Navigation size={14} /> Waze
-              </a>
-            )}
-          </div>
+        {/* Mismo diseño que los modales de delivery de la Caja (cliente y
+            negocio): título, el mapa en su tarjeta y la tarjeta de quién
+            recibe con el cronómetro. */}
+        <h2 className="tz-dlv-titulo">
+          <Bike size={18} style={{ verticalAlign: "-3px" }} /> Entrega en curso
+        </h2>
+        <div className="tz-dlv-estado-fila">
+          <span className={`tz-entrega-badge tz-entrega-badge-${estado}`}>
+            {estado === "en_ruta" ? "Llevando el pedido" : estado === "aceptado" ? "Yendo a la tienda" : estado.replace("_", " ")}
+          </span>
         </div>
 
         {/* El mapa se DESMONTA mientras el escáner está abierto — leaflet
             usa z-index altos y se filtraba por encima del modal. */}
         {!escaneando && (
+          <div className="tz-dlv-details-card">
           <MapaEntrega
             entregaId={entrega.id}
             estado={estado}
@@ -288,7 +287,39 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
                 ? { lat: Number(entrega.repartidor_lat), lng: Number(entrega.repartidor_lng), at: entrega.repartidor_pos_at }
                 : null
             }
+            onDistancia={setFaltaM}
           />
+          </div>
+        )}
+
+        {estado === "en_ruta" ? (
+          <div className="tz-dlv-conductor-card">
+            <span className="tz-dlv-rep-foto is-redonda">
+              {caraCliente?.foto ? <img src={caraCliente.foto} alt="" /> : <User size={18} />}
+            </span>
+            <span className="tz-dlv-rep-info">
+              <small className="tz-dlv-rep-rol">Llevas el pedido a</small>
+              <strong>{entrega.cliente_nombre || caraCliente?.usuario || "Cliente"}</strong>
+              <span className="tz-dlv-rep-placa">
+                <MapPin size={12} /> {faltaM != null ? `A ${textoDistancia(faltaM)} de ti` : "Ubicándote…"}
+              </span>
+            </span>
+            {entrega.aceptado_at && <Cronometro inicioISO={entrega.aceptado_at} />}
+          </div>
+        ) : (
+          <div className="tz-dlv-conductor-card">
+            <span className="tz-dlv-rep-foto">
+              {entrega.caja_logo_url ? <img src={entrega.caja_logo_url} alt="" /> : <Store size={18} />}
+            </span>
+            <span className="tz-dlv-rep-info">
+              <small className="tz-dlv-rep-rol">Recoges el pedido en</small>
+              <strong>{entrega.caja_sucursal || "La tienda"}</strong>
+              <span className="tz-dlv-rep-placa">
+                <MapPin size={12} /> {faltaM != null ? `A ${textoDistancia(faltaM)} de ti` : "Ubicándote…"}
+              </span>
+            </span>
+            {entrega.aceptado_at && <Cronometro inicioISO={entrega.aceptado_at} />}
+          </div>
         )}
 
         {/* Acción según estado */}
