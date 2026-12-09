@@ -3166,6 +3166,11 @@ export default function Styles() {
       .tz-whatsapp-send-btn.tz-print-boleta-btn:hover { background: rgba(43,232,255,0.22); }
 
       /* ---------- MODAL ---------- */
+      /* Pantallazos (modales y escenas a pantalla completa): mientras hay
+         uno abierto la página de atrás no se desliza ni muestra su barra
+         de desplazamiento al costado. */
+      html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon),
+      html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon) body { overflow: hidden !important; }
       .tz-modal-backdrop {
         position: fixed;
         inset: 0;
