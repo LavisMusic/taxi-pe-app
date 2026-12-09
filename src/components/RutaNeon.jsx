@@ -304,9 +304,12 @@ function ponerEstilosRuta() {
         background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
       .tz-luz .tz-radar-marker-vehiculo { font-size: 36px !important; }
       .tz-luz .tz-radar-marker-vehiculo-img { width: 50px !important; height: 50px !important; object-fit: contain !important; }
+      /* Íconos de vehículo con fondo propio (p. ej. negro): con «screen» lo
+         negro se funde en la luz y queda solo el vehículo, sin círculo. */
       .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img, .tz-luz .tz-radar-marker-vehiculo-img {
-        -webkit-mask-image: radial-gradient(circle closest-side, #000 74%, transparent 100%);
-        mask-image: radial-gradient(circle closest-side, #000 74%, transparent 100%); }
+        mix-blend-mode: screen;
+        -webkit-mask-image: radial-gradient(circle closest-side, #000 80%, transparent 100%);
+        mask-image: radial-gradient(circle closest-side, #000 80%, transparent 100%); }
       .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }
       .tz-luz .tz-mp-pin { filter: none; font-size: 30px; line-height: 1; }
     `;
