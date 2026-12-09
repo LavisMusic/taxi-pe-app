@@ -67,9 +67,12 @@ function colorDeLuz(color) {
   if (!c || ["#9ca3af", "#9aa7c7", "#94a3b8", "#a1a1aa", "#6b7280", "gray", "grey"].includes(c)) return "#2be8ff";
   return color;
 }
+// Todos los pines van un poco más grandes, salvo la bandera del destino y
+// el pin de ubicación (ya son grandes).
 export function htmlLuz(html, color, encendido) {
   ponerEstilosRuta();
-  return `<div class="tz-luz${encendido ? " is-on" : ""}" style="--tz-luz:${colorDeLuz(color)}">${html}</div>`;
+  const grande = !/🚩|📍/.test(String(html || ""));
+  return `<div class="tz-luz${encendido ? " is-on" : ""}${grande ? " is-grande" : ""}" style="--tz-luz:${colorDeLuz(color)}">${html}</div>`;
 }
 
 // Spec de ícono (className/html/iconSize/iconAnchor) → marcador de MapaGoogle.
@@ -274,6 +277,7 @@ function ponerEstilosRuta() {
          del ícono sin verse el corte. Sin drop-shadow en el ícono: en iPhone
          dibujaba un cuadro alrededor dentro del mapa chico. */
       .tz-luz { position: relative; isolation: isolate; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+      .tz-luz.is-grande { transform: scale(1.3); }
       .tz-luz::before, .tz-luz::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; }
       .tz-luz::before { inset: -11px; z-index: -1; opacity: .8;
         background: radial-gradient(circle closest-side, color-mix(in srgb, var(--tz-luz) 62%, #05030c) 0%, color-mix(in srgb, var(--tz-luz) 62%, #05030c) 34%,
@@ -304,8 +308,8 @@ function ponerEstilosRuta() {
         background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
       .tz-luz .tz-radar-marker-vehiculo { font-size: 36px !important; }
       .tz-luz .tz-radar-marker-vehiculo-img { width: 50px !important; height: 50px !important; object-fit: contain !important; }
-      /* El fondo propio de los íconos de vehículo (negro, blanco) se borra
-         antes en lib/iconoSinFondo.js: aquí solo el vehículo, con la luz detrás. */
+      /* Íconos de vehículo: la imagen tal cual la subió el admin (PNG con
+         transparencia), con la luz detrás. */
       .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }
       .tz-luz .tz-mp-pin { filter: none; font-size: 30px; line-height: 1; }
     `;

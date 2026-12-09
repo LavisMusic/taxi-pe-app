@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "./RutaNeon";
-import { useIconoSinFondo } from "../lib/iconoSinFondo";
 import MapaGoogle from "./MapaGoogle";
 import RutasConductor from "./RutasConductor";
 import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../lib/googleMapas";
@@ -145,8 +144,7 @@ export default function MapaViaje({
   // (Mototaxi/Minivan/etc. — no confundir con nivel_servicio, que es lo
   // que da `colorCategoria`), reemplaza al 🚖 acá también, igual que ya
   // pasa en el Radar — antes solo estaba conectado ahí.
-  const iconoLimpio = useIconoSinFondo(iconoCategoriaUrl);
-  const specConductor = iconoLimpio ? iconoPuntoImagen(colorCategoria, iconoLimpio) : iconoPunto(colorCategoria, "🚖");
+  const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(colorCategoria, iconoCategoriaUrl) : iconoPunto(colorCategoria, "🚖");
 
   // Canal privado de la carrera — UN SOLO efecto para escuchar Y
   // transmitir, de los DOS lados, desde el segundo uno en que este

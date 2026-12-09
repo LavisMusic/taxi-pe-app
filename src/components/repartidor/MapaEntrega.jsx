@@ -8,7 +8,6 @@ import { canalEntrega } from "../../hooks/useEntregasRepartidor";
 import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
 import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
 import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "../RutaNeon";
-import { useIconoSinFondo } from "../../lib/iconoSinFondo";
 import MapaGoogle from "../MapaGoogle";
 import RutasConductor from "../RutasConductor";
 import { metros, textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
@@ -107,7 +106,6 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
     posInicial && typeof posInicial.lat === "number" ? { lat: posInicial.lat, lng: posInicial.lng } : null
   );
   const [marcador, setMarcador] = useState({ iconoUrl: null, nivel: "economico", estado: null });
-  const iconoLimpio = useIconoSinFondo(marcador.iconoUrl);
   const [oculto, setOculto] = useState(false);
   const [clienteVivo, setClienteVivo] = useState(null);
   const [posAt, setPosAt] = useState(posInicial?.at ? new Date(posInicial.at).getTime() : 0);
@@ -188,8 +186,8 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
   const luzOrigen = enRuta ? luces >= 3 : luces >= 2;
   const luzDestino = enRuta ? luces >= 2 : luces >= 3;
   const iconoRep = useMemo(
-    () => divIconLuz(iconoRepartidor(color, iconoLimpio), color, luces >= 1),
-    [color, iconoLimpio, luces >= 1] // eslint-disable-line react-hooks/exhaustive-deps
+    () => divIconLuz(iconoRepartidor(color, marcador.iconoUrl), color, luces >= 1),
+    [color, marcador.iconoUrl, luces >= 1] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const iconoOrigen = useMemo(
     () => divIconLuz(iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), color, luzOrigen),
@@ -236,7 +234,7 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
         origen && marcadorGoogle("tienda", origen, iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), color, luzOrigen, 1),
         destino && !clienteVivo && marcadorGoogle("destino", destino, ICONO_DESTINO, color, luzDestino, 1),
         clienteVivo && marcadorGoogle("cliente", clienteVivo, ICONO_CLIENTE_VIVO, color, luzDestino, 2),
-        repartidor && marcadorGoogle("repartidor", repartidor, iconoRepartidor(color, iconoLimpio), color, luces >= 1, 3),
+        repartidor && marcadorGoogle("repartidor", repartidor, iconoRepartidor(color, marcador.iconoUrl), color, luces >= 1, 3),
       ].filter(Boolean)
     : [];
   // Encima del mapa (también en la pantalla completa): llegada y «Rutas».

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { divIconLuz, htmlLuz } from "./RutaNeon";
-import { iconoSinFondo } from "../lib/iconoSinFondo";
 import "leaflet/dist/leaflet.css";
 import { X, Loader2, MapPin } from "lucide-react";
 import { useRadarPublico } from "../hooks/useRadarPublico";
@@ -127,19 +126,6 @@ export default function RadarGlobal({
   // dirección de la lista).
   buscarInicial = "",
 }) {
-  // Íconos de categoría sin su fondo (lib/iconoSinFondo.js), por url.
-  const [iconosLimpios, setIconosLimpios] = useState({});
-  const urlsCategorias = categorias.map((cat) => cat.icono_url).filter(Boolean).sort().join("|");
-  useEffect(() => {
-    let vivo = true;
-    urlsCategorias
-      .split("|")
-      .filter(Boolean)
-      .forEach((u) => iconoSinFondo(u).then((limpia) => vivo && setIconosLimpios((m) => (m[u] === limpia ? m : { ...m, [u]: limpia }))));
-    return () => {
-      vivo = false;
-    };
-  }, [urlsCategorias]);
   const [centro, setCentro] = useState(() =>
     destino ? [destino.lat, destino.lon] : coordsDeLocalidad(localidades, localidadFiltro)
   );
@@ -375,7 +361,7 @@ export default function RadarGlobal({
               icon={iconoVehiculo(
                 c,
                 MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
-                iconosLimpios[categorias.find((cat) => cat.id === c.categoria_id)?.icono_url] || null
+                categorias.find((cat) => cat.id === c.categoria_id)?.icono_url
               )}
               eventHandlers={{ click: () => onSeleccionarConductor?.(c) }}
             />

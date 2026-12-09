@@ -95,6 +95,9 @@ export default function GestionImagenModal({
 
   // ---- Recorte (paso previo a subir) ----
   const [rawSrc, setRawSrc] = useState("");
+  // El archivo elegido puede tener transparencia (PNG/WebP/GIF): el recorte
+  // se guarda en PNG para no perderla (en JPEG lo transparente sale negro).
+  const [conTransparencia, setConTransparencia] = useState(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
@@ -191,6 +194,7 @@ export default function GestionImagenModal({
       await uploadFoto(blob, "jpg", blob.type || "image/jpeg");
       return;
     }
+    setConTransparencia(/^image\/(png|webp|gif)$/i.test(file.type || ""));
     setRawSrc(URL.createObjectURL(file));
   };
 
@@ -201,9 +205,10 @@ export default function GestionImagenModal({
     }
     setCropError("");
     try {
-      const blob = await getCroppedImageBlob(rawSrc, croppedAreaPixels);
+      const formato = conTransparencia ? "image/png" : "image/jpeg";
+      const blob = await getCroppedImageBlob(rawSrc, croppedAreaPixels, 1024, formato);
       setLastUploadedBlob(blob);
-      await uploadFoto(blob, "jpg", "image/jpeg");
+      await uploadFoto(blob, conTransparencia ? "png" : "jpg", formato);
       cerrarRecorte();
     } catch {
       setCropError("No se pudo generar el recorte. Intenta de nuevo.");

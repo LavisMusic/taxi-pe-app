@@ -283,7 +283,7 @@ export default function Styles() {
          su propia capa — evita que Safari del iPhone dibuje la zona del
          filtro como un recuadro oscuro al cargar (no cambia cómo se ve). */
       .tz-logo {
-        max-width: 130px;
+        max-width: 138px;
         width: 100%;
         height: auto;
         overflow: visible;
