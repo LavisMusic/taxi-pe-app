@@ -69,6 +69,30 @@ function colorDeLuz(color) {
 }
 // Todos los pines van un poco más grandes, salvo la bandera del destino y
 // el pin de ubicación (ya son grandes).
+// iOS ignora user-scalable=0: un pellizco que empezaba sobre el mapa (sobre
+// un pin, o con el mapa ya en su zoom máximo) acababa ampliando la página
+// entera. Dentro de un mapa el pellizco es solo del mapa (todos los mapas
+// importan este archivo; se instala una vez).
+const SELECTOR_MAPA = ".gm-style, .leaflet-container, .tz-gm, .tz-gm-full";
+function bloquearZoomPagina() {
+  if (typeof document === "undefined" || window.__tzZoomMapa) return;
+  window.__tzZoomMapa = true;
+  const enMapa = (e) => e.target && typeof e.target.closest === "function" && e.target.closest(SELECTOR_MAPA);
+  const no = (e) => {
+    if (enMapa(e)) e.preventDefault();
+  };
+  document.addEventListener("gesturestart", no, { passive: false });
+  document.addEventListener("gesturechange", no, { passive: false });
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches && e.touches.length > 1 && enMapa(e)) e.preventDefault();
+    },
+    { passive: false }
+  );
+}
+bloquearZoomPagina();
+
 export function htmlLuz(html, color, encendido) {
   ponerEstilosRuta();
   const grande = !/🚩|📍/.test(String(html || ""));
