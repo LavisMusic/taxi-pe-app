@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
-import L from "leaflet";
+import { divIconLuz } from "../RutaNeon";
 import "leaflet/dist/leaflet.css";
 import { PackageCheck, Bike, MapPin, Store, Check, X, Loader2, Map as MapIcon, AlertTriangle } from "lucide-react";
 import { useEntregasRepartidor, MAX_REPARTOS } from "../../hooks/useEntregasRepartidor";
@@ -23,18 +23,27 @@ import { formatSoles } from "../../utils/format";
 
 const TIMEOUT_OFERTA_MS = 30000;
 
-const ICONO_DESTINO = L.divIcon({
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
-});
-const ICONO_YO = L.divIcon({
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker" style="--tz-marker-color:var(--cyan)">🚖</span>',
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
+// Con su luz y sin círculo, como en el mapa de Google (RutaNeon.jsx).
+const ICONO_DESTINO = divIconLuz(
+  {
+    className: "tz-radar-marker-wrap",
+    html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
+  },
+  "#2be8ff",
+  false
+);
+const ICONO_YO = divIconLuz(
+  {
+    className: "tz-radar-marker-wrap",
+    html: '<span class="tz-radar-marker" style="--tz-marker-color:var(--cyan)">🚖</span>',
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  },
+  "#2be8ff",
+  false
+);
 
 // Vista previa del trayecto — modal tradicional (botón "Ver ruta" junto
 // al nombre del cliente lo abre, se cierra con la X o tocando afuera).
@@ -44,7 +53,7 @@ function RutaPreviewModal({ origen, destino, miPos, tienda = null, onClose }) {
   const puntos = [origen, destino, miPos].filter(Boolean);
   // La sucursal con el logo del negocio en un círculo (lib/marcadorTienda.js).
   const iconoOrigen = useMemo(
-    () => L.divIcon(iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 })),
+    () => divIconLuz(iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), "#2be8ff", false),
     [tienda?.nombre, tienda?.logo]
   );
   const centro = miPos || destino || origen || { lat: -12.0464, lng: -77.0428 };

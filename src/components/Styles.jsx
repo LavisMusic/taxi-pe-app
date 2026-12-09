@@ -1,4 +1,25 @@
+import { useEffect } from "react";
+
+// Ancho de la barra de desplazamiento de la página (--tz-barra): al abrir un
+// pantallazo la barra se quita y ese hueco se reserva, así nada de atrás se
+// corre de lugar (p. ej. el logo que sale volando en la fidelidad).
+function medirBarra() {
+  const html = document.documentElement;
+  if (getComputedStyle(html).overflow === "hidden") return;
+  html.style.setProperty("--tz-barra", `${Math.max(0, window.innerWidth - html.clientWidth)}px`);
+}
+
 export default function Styles() {
+  useEffect(() => {
+    medirBarra();
+    window.addEventListener("resize", medirBarra);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medirBarra) : null;
+    ro?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", medirBarra);
+      ro?.disconnect();
+    };
+  }, []);
   return (
     <style>{`
       @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap');
@@ -3171,6 +3192,8 @@ export default function Styles() {
          de desplazamiento al costado. */
       html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon),
       html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon) body { overflow: hidden !important; }
+      html:has(.tz-modal-backdrop, .tz-fid-escena-fondo, .tz-fid-qr-fondo, .tz-calif-fondo, .tz-etq-fondo, .tz-fcanje-fondo, .tz-ficha-fondo, .tz-fidm-aviso-fondo, .tz-metag-fondo, .tz-mirep-fondo, .tz-opn-fondo, .tz-radm-fondo, .tz-rep-fondo, .tz-neon-telon) body {
+        padding-right: var(--tz-barra, 0px) !important; }
       .tz-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -3385,6 +3408,8 @@ export default function Styles() {
          es lo que de verdad está anclado a la coordenada GPS; el badge
          solo flota al lado, no es clickeable (pointer-events:none, el
          click sigue siendo sobre el punto). */
+      /* Radar: el vehículo con su luz (RutaNeon.jsx), sin círculo. */
+      .tz-vehiculo-luz { width: 48px; height: 48px; flex-shrink: 0; }
       .tz-vehiculo-marker-group {
         display: flex;
         align-items: center;

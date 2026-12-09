@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
+import { divIconLuz, htmlLuz } from "./RutaNeon";
 import "leaflet/dist/leaflet.css";
 import { X, Loader2, MapPin } from "lucide-react";
 import { useRadarPublico } from "../hooks/useRadarPublico";
@@ -37,7 +38,7 @@ function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
   return L.divIcon({
     className: "tz-radar-marker-wrap",
     html: `<div class="tz-vehiculo-marker-group">
-        ${vehiculoHtml}
+        <div class="tz-vehiculo-luz">${htmlLuz(vehiculoHtml, color, false)}</div>
         <span class="tz-vehiculo-badge">
           <span class="tz-vehiculo-badge-estado ${estadoClase}">${estadoLabel}</span>
           <span class="tz-vehiculo-badge-asientos">💺 ${disponibles}/${totales}</span>
@@ -55,12 +56,16 @@ function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
 // distinto de los vehículos: forma de bandera clavada (iconAnchor abajo
 // al centro, no centrado como los puntos redondos de arriba) y color
 // dorado para que no se confunda con ningún nivel de servicio.
-const ICONO_DESTINO = L.divIcon({
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
-  iconSize: [30, 30],
-  iconAnchor: [15, 28],
-});
+const ICONO_DESTINO = divIconLuz(
+  {
+    className: "tz-radar-marker-wrap",
+    html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+    iconSize: [30, 30],
+    iconAnchor: [15, 28],
+  },
+  "#ffd23d",
+  false
+);
 
 // MapContainer solo usa `centro`/`zoom` para el montaje inicial — si el
 // GPS del pasajero resuelve DESPUÉS del primer render (lo normal, es

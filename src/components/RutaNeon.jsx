@@ -68,6 +68,7 @@ function colorDeLuz(color) {
   return color;
 }
 export function htmlLuz(html, color, encendido) {
+  ponerEstilosRuta();
   return `<div class="tz-luz${encendido ? " is-on" : ""}" style="--tz-luz:${colorDeLuz(color)}">${html}</div>`;
 }
 
@@ -239,8 +240,13 @@ export default function RutaNeon({ desde, hasta, previa = null, color = "#00e0ff
 
 let estilosPuestos = false;
 export function useEstilosRuta() {
-  useEffect(() => {
-    if (estilosPuestos) return;
+  useEffect(ponerEstilosRuta, []);
+}
+// También desde htmlLuz: los mapas de Leaflet sin ruta (radar, vista
+// previa, ubicación) necesitan los estilos de la luz igual.
+function ponerEstilosRuta() {
+  {
+    if (estilosPuestos || typeof document === "undefined") return;
     estilosPuestos = true;
     const s = document.createElement("style");
     s.setAttribute("data-tz", "ruta-neon");
@@ -294,11 +300,16 @@ export function useEstilosRuta() {
       .tz-luz .tz-mt-cara img { object-fit: contain; border-radius: 7px; }
       /* Fotos del vehículo con fondo propio (p. ej. negro): sin el círculo
          se veía un cuadrado; se funden suave en la luz, sin bordes duros. */
-      .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img {
+      .tz-luz .tz-radar-marker-vehiculo, .tz-luz .tz-radar-marker-vehiculo-img {
+        background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+      .tz-luz .tz-radar-marker-vehiculo { font-size: 36px !important; }
+      .tz-luz .tz-radar-marker-vehiculo-img { width: 50px !important; height: 50px !important; object-fit: contain !important; }
+      .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img, .tz-luz .tz-radar-marker-vehiculo-img {
         -webkit-mask-image: radial-gradient(circle closest-side, #000 74%, transparent 100%);
         mask-image: radial-gradient(circle closest-side, #000 74%, transparent 100%); }
       .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }
+      .tz-luz .tz-mp-pin { filter: none; font-size: 30px; line-height: 1; }
     `;
     document.head.appendChild(s);
-  }, []);
+  }
 }
