@@ -413,7 +413,7 @@ export default function RadarGlobal({
                   <Loader2 className="tz-spin" size={16} /> Buscando lugar…
                 </>
               ) : (
-                "📍 Confirmar Ubicación"
+                "CONFIRMAR"
               )}
             </button>
             {avisoConfirmar > 0 ? (

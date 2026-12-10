@@ -3346,41 +3346,32 @@ export default function Styles() {
         cursor: pointer;
         box-shadow: 0 6px 24px rgba(0,0,0,0.5);
       }
-      /* Confirmar Ubicación llamativo: degradado rosado→dorado, brillo que
-         respira, reflejo que cruza y rebote al tocar. Si se toca un
-         vehículo sin confirmar, vibra (.is-vibra). */
+      /* Confirmar: píldora coral→rosado con brillo neón, texto blanco
+         «CONFIRMAR» (como la etiqueta de descuento que pidió el usuario).
+         Respira, rebota al tocar y vibra si se toca un vehículo sin
+         confirmar (.is-vibra). */
       .tz-radar-confirmar-btn {
-        overflow: hidden;
         white-space: nowrap;
-        padding: 14px 26px;
-        font-size: 16px;
-        letter-spacing: 0.4px;
-        color: #1a0410;
-        background: linear-gradient(110deg, #ff2f9e 0%, #ff5ab4 40%, #ffd84a 100%);
-        border: 2px solid rgba(255,255,255,0.55);
-        box-shadow: 0 0 0 0 rgba(255,47,158,0.6), 0 0 26px rgba(255,47,158,0.65), 0 8px 26px rgba(0,0,0,0.55);
+        padding: 13px 34px;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        color: #fff;
+        text-shadow: 0 0 8px rgba(255,255,255,0.55);
+        background: linear-gradient(90deg, #ff6a3d 0%, #ff3f6c 55%, #ff2f8a 100%);
+        border: none;
+        box-shadow: 0 0 18px rgba(255,63,108,0.75), 0 0 40px rgba(255,47,138,0.35), inset 0 1px 0 rgba(255,255,255,0.35);
         animation: tz-radar-confirmar-respira 2.2s ease-in-out infinite;
         transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), filter 0.2s ease;
-      }
-      .tz-radar-confirmar-btn::after {
-        content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
-        background: linear-gradient(100deg, transparent, rgba(255,255,255,0.65), transparent);
-        transform: skewX(-20deg); pointer-events: none;
-        animation: tz-radar-confirmar-reflejo 2.8s ease-in-out infinite;
       }
       .tz-radar-confirmar-btn:hover { filter: brightness(1.08); }
       .tz-radar-confirmar-btn:active { transform: translateX(-50%) scale(0.94); }
       .tz-radar-confirmar-btn.is-vibra {
         animation: tz-radar-confirmar-vibra 0.6s cubic-bezier(.36,.07,.19,.97) 2, tz-radar-confirmar-respira 2.2s ease-in-out 1.2s infinite;
-        box-shadow: 0 0 0 4px rgba(255,216,74,0.55), 0 0 34px rgba(255,47,158,0.9), 0 8px 26px rgba(0,0,0,0.55);
       }
       @keyframes tz-radar-confirmar-respira {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(255,47,158,0.55), 0 0 22px rgba(255,47,158,0.55), 0 8px 26px rgba(0,0,0,0.55); }
-        50% { box-shadow: 0 0 0 9px rgba(255,47,158,0), 0 0 36px rgba(255,216,74,0.7), 0 8px 26px rgba(0,0,0,0.55); }
-      }
-      @keyframes tz-radar-confirmar-reflejo {
-        0%, 55% { left: -60%; }
-        100% { left: 130%; }
+        0%, 100% { box-shadow: 0 0 16px rgba(255,63,108,0.7), 0 0 34px rgba(255,47,138,0.3), inset 0 1px 0 rgba(255,255,255,0.35); }
+        50% { box-shadow: 0 0 26px rgba(255,63,108,0.95), 0 0 56px rgba(255,47,138,0.5), inset 0 1px 0 rgba(255,255,255,0.35); }
       }
       @keyframes tz-radar-confirmar-vibra {
         0%, 100% { transform: translateX(-50%); }
