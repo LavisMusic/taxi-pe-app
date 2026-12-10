@@ -117,6 +117,10 @@ export default function RadarGlobal({
   categorias = [],
   localidadFiltro,
   localidades,
+  // Filtro Departamento › Provincia › Distrito de la Home: el centro del
+  // lugar (capital del distrito) y qué conductores entran.
+  centroFiltro = null,
+  filtroConductor = null,
   destino,
   onSeleccionarConductor,
   onDestinoElegido,
@@ -127,7 +131,11 @@ export default function RadarGlobal({
   buscarInicial = "",
 }) {
   const [centro, setCentro] = useState(() =>
-    destino ? [destino.lat, destino.lon] : coordsDeLocalidad(localidades, localidadFiltro)
+    destino
+      ? [destino.lat, destino.lon]
+      : centroFiltro
+        ? [centroFiltro.lat, centroFiltro.lon]
+        : coordsDeLocalidad(localidades, localidadFiltro)
   );
   const [resolviendoGps, setResolviendoGps] = useState(!destino);
   const posiciones = useRadarPublico();
@@ -141,7 +149,8 @@ export default function RadarGlobal({
   // "Jirón Lima" del Perú, no el de la localidad que el pasajero ya
   // eligió mirar.
   const localidadFiltroFila = (localidades ?? []).find((l) => l.nombre === localidadFiltro);
-  const viewboxCoords = localidadFiltroFila ? { lat: localidadFiltroFila.lat, lon: localidadFiltroFila.lon } : null;
+  const viewboxCoords =
+    centroFiltro || (localidadFiltroFila ? { lat: localidadFiltroFila.lat, lon: localidadFiltroFila.lon } : null);
 
   // Buscador de direcciones — vivía en la barra superior de HomePage.jsx,
   // ahora vive ÚNICAMENTE acá adentro (Filtro Geográfico y Buscador en
@@ -259,9 +268,9 @@ export default function RadarGlobal({
         (c) =>
           posiciones[c.id] &&
           (c.asientos_ocupados ?? 0) < (c.asientos_totales ?? 4) &&
-          (!localidadFiltro || c.localidad === localidadFiltro)
+          (filtroConductor ? filtroConductor(c) : !localidadFiltro || c.localidad === localidadFiltro)
       ),
-    [conductores, posiciones, localidadFiltro]
+    [conductores, posiciones, localidadFiltro, filtroConductor]
   );
 
   return (

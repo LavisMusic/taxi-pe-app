@@ -50,7 +50,7 @@ export function useConductorTemporal() {
   // sus créditos de bienvenida) y verifican su cuenta dentro de 7 días.
   // `pin`: el de acceso (se crea acá, así entra después con teléfono y PIN
   // aunque no se haya verificado); `localidad`: solo el conductor.
-  const registrarTemporal = useCallback(async ({ nombre, telefono, rol = "conductor", pin, localidad = null }) => {
+  const registrarTemporal = useCallback(async ({ nombre, telefono, rol = "conductor", pin, localidad = null, ubigeo = null }) => {
     setLoading(true);
     // La cuenta la crea la base (taxi_registrar_temporal), que además
     // devuelve el ticket de la sesión.
@@ -63,6 +63,7 @@ export function useConductorTemporal() {
         expiraEn: fechaExpiracionCuentaTemporal(),
         pin,
         localidad,
+        ubigeo,
       });
     } catch (rpcError) {
       setLoading(false);
@@ -104,6 +105,7 @@ export function useConductorTemporal() {
       placa,
       asientosTotales,
       localidad,
+      ubigeo,
       categoriaId,
       subgrupoId,
       nivelServicioSolicitado,
@@ -151,6 +153,7 @@ export function useConductorTemporal() {
         dni,
         asientos_totales: asientosTotales,
         ...(localidad ? { localidad } : {}),
+        ...(ubigeo ? { ubigeo } : {}),
         categoria_id: categoriaId,
         subgrupo_id: subgrupoId,
         nivel_servicio_solicitado: nivelServicioSolicitado,

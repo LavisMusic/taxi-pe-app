@@ -61,6 +61,7 @@ import { ventaParaPanel } from "../lib/ventaBoleta";
 import { TIPO_ITEM_MEMBRESIA as TIPO_MEMBRESIA_BOLETA } from "../lib/taxiEnums";
 import ReportesAdminModal, { useConteoReportes } from "../components/admin/ReportesAdminModal";
 import { supabase } from "../supabaseClient";
+import { completarUbigeos } from "../lib/ubigeo";
 
 // Centro de reportes del Admin (viajes entre pasajeros y conductores).
 const API_REPORTES = {
@@ -297,6 +298,11 @@ export default function AdminDashboardPage() {
     eliminarLocalidad,
     reordenarLocalidades,
   } = useLocalidades();
+  // Cada localidad recibe su distrito (ubigeo del INEI) desde sus
+  // coordenadas; las que ya existían se completan al abrir el panel.
+  useEffect(() => {
+    completarUbigeos(supabase, "localidades", localidades, { lat: "lat", lng: "lon" });
+  }, [localidades]);
   const [peticionesOpen, setPeticionesOpen] = useState(false);
   // Boleta por WhatsApp al aprobar una recarga en el Centro de Peticiones.
   const [ventaPanel, setVentaPanel] = useState(null);

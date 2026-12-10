@@ -42,6 +42,7 @@ export function useCrearConductorConUsuario({ onDone } = {}) {
       dni,
       telefono,
       localidad,
+      ubigeo = null,
       placa,
       categoriaId,
       subgrupoId,
@@ -66,6 +67,7 @@ export function useCrearConductorConUsuario({ onDone } = {}) {
         p_conductor: {
           placa,
           localidad: localidad || null,
+          ubigeo: ubigeo || null,
           categoria_id: categoriaId || null,
           subgrupo_id: subgrupoId || null,
           nivel_servicio: nivelServicio || NIVEL_SERVICIO_ECONOMICO,

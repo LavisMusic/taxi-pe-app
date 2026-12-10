@@ -9,7 +9,9 @@ import { supabase } from "../supabaseClient";
 import CampoUsuario, { useCampoUsuario } from "./CampoUsuario";
 import { guardarNombreUsuario } from "../lib/nombreUsuario";
 import { useCategoriasPublicas } from "../hooks/useCategoriasPublicas";
-import { useLocalidades } from "../hooks/useLocalidades";
+import { useLocalidades, localidadDeUbigeo } from "../hooks/useLocalidades";
+import SelectorUbigeo from "./SelectorUbigeo";
+import { nombreUbigeo, useUbigeo } from "../lib/ubigeo";
 import { esEdadValida, SEXOS, NIVELES_SERVICIO, NIVEL_SERVICIO_ECONOMICO } from "../lib/taxiEnums";
 import CampoCodigoActivacion, { codigoCompleto } from "./CampoCodigoActivacion";
 
@@ -44,7 +46,9 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
   const [dni, setDni] = useState("");
   const [placa, setPlaca] = useState("");
   const [asientosTotales, setAsientosTotales] = useState(conductor?.asientos_totales ?? 4);
-  const [localidad, setLocalidad] = useState(conductor?.localidad ?? "");
+  // Distrito de la lista oficial (INEI), si todavía no lo dio.
+  const [ubigeo, setUbigeo] = useState(conductor?.ubigeo ?? "");
+  const indUbigeo = useUbigeo();
   const [categoriaId, setCategoriaId] = useState(conductor?.categoria_id ?? "");
   const [subgrupoId, setSubgrupoId] = useState("");
   const [nivelServicio, setNivelServicio] = useState(NIVEL_SERVICIO_ECONOMICO);
@@ -93,7 +97,7 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
     if (!Number.isInteger(asientos) || asientos < 1 || asientos > maxAsientos) {
       return setError(`La capacidad de asientos debe ser de 1 a ${maxAsientos}${categoriaElegida?.asientos_max ? ` (máximo para ${categoriaElegida.nombre})` : ""}.`);
     }
-    if (!localidad) return setError("Selecciona tu localidad.");
+    if (!localidadElegida && !ubigeo) return setError("Elige tu distrito.");
     if (!categoriaId) return setError("Elige tu vehículo.");
     if (!fotoPerfilUrl) return setError("La foto de perfil es obligatoria.");
     if (faltanFotos) return setError("Las 3 fotos de verificación (general, interior y tú con tu DNI) son obligatorias.");
@@ -115,7 +119,8 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
       dni: dni.trim(),
       placa: placa.trim().toUpperCase(),
       asientosTotales: asientos,
-      localidad,
+      localidad: localidadElegida ? conductor.localidad : localidadDeUbigeo(localidades, ubigeo, nombreUbigeo(indUbigeo, ubigeo)),
+      ubigeo: localidadElegida ? null : ubigeo,
       categoriaId,
       subgrupoId: subgrupoId || null,
       nivelServicioSolicitado: nivelServicio,
@@ -197,14 +202,14 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
 
         {!localidadElegida && (
           <>
-            <label className="tz-field-label">Localidad</label>
-            <Dropdown
-              value={localidad}
-              onChange={setLocalidad}
-              options={localidades.map((loc) => ({ value: loc.nombre, label: loc.nombre }))}
-              placeholder={localidades.length === 0 ? "Sin localidades creadas" : "Selecciona una localidad"}
-              disabled={localidades.length === 0}
-              ariaLabel="Localidad"
+            <label className="tz-field-label">Distrito</label>
+            <SelectorUbigeo
+              valor={ubigeo}
+              onCambiar={setUbigeo}
+              exigirDistrito
+              client={supabase}
+              placeholder="Departamento › Provincia › Distrito"
+              ariaLabel="Distrito"
             />
           </>
         )}

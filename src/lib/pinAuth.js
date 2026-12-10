@@ -77,6 +77,7 @@ export async function registrarTemporal({
   expiraEn = null,
   pin = null,
   localidad = null,
+  ubigeo = null,
 }) {
   const { data, error } = await supabase.rpc("taxi_registrar_temporal", {
     p_rol: rol,
@@ -86,6 +87,7 @@ export async function registrarTemporal({
     p_expira_en: expiraEn,
     p_pin: pin,
     p_localidad: localidad,
+    p_ubigeo: ubigeo,
   });
   if (error) throw error;
   return conSesion(data);

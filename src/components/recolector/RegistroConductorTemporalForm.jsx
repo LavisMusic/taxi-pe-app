@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { UserPlus } from "lucide-react";
 import { useTaxiAuth } from "../../contexts/TaxiAuthContext";
 import { useConductorTemporal } from "../../hooks/useConductorTemporal";
-import { useLocalidades } from "../../hooks/useLocalidades";
-import Dropdown from "../Dropdown";
+import { useLocalidades, localidadDeUbigeo } from "../../hooks/useLocalidades";
+import SelectorUbigeo from "../SelectorUbigeo";
+import { nombreUbigeo, useUbigeo } from "../../lib/ubigeo";
+import { supabase } from "../../supabaseClient";
 import AvisoCuentaExistente from "../AvisoCuentaExistente";
 import { esNombreCompletoValido, esTelefonoValido } from "../../lib/taxiEnums";
 
@@ -31,7 +33,10 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
   const navigate = useNavigate();
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [localidad, setLocalidad] = useState("");
+  // Distrito de la lista oficial (INEI): un distrito sin cuentas todavía
+  // aparece en el filtro del pasajero desde este registro.
+  const [ubigeo, setUbigeo] = useState("");
+  const indUbigeo = useUbigeo();
   const [pin, setPin] = useState("");
   const [confirmarPin, setConfirmarPin] = useState("");
   const [error, setError] = useState("");
@@ -52,8 +57,8 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
       setError("Ingresa un celular válido: 9 dígitos, empieza con 9 (ej. 987654321).");
       return;
     }
-    if (!esRecolector && !localidad) {
-      setError("Selecciona tu localidad.");
+    if (!esRecolector && !ubigeo) {
+      setError("Elige tu distrito.");
       return;
     }
     if (!/^\d{6}$/.test(pin)) {
@@ -70,7 +75,8 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
       telefono: telefonoTrim,
       rol,
       pin,
-      localidad: esRecolector ? null : localidad,
+      localidad: esRecolector ? null : localidadDeUbigeo(localidades, ubigeo, nombreUbigeo(indUbigeo, ubigeo)),
+      ubigeo: esRecolector ? null : ubigeo,
     });
     if (ya) {
       setExistente(ya);
@@ -132,14 +138,14 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
 
       {!esRecolector && (
         <>
-          <label className="tz-field-label">Localidad</label>
-          <Dropdown
-            value={localidad}
-            onChange={setLocalidad}
-            options={localidades.map((loc) => ({ value: loc.nombre, label: loc.nombre }))}
-            placeholder={localidades.length === 0 ? "Sin localidades creadas" : "¿Dónde trabajas?"}
-            disabled={localidades.length === 0}
-            ariaLabel="Localidad"
+          <label className="tz-field-label">¿Dónde trabajas?</label>
+          <SelectorUbigeo
+            valor={ubigeo}
+            onCambiar={setUbigeo}
+            exigirDistrito
+            client={supabase}
+            placeholder="Departamento › Provincia › Distrito"
+            ariaLabel="Distrito"
           />
         </>
       )}
