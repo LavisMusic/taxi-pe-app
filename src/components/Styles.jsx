@@ -3462,6 +3462,73 @@ export default function Styles() {
         75% { transform: translateX(calc(-50% - 3px)); }
         90% { transform: translateX(calc(-50% + 2px)); }
       }
+      /* Radar en Google Maps (fase 2, parte 3). */
+      .tz-radar-map-g { position: relative; }
+      .tz-radar-gm { position: absolute; inset: 0; }
+      .tz-radar-zoom-g {
+        position: absolute; right: 10px; bottom: 26px; z-index: 21; width: 42px;
+        display: flex; flex-direction: column; align-items: center; border-radius: 999px; overflow: hidden;
+        background: rgba(10,7,22,0.92); border: 1px solid rgba(43,232,255,0.55);
+        box-shadow: 0 0 14px rgba(43,232,255,0.3), 0 6px 18px rgba(0,0,0,0.5);
+        animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) 0.08s both;
+      }
+      .tz-radar-zoom-g button {
+        width: 42px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; background: none;
+        color: var(--cyan); cursor: pointer; -webkit-tap-highlight-color: transparent;
+        transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), background 0.2s ease;
+      }
+      .tz-radar-zoom-g button:active { transform: scale(0.82); background: rgba(43,232,255,0.14); }
+      .tz-radar-zoom-g span { width: 22px; height: 1px; background: rgba(43,232,255,0.3); }
+      .tz-radar-map-g ~ .tz-radar-mi-ubicacion { bottom: 118px; }
+      .tz-buscador-item-sec { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; opacity: 0.65; }
+      /* Chips: Casa, Trabajo y destinos frecuentes, bajo el buscador. */
+      .tz-radar-chips {
+        display: flex; gap: 7px; margin-top: 8px; overflow-x: auto; padding: 2px 2px 6px;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      }
+      .tz-radar-chips::-webkit-scrollbar { display: none; }
+      .tz-radar-chip {
+        flex-shrink: 0; display: inline-flex; align-items: center; max-width: 190px;
+        border-radius: 999px; background: rgba(10,7,22,0.92); border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 0 12px rgba(43,232,255,0.22), 0 4px 12px rgba(0,0,0,0.45);
+        animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+        animation-delay: calc(var(--i, 0) * 50ms);
+      }
+      .tz-radar-chip.is-fijo { border-color: rgba(255,216,74,0.7); box-shadow: 0 0 12px rgba(255,216,74,0.3), 0 4px 12px rgba(0,0,0,0.45); }
+      .tz-radar-chip.is-nuevo { border-style: dashed; border-color: rgba(255,216,74,0.55); box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+      .tz-radar-chip.is-nuevo.is-activo { border-style: solid; border-color: #ffd84a; box-shadow: 0 0 16px rgba(255,216,74,0.6); }
+      .tz-radar-chip-main {
+        display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 7px 11px; border: 0; background: none;
+        color: #fff; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap;
+        transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-radar-chip-main:active { transform: scale(0.92); }
+      .tz-radar-chip-main svg { flex-shrink: 0; color: var(--cyan); }
+      .tz-radar-chip.is-fijo .tz-radar-chip-main svg, .tz-radar-chip.is-nuevo .tz-radar-chip-main svg { color: #ffd84a; }
+      .tz-radar-chip-txt { overflow: hidden; text-overflow: ellipsis; }
+      .tz-radar-chip-x {
+        flex-shrink: 0; display: grid; place-items: center; width: 22px; height: 22px; margin-right: 5px; padding: 0;
+        border-radius: 50%; border: 0; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.75); cursor: pointer;
+        transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), background 0.2s ease, color 0.2s ease;
+      }
+      .tz-radar-chip-x:hover { background: rgba(255,84,112,0.25); color: #fff; }
+      .tz-radar-chip-x:active { transform: scale(0.8); }
+      @keyframes tz-radar-chip-entra {
+        0% { opacity: 0; transform: translateY(-6px) scale(0.8); }
+        100% { opacity: 1; transform: none; }
+      }
+      .tz-radar-guardar-aviso {
+        position: absolute; bottom: 140px; left: 14px; right: 64px; z-index: 21;
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 9px 10px 9px 14px; border-radius: 14px; background: rgba(12,6,24,0.94); color: #fff;
+        border: 1px solid rgba(255,216,74,0.75); box-shadow: 0 0 22px rgba(255,216,74,0.4), 0 8px 24px rgba(0,0,0,0.55);
+        font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13.5px;
+        animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-radar-guardar-aviso button {
+        flex-shrink: 0; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.3); background: none;
+        color: #fff; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 12.5px; cursor: pointer;
+      }
       .tz-radar-mi-ubicacion {
         position: absolute; right: 10px; bottom: 96px; z-index: 21;
         width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
@@ -3481,7 +3548,7 @@ export default function Styles() {
       .tz-radar-aviso-gps { bottom: auto; top: 76px; }
       .tz-radar-aviso-confirmar {
         position: absolute; bottom: 140px; left: 50%; z-index: 21;
-        width: max-content; max-width: 86%; margin: 0;
+        width: max-content; max-width: calc(100% - 128px); margin: 0;
         padding: 10px 16px; border-radius: 14px;
         background: rgba(12,6,24,0.94); color: #fff;
         border: 1px solid rgba(255,216,74,0.75);

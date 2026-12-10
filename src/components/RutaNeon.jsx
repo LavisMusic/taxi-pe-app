@@ -323,7 +323,7 @@ function ponerEstilosRuta() {
       .tz-luz .tz-radar-marker, .tz-luz .tz-dlv-destino, .tz-luz .tz-dlv-veh {
         width: auto; height: auto; font-size: 25px !important; line-height: 1; animation: none; }
       .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img {
-        flex-shrink: 0; width: 31px !important; height: 31px !important; object-fit: contain !important; }
+        flex-shrink: 0; width: 23px !important; height: 23px !important; object-fit: contain !important; }
       .tz-luz .tz-mt { width: calc(var(--tam) + 5px); height: calc(var(--tam) + 5px); }
       .tz-luz .tz-mt-cara img { object-fit: contain; border-radius: 7px; }
       /* Fotos del vehículo con fondo propio (p. ej. negro): sin el círculo

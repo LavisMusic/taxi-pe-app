@@ -38,6 +38,7 @@ import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import TextoMaquina from "../components/TextoMaquina";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
 import RadarGlobal from "../components/RadarGlobal";
+import { registrarDestino } from "../hooks/useDestinosPasajero";
 import AnimacionNeonBienvenida from "../components/AnimacionNeonBienvenida";
 import AnimacionExitoNeon from "../components/AnimacionExitoNeon";
 import { useViajeFinalizadoAviso } from "../hooks/useViajeFinalizadoAviso";
@@ -244,6 +245,7 @@ export default function HomePage() {
   // Bloqueo estricto de destino: solo aplica al flujo AUTOMÁTICO (Radar)
   // — ese sí necesita el destino para armar el mensaje contextual. El
   // "Contactar" manual no lo exige, porque no manda nada solo.
+  const destinoRegistradoRef = useRef("");
   const abrirChat = (conductorId, { auto = true } = {}) => {
     if (auto && !destinoSeleccionado) {
       setAvisoDestino("⚠️ Por favor, busca tu destino en el Radar antes de pedir un taxi");
@@ -273,6 +275,13 @@ export default function HomePage() {
       }
       setSeleccionados((prev) => ({ ...prev, [conductorId]: Date.now() }));
       setAhora(Date.now());
+      // Destinos frecuentes: cada destino suma un uso (una vez por destino,
+      // aunque hable con varios conductores).
+      const claveDestino = `${Number(destinoSeleccionado.lat).toFixed(5)},${Number(destinoSeleccionado.lon).toFixed(5)}`;
+      if (esPasajero && destinoRegistradoRef.current !== claveDestino) {
+        destinoRegistradoRef.current = claveDestino;
+        registrarDestino(destinoSeleccionado);
+      }
     } else if (!chatsActivos.includes(conductorId)) {
       // Ningún conductor activo todavía, o es uno DISTINTO al ya activo
       // — la lista general solo puede reabrir el hilo del que ya está
@@ -961,6 +970,7 @@ export default function HomePage() {
             setBuscarRadar("");
           }}
           onSeleccionarConductor={elegirConductorRadar}
+          pasajero={!!(usuario && esPasajero)}
           // Elegir Destino (RadarGlobal.jsx) — llega desde el buscador de
           // direcciones O el pin manual, las dos formas conviven ahí
           // adentro; acá da igual cuál fue, siempre {lat, lon, nombre}.
