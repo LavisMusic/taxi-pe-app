@@ -154,22 +154,28 @@ const ESTILO = `
 .tz-gemrec-ico { font-size: 16px; filter: drop-shadow(0 0 6px var(--gr-a)); }
 .tz-gemrec-cuenta { font-size: 13px; font-weight: 700; color: var(--text-dim, #9aa); }
 .tz-gemrec-cuenta strong { font-size: 20px; color: var(--gr-a); text-shadow: 0 0 10px rgba(var(--gr-rgb), 0.6); }
-.tz-gemrec-barra { position: relative; height: 10px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: rgba(var(--gr-rgb), 0.12); }
+.tz-gemrec-barra { position: relative; height: 10px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: rgba(var(--gr-rgb), 0.12);
+  isolation: isolate; -webkit-transform: translateZ(0); transform: translateZ(0); }
 .tz-gemrec-relleno, .tz-gemrec-apartadas {
   position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px;
   transition: width 1.1s cubic-bezier(.2,.9,.3,1);
 }
 .tz-gemrec-relleno {
-  background: linear-gradient(90deg, var(--gr-a), var(--gr-b), var(--gr-a));
-  background-size: 200% 100%;
+  overflow: hidden;
+  background-color: var(--gr-a);
+  background-image: linear-gradient(90deg, var(--gr-a), var(--gr-b));
   box-shadow: 0 0 10px rgba(var(--gr-rgb), 0.7);
+}
+.tz-gemrec-relleno::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
   animation: tz-gemrec-flujo 2.4s linear infinite;
 }
 .tz-gemrec-apartadas {
   background: repeating-linear-gradient(45deg, rgba(var(--gr-rgb), 0.45) 0 4px, rgba(var(--gr-rgb), 0.15) 4px 8px);
   animation: tz-gemrec-apartadas 1.6s ease-in-out infinite;
 }
-@keyframes tz-gemrec-flujo { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+@keyframes tz-gemrec-flujo { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 @keyframes tz-gemrec-apartadas { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .tz-gemrec-pie { margin: 6px 0 0; font-size: 11.5px; color: var(--text-dim, #9aa); }
 .tz-gemrec-cuenta { position: relative; }
