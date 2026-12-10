@@ -6140,9 +6140,10 @@ export default function Styles() {
         padding: 0 6px;
       }
       /* Alto 0: las gemas (más altas que el desplegable) se centran sobre la
-         fila sin agrandarla, así el destino y el botón del Radar quedan a la
+         fila, 6 px más arriba que el centro, sin agrandarla; así el
+         destino y el botón del Radar quedan a la
          misma altura con o sin sesión. */
-      .tz-fila-saldo { display: flex; justify-content: center; align-items: center; min-width: 0; height: 0; overflow: visible; }
+      .tz-fila-saldo { display: flex; justify-content: center; align-items: center; min-width: 0; height: 0; overflow: visible; position: relative; top: -6px; }
       .tz-fila-saldo .tz-cc { top: 0; }
       /* Gemas (créditos): en su recuadro, la palabra centrada encima de la
          gema y el número. */
