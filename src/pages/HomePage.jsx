@@ -144,6 +144,14 @@ export default function HomePage() {
   // El nombre del lugar elegido (Don Peje, buscador del radar).
   const localidad = ubigeoFiltro ? nombreUbigeo(indUbigeo, ubigeoFiltro) || ubigeoFiltro : "";
   const enFiltro = (c) => !ubigeoFiltro || String(c.ubigeo || "").startsWith(ubigeoFiltro);
+  // Si la lista de la base aún no llegó (o falla), los distritos de los
+  // conductores y localidades que ya están cargados.
+  const disponiblesFiltro = useMemo(
+    () =>
+      ubigeosConCuentas ??
+      [...new Set([...conductores.map((c) => c.ubigeo), ...localidades.map((l) => l.ubigeo)].filter(Boolean))],
+    [ubigeosConCuentas, conductores, localidades]
+  );
 
   // Localidad automática por geolocalización — se recalcula CADA VEZ
   // que se abre la Home (nunca se guarda "la última detectada", a
@@ -739,32 +747,29 @@ export default function HomePage() {
            centrados (ver .tz-radar-bar en Styles.jsx) — antes vivía
            suelto más abajo, entre las pestañas y la lista. */}
         <div className="tz-radar-bar">
-          {/* Pasajero con sesión: el filtro de localidad a la izquierda y
-             sus créditos a la derecha (centrados en su mitad). */}
-          {(ubigeosConCuentas?.length > 0 || (esPasajero && misGemas != null)) && (
-            <div className={esPasajero && misGemas != null ? "tz-fila-saldo-localidad" : "tz-fila-localidad"}>
-              {ubigeosConCuentas?.length > 0 && (
-                <div className="tz-localidad-filtro-wrap">
-                  {/* Departamento › Provincia › Distrito: solo lugares con
-                     conductores (o localidades del admin). */}
-                  <SelectorUbigeo
-                    valor={ubigeoFiltro}
-                    onCambiar={setUbigeoFiltro}
-                    disponibles={ubigeosConCuentas}
-                    client={supabase}
-                    ariaLabel="Filtrar por ubicación"
-                  />
-                </div>
-              )}
-              {esPasajero && misGemas != null && (
-                <div className="tz-fila-saldo">
-                  {/* Gemas cruzadas: verdes (comprando en tiendas) y
-                     celestes (viajando). Al subir, aparece la gema ganada. */}
-                  <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
-                </div>
-              )}
+          {/* Pasajero con sesión: el filtro de ubicación a la izquierda y
+             sus gemas a la derecha (centradas en su mitad). El filtro
+             siempre ocupa su lugar: sin él, las gemas se iban al centro. */}
+          <div className={esPasajero && misGemas != null ? "tz-fila-saldo-localidad" : "tz-fila-localidad"}>
+            <div className="tz-localidad-filtro-wrap">
+              {/* Departamento › Provincia › Distrito: solo lugares con
+                 conductores (o localidades del admin). */}
+              <SelectorUbigeo
+                valor={ubigeoFiltro}
+                onCambiar={setUbigeoFiltro}
+                disponibles={disponiblesFiltro}
+                client={supabase}
+                ariaLabel="Filtrar por ubicación"
+              />
             </div>
-          )}
+            {esPasajero && misGemas != null && (
+              <div className="tz-fila-saldo">
+                {/* Gemas cruzadas: verdes (comprando en tiendas) y
+                   celestes (viajando). Al subir, aparece la gema ganada. */}
+                <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
+              </div>
+            )}
+          </div>
           {/* El Buscador Inteligente se mudó adentro de <RadarGlobal/> —
              acá solo queda mostrar el destino YA elegido (si hay) y el
              botón que abre el Radar, donde vive el buscador/pin. */}
