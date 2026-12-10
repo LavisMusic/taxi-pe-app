@@ -22,7 +22,6 @@ export default function Styles() {
   }, []);
   return (
     <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap');
 
       /* Variables de color también en :root (además de .tz-root, abajo,
          que las traía originalmente): GestionImagenModal usa
@@ -905,6 +904,81 @@ export default function Styles() {
       .tz-radar-btn:active { transform: translateY(0); }
       @media (min-width: 480px) {
         .tz-radar-btn { width: auto; padding: 14px 22px; white-space: nowrap; }
+      }
+      /* Botón RADAR: texto blanco con glitch; en bucle el texto se corre a
+         la izquierda y de atrás sale a la derecha un radar pequeño (CSS
+         puro) que da vueltas y vuelve a esconderse con la animación al
+         revés. */
+      .tz-radar-btn {
+        background: linear-gradient(135deg, #0a9fc0, #c2187e);
+        color: #fff;
+        overflow: hidden;
+      }
+      .tz-radar-btn-anim { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 22px; }
+      .tz-radar-btn-texto {
+        position: relative; z-index: 2; display: inline-block;
+        color: #fff; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: 3px;
+        text-shadow: 0 0 10px rgba(255,255,255,0.55);
+        animation: tz-radar-texto-corre 6s cubic-bezier(.34,1.56,.64,1) infinite;
+      }
+      .tz-radar-btn-texto::before, .tz-radar-btn-texto::after {
+        content: attr(data-texto); position: absolute; inset: 0; pointer-events: none; text-shadow: none;
+      }
+      .tz-radar-btn-texto::before { color: #2bf6ff; animation: tz-radar-glitch-a 3.2s steps(1) infinite; }
+      .tz-radar-btn-texto::after { color: #ff3d9a; animation: tz-radar-glitch-b 3.2s steps(1) infinite; }
+      @keyframes tz-radar-glitch-a {
+        0%, 100% { transform: none; clip-path: inset(0 0 100% 0); }
+        8% { transform: translate(-2px, -1px); clip-path: inset(10% 0 60% 0); }
+        10% { transform: translate(2px, 1px); clip-path: inset(55% 0 15% 0); }
+        12% { transform: none; clip-path: inset(0 0 100% 0); }
+        57% { transform: translate(-3px, 0); clip-path: inset(30% 0 40% 0); }
+        59% { transform: none; clip-path: inset(0 0 100% 0); }
+      }
+      @keyframes tz-radar-glitch-b {
+        0%, 100% { transform: none; clip-path: inset(0 0 100% 0); }
+        9% { transform: translate(2px, 1px); clip-path: inset(65% 0 5% 0); }
+        11% { transform: translate(-2px, -1px); clip-path: inset(5% 0 70% 0); }
+        13% { transform: none; clip-path: inset(0 0 100% 0); }
+        58% { transform: translate(3px, 0); clip-path: inset(45% 0 25% 0); }
+        60% { transform: none; clip-path: inset(0 0 100% 0); }
+      }
+      @keyframes tz-radar-texto-corre {
+        0%, 14% { transform: translateX(0); }
+        24%, 76% { transform: translateX(-18px); }
+        86%, 100% { transform: translateX(0); }
+      }
+      .tz-radar-mini {
+        position: absolute; z-index: 1; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+        border-radius: 50%; overflow: hidden;
+        border: 1.5px solid rgba(255,255,255,0.9);
+        background:
+          radial-gradient(circle, transparent 0 31%, rgba(255,255,255,0.4) 32% 35%, transparent 36% 64%, rgba(255,255,255,0.4) 65% 68%, transparent 69%),
+          linear-gradient(rgba(255,255,255,0.3), rgba(255,255,255,0.3)) center / 1px 100% no-repeat,
+          linear-gradient(rgba(255,255,255,0.3), rgba(255,255,255,0.3)) center / 100% 1px no-repeat,
+          rgba(5,3,12,0.55);
+        box-shadow: 0 0 10px rgba(43,246,255,0.75);
+        opacity: 0; transform: translateX(0) scale(0.3);
+        animation: tz-radar-mini-sale 6s cubic-bezier(.34,1.56,.64,1) infinite;
+      }
+      .tz-radar-mini-barrido {
+        position: absolute; inset: 0; border-radius: 50%;
+        background: conic-gradient(from 0deg, rgba(43,246,255,0.95), rgba(43,246,255,0.35) 18%, transparent 30%);
+        animation: tz-radar-mini-gira 1s linear infinite;
+      }
+      .tz-radar-mini-punto {
+        position: absolute; width: 4px; height: 4px; border-radius: 50%; top: 28%; left: 64%;
+        background: #fff; box-shadow: 0 0 6px #2bf6ff;
+        animation: tz-radar-mini-blip 1s ease-out infinite;
+      }
+      @keyframes tz-radar-mini-sale {
+        0%, 14% { opacity: 0; transform: translateX(0) scale(0.3); }
+        24%, 76% { opacity: 1; transform: translateX(36px) scale(1); }
+        86%, 100% { opacity: 0; transform: translateX(0) scale(0.3); }
+      }
+      @keyframes tz-radar-mini-gira { to { transform: rotate(360deg); } }
+      @keyframes tz-radar-mini-blip {
+        0%, 20% { opacity: 1; transform: scale(1); }
+        70%, 100% { opacity: 0; transform: scale(0.4); }
       }
       /* Dropdown de sugerencias del Buscador Inteligente (Nominatim,
          ver useBuscadorDireccion.js) — flota debajo del input, no
@@ -3382,6 +3456,23 @@ export default function Styles() {
         75% { transform: translateX(calc(-50% - 3px)); }
         90% { transform: translateX(calc(-50% + 2px)); }
       }
+      .tz-radar-mi-ubicacion {
+        position: absolute; right: 10px; bottom: 96px; z-index: 21;
+        width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+        border: 1px solid rgba(43,232,255,0.7); background: rgba(10,7,22,0.92); color: var(--cyan);
+        box-shadow: 0 0 16px rgba(43,232,255,0.45), 0 6px 18px rgba(0,0,0,0.5);
+        cursor: pointer;
+        animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) both;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease;
+      }
+      .tz-radar-mi-ubicacion:hover { transform: scale(1.08); box-shadow: 0 0 24px rgba(43,232,255,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+      .tz-radar-mi-ubicacion:active { transform: scale(0.9); }
+      .tz-radar-mi-ubicacion.is-buscando { box-shadow: 0 0 26px rgba(43,232,255,0.85); }
+      @keyframes tz-radar-mi-ubicacion-entra {
+        0% { opacity: 0; transform: scale(0.4); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      .tz-radar-aviso-gps { bottom: auto; top: 76px; }
       .tz-radar-aviso-confirmar {
         position: absolute; bottom: 140px; left: 50%; z-index: 21;
         width: max-content; max-width: 86%; margin: 0;

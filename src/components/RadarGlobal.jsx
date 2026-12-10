@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } fr
 import L from "leaflet";
 import { divIconLuz, htmlLuz } from "./RutaNeon";
 import "leaflet/dist/leaflet.css";
-import { X, Loader2, MapPin } from "lucide-react";
+import { X, Loader2, MapPin, LocateFixed } from "lucide-react";
 import { useRadarPublico } from "../hooks/useRadarPublico";
 import { useBuscadorDireccion } from "../hooks/useBuscadorDireccion";
 import { coordsDeLocalidad } from "../hooks/useLocalidades";
@@ -189,6 +189,30 @@ export default function RadarGlobal({
   const [avisoConfirmar, setAvisoConfirmar] = useState(0);
   const timerAvisoRef = useRef(null);
   useEffect(() => () => clearTimeout(timerAvisoRef.current), []);
+  // «Usar mi ubicación»: vuelve a pedir el GPS y centra el mapa ahí.
+  const [ubicandome, setUbicandome] = useState(false);
+  const [avisoGps, setAvisoGps] = useState("");
+  const usarMiUbicacion = () => {
+    if (!navigator.geolocation) {
+      setAvisoGps("Este equipo no puede dar tu ubicación.");
+      return;
+    }
+    setUbicandome(true);
+    setAvisoGps("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCentro([pos.coords.latitude, pos.coords.longitude]);
+        setUbicandome(false);
+      },
+      () => {
+        setUbicandome(false);
+        setAvisoGps("No pudimos obtener tu ubicación. Revisa el permiso de ubicación.");
+        clearTimeout(timerAvisoRef.current);
+        timerAvisoRef.current = setTimeout(() => setAvisoGps(""), 3200);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  };
   const tocarVehiculo = (c) => {
     if (destino) return onSeleccionarConductor?.(c);
     setAvisoConfirmar((n) => n + 1);
@@ -392,6 +416,22 @@ export default function RadarGlobal({
             />
           ))}
         </MapContainer>
+
+        <button
+          type="button"
+          className={`tz-radar-mi-ubicacion${ubicandome ? " is-buscando" : ""}`}
+          onClick={usarMiUbicacion}
+          disabled={ubicandome}
+          aria-label="Usar mi ubicación actual"
+          title="Usar mi ubicación actual"
+        >
+          {ubicandome ? <Loader2 size={19} className="tz-spin" /> : <LocateFixed size={19} />}
+        </button>
+        {avisoGps && (
+          <p key={avisoGps} className="tz-radar-aviso-confirmar tz-radar-aviso-gps" role="alert">
+            {avisoGps}
+          </p>
+        )}
 
         {modoManual && (
           <>

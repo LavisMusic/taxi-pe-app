@@ -788,8 +788,21 @@ export default function HomePage() {
               )}
             </div>
           )}
-          <button type="button" className="tz-radar-btn" onClick={handleAbrirRadar}>
-            {destinoSeleccionado ? "Ver Radar 📍" : "Buscar destino / Radar 📍"}
+          <button
+            type="button"
+            className="tz-radar-btn"
+            onClick={handleAbrirRadar}
+            aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
+          >
+            <span className="tz-radar-btn-anim" aria-hidden="true">
+              <span className="tz-radar-mini">
+                <span className="tz-radar-mini-barrido" />
+                <span className="tz-radar-mini-punto" />
+              </span>
+              <span className="tz-radar-btn-texto" data-texto="RADAR">
+                RADAR
+              </span>
+            </span>
           </button>
         </div>
 
