@@ -913,8 +913,12 @@ export default function Styles() {
         background: linear-gradient(135deg, #0a9fc0, #c2187e);
         color: #fff;
         overflow: hidden;
+        /* Del ancho justo del contenido (texto + radar que sale), no de
+           toda la fila. */
+        width: auto;
+        padding: 12px 22px;
       }
-      .tz-radar-btn-anim { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 22px; }
+      .tz-radar-btn-anim { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 22px; width: 124px; }
       .tz-radar-btn-texto {
         position: relative; z-index: 2; display: inline-block;
         color: #fff; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: 3px;
@@ -944,7 +948,7 @@ export default function Styles() {
       }
       @keyframes tz-radar-texto-corre {
         0%, 14% { transform: translateX(0); }
-        24%, 76% { transform: translateX(-18px); }
+        24%, 76% { transform: translateX(-16px); }
         86%, 100% { transform: translateX(0); }
       }
       .tz-radar-mini {
@@ -972,7 +976,7 @@ export default function Styles() {
       }
       @keyframes tz-radar-mini-sale {
         0%, 14% { opacity: 0; transform: translateX(0) scale(0.3); }
-        24%, 76% { opacity: 1; transform: translateX(36px) scale(1); }
+        24%, 76% { opacity: 1; transform: translateX(44px) scale(1); }
         86%, 100% { opacity: 0; transform: translateX(0) scale(0.3); }
       }
       @keyframes tz-radar-mini-gira { to { transform: rotate(360deg); } }
