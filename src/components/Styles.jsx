@@ -8857,6 +8857,11 @@ export default function Styles() {
       .tz-dlv-rep-info { flex: 1; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; text-align: left; }
       .tz-dlv-rep-info strong { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
       .tz-dlv-rep-placa { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-dim); }
+      .tz-dlv-rep-placa > svg { flex-shrink: 0; }
+      /* Dirección de Google: aparece con un leve destello. */
+      .tz-dlv-dir-google { min-width: 0; color: #e8f6ff; line-height: 1.3; animation: tz-dlv-dir-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-dlv-dir-google small { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+      @keyframes tz-dlv-dir-in { from { opacity: 0; transform: translateY(3px); filter: blur(2px) drop-shadow(0 0 6px #2be8ff); } to { opacity: 1; transform: none; filter: none; } }
       .tz-dlv-cronometro { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
         font-variant-numeric: tabular-nums; color: var(--green); border: 1px solid rgba(57,255,176,0.5); background: rgba(57,255,176,0.08); }
       .tz-fresh::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
