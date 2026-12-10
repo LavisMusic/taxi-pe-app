@@ -61,6 +61,7 @@ import { ventaParaPanel } from "../lib/ventaBoleta";
 import { TIPO_ITEM_MEMBRESIA as TIPO_MEMBRESIA_BOLETA } from "../lib/taxiEnums";
 import ReportesAdminModal, { useConteoReportes } from "../components/admin/ReportesAdminModal";
 import { supabase } from "../supabaseClient";
+import { completarUbigeos } from "../lib/ubigeo";
 
 // Centro de reportes del Admin (viajes entre pasajeros y conductores).
 const API_REPORTES = {
@@ -297,6 +298,11 @@ export default function AdminDashboardPage() {
     eliminarLocalidad,
     reordenarLocalidades,
   } = useLocalidades();
+  // Cada localidad recibe su distrito (ubigeo del INEI) desde sus
+  // coordenadas; las que ya existían se completan al abrir el panel.
+  useEffect(() => {
+    completarUbigeos(supabase, "localidades", localidades, { lat: "lat", lng: "lon" });
+  }, [localidades]);
   const [peticionesOpen, setPeticionesOpen] = useState(false);
   // Boleta por WhatsApp al aprobar una recarga en el Centro de Peticiones.
   const [ventaPanel, setVentaPanel] = useState(null);
@@ -630,36 +636,36 @@ export default function AdminDashboardPage() {
           <Receipt size={18} />
           Cerrar Caja
         </button>
-        <button className="tz-footer-btn tz-footer-btn-gastos" onClick={() => setGastosOpen(true)}>
-          <TrendingDown size={18} />
-          Gastos
-        </button>
-        <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => setMembresiasOpen(true)}>
-          <Settings size={18} />
-          Configurar Membresías
-        </button>
-        <button className="tz-footer-btn tz-footer-btn-misventas" data-guia="admin-historial" onClick={() => setHistorialOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-misventas tz-pie-ventas" data-guia="admin-historial" onClick={() => setHistorialOpen(true)}>
           <Receipt size={18} />
           Historial de Ventas
         </button>
-        <button className="tz-footer-btn tz-footer-btn-catalogo" data-guia="admin-categorias" onClick={() => setCategoriasOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-gastos tz-pie-gastos" onClick={() => setGastosOpen(true)}>
+          <TrendingDown size={18} />
+          Gastos
+        </button>
+        <button className="tz-footer-btn tz-footer-btn-stock tz-pie-inventario" onClick={() => setMembresiasOpen(true)}>
+          <Settings size={18} />
+          Configurar Membresías
+        </button>
+        <button className="tz-footer-btn tz-footer-btn-catalogo tz-pie-inventario is-alt" data-guia="admin-categorias" onClick={() => setCategoriasOpen(true)}>
           <LayoutGrid size={18} />
           Categorías
         </button>
-        <button className="tz-footer-btn tz-footer-btn-catalogo" data-guia="admin-descripciones" onClick={() => setDescripcionesOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-catalogo tz-pie-inventario is-alt2" data-guia="admin-descripciones" onClick={() => setDescripcionesOpen(true)}>
           <MessageSquareText size={18} />
           Descripciones
         </button>
-        <button className="tz-footer-btn tz-footer-btn-localidades" onClick={() => setLocalidadesOpen(true)}>
-          <MapPin size={18} />
-          Localidades
-        </button>
         {/* Fase 5: el dashboard en su propia página. */}
-        <button className="tz-footer-btn tz-footer-btn-dashboard" onClick={() => navigate("/admin/dashboard")}>
+        <button className="tz-footer-btn tz-footer-btn-dashboard tz-pie-resultados" onClick={() => navigate("/admin/dashboard")}>
           <BarChart3 size={18} />
           Dashboard
         </button>
-        <button className="tz-footer-btn tz-footer-btn-ajustes" onClick={() => setAjustesOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-localidades tz-pie-admin" onClick={() => setLocalidadesOpen(true)}>
+          <MapPin size={18} />
+          Localidades
+        </button>
+        <button className="tz-footer-btn tz-footer-btn-ajustes tz-pie-admin is-alt" onClick={() => setAjustesOpen(true)}>
           <SlidersHorizontal size={18} />
           Ajustes
         </button>

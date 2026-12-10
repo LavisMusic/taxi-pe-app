@@ -38,6 +38,13 @@
          algunos navegadores (Edge) re-pinta los colores y apaga los textos. -->
     <meta name="color-scheme" content="dark light" />
     <title>taxi PE</title>
+    <!-- Fuentes con <link> (no @import dentro del <style> de React: eso
+         dejaba la página sin estilos hasta que bajaban) y fondo oscuro
+         desde el primer pintado, sin destello. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" />
+    <style>html, body { background: #0a0716; margin: 0; } #root:empty { min-height: 100vh; background: #0a0716; }</style>
   </head>
   <body>
     <div id="root"></div>

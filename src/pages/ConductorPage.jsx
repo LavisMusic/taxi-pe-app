@@ -29,6 +29,7 @@ import { useGpsBroadcaster } from "../hooks/useGpsBroadcaster";
 import { avisarRepartoDisponible } from "../hooks/useRadarPublico";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { usePaquetes } from "../hooks/usePaquetes";
+import { membresiasMayores } from "../lib/mejoraMembresia";
 import { useBienvenidaNeon } from "../hooks/useBienvenidaNeon";
 import { useMembresiaActivadaNeon } from "../hooks/useMembresiaActivadaNeon";
 import {
@@ -71,6 +72,7 @@ import { BotonConfiguracion } from "../components/ConfiguracionesModal";
 import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 import { normalizar } from "../lib/donPejeTaxi";
 import SeccionMascota from "../components/mascota/SeccionMascota";
+import SeccionZonasTrabajo from "../components/conductor/SeccionZonasTrabajo";
 import TextoMaquina from "../components/TextoMaquina";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
@@ -311,6 +313,16 @@ export default function ConductorPage() {
     irA(ubicacion.pathname, { replace: true, state: null });
     setModalTurno("recargar");
   }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // «Mejorar» en Zonas de trabajo: sugiere la membresía más barata que dé
+  // más zonas que la actual (si ninguna da más, la más barata de las mayores).
+  const mejorarPorZonas = (maxActual) => {
+    const mayores = membresiasMayores(paquetesMembresia, conductor?.membresia_paquete_id).sort(
+      (a, b) => Number(a.precio || 0) - Number(b.precio || 0)
+    );
+    const sugerida = mayores.find((p) => Number(p.zonas_max ?? 2) > maxActual) || mayores[0] || null;
+    setMejoraMembresia({ paqueteId: sugerida?.id || null, motivo: "Más zonas de trabajo" });
+    setModalTurno("recargar");
+  };
   // "Mejorar membresía" desde el chat de Don Peje (más tokens de IA).
   useEffect(() => {
     const f = () => {
@@ -548,13 +560,23 @@ export default function ConductorPage() {
           onTerminar={() => setExitoEntrega(false)}
         />
       )}
-      <header className="tz-header">
+      <header className="tz-header tz-header-cliente">
         <div className="tz-header-row">
           {/* Izquierda: Soporte y, debajo, Configuraciones y permisos. */}
           <div className="tz-header-side tz-header-side-left">
             <BotonSoporte />
             <BotonConfiguracion usuarioId={usuario?.id}>
-              <SeccionMascota />
+              {({ cerrar }) => (
+                <>
+                  <SeccionZonasTrabajo
+                    onMejorar={(max) => {
+                      cerrar();
+                      mejorarPorZonas(max);
+                    }}
+                  />
+                  <SeccionMascota />
+                </>
+              )}
             </BotonConfiguracion>
           </div>
           <div className="tz-header-center">
@@ -957,19 +979,19 @@ export default function ConductorPage() {
           <button className="tz-footer-btn tz-footer-btn-cierre" onClick={() => setModalTurno("cerrar")}>
             <Receipt size={14} /> Cerrar turno
           </button>
-          <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => setModalTurno("historial")}>
+          <button className="tz-footer-btn tz-footer-btn-misventas tz-pie-ventas" onClick={() => setModalTurno("historial")}>
             <History size={14} /> Historial
+          </button>
+          <button className="tz-footer-btn tz-footer-btn-localidades tz-pie-resultados is-alt" onClick={() => setModalTurno("meta")}>
+            <Target size={14} /> Meta del día
           </button>
           {/* Fase 11: "Estadísticas" pasó a ser su dashboard (las de siempre
               siguen gratis adentro). */}
-          <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => irA("/conductor/dashboard")}>
+          <button className="tz-footer-btn tz-footer-btn-stock tz-pie-resultados" onClick={() => irA("/conductor/dashboard")}>
             <BarChart3 size={14} /> Dashboard
           </button>
-          <button className="tz-footer-btn tz-footer-btn-catalogo" onClick={() => setModalTurno("recargar")}>
+          <button className="tz-footer-btn tz-footer-btn-catalogo tz-pie-admin" onClick={() => setModalTurno("recargar")}>
             <Wallet size={14} /> Recargar
-          </button>
-          <button className="tz-footer-btn tz-footer-btn-localidades" onClick={() => setModalTurno("meta")}>
-            <Target size={14} /> Meta del día
           </button>
           {/* Cerrar sesión: en el pie (conductor y repartidor). */}
           <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>

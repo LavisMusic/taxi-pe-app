@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } fr
 import L from "leaflet";
 import { divIconLuz, htmlLuz } from "./RutaNeon";
 import "leaflet/dist/leaflet.css";
-import { X, Loader2, MapPin } from "lucide-react";
+import { X, Loader2, MapPin, LocateFixed } from "lucide-react";
 import { useRadarPublico } from "../hooks/useRadarPublico";
 import { useBuscadorDireccion } from "../hooks/useBuscadorDireccion";
 import { coordsDeLocalidad } from "../hooks/useLocalidades";
@@ -47,8 +47,8 @@ function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
     // Círculo del vehículo a 48x48 (w-12 h-12) — más grande que el pin
     // genérico de 26px que sigue usando MapaViaje.jsx (ese vive en un
     // mapa mucho más chico, 48px ahí se comería medio panel).
-    iconSize: [176, 48],
-    iconAnchor: [24, 24],
+    iconSize: [166, 38],
+    iconAnchor: [19, 19],
   });
 }
 
@@ -117,6 +117,10 @@ export default function RadarGlobal({
   categorias = [],
   localidadFiltro,
   localidades,
+  // Filtro Departamento › Provincia › Distrito de la Home: el centro del
+  // lugar (capital del distrito) y qué conductores entran.
+  centroFiltro = null,
+  filtroConductor = null,
   destino,
   onSeleccionarConductor,
   onDestinoElegido,
@@ -127,7 +131,11 @@ export default function RadarGlobal({
   buscarInicial = "",
 }) {
   const [centro, setCentro] = useState(() =>
-    destino ? [destino.lat, destino.lon] : coordsDeLocalidad(localidades, localidadFiltro)
+    destino
+      ? [destino.lat, destino.lon]
+      : centroFiltro
+        ? [centroFiltro.lat, centroFiltro.lon]
+        : coordsDeLocalidad(localidades, localidadFiltro)
   );
   const [resolviendoGps, setResolviendoGps] = useState(!destino);
   const posiciones = useRadarPublico();
@@ -141,7 +149,8 @@ export default function RadarGlobal({
   // "Jirón Lima" del Perú, no el de la localidad que el pasajero ya
   // eligió mirar.
   const localidadFiltroFila = (localidades ?? []).find((l) => l.nombre === localidadFiltro);
-  const viewboxCoords = localidadFiltroFila ? { lat: localidadFiltroFila.lat, lon: localidadFiltroFila.lon } : null;
+  const viewboxCoords =
+    centroFiltro || (localidadFiltroFila ? { lat: localidadFiltroFila.lat, lon: localidadFiltroFila.lon } : null);
 
   // Buscador de direcciones — vivía en la barra superior de HomePage.jsx,
   // ahora vive ÚNICAMENTE acá adentro (Filtro Geográfico y Buscador en
@@ -175,6 +184,46 @@ export default function RadarGlobal({
   const [geocodificando, setGeocodificando] = useState(false);
   const [errorManual, setErrorManual] = useState("");
   const debounceGeocodeRef = useRef(null);
+  // Tocar un vehículo sin haber confirmado: el radar NO se cierra; el
+  // aviso sale dentro del mapa y el botón de confirmar vibra.
+  const [avisoConfirmar, setAvisoConfirmar] = useState(0);
+  const timerAvisoRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerAvisoRef.current), []);
+  // «Usar mi ubicación»: vuelve a pedir el GPS y centra el mapa ahí.
+  const [ubicandome, setUbicandome] = useState(false);
+  const [avisoGps, setAvisoGps] = useState("");
+  const usarMiUbicacion = () => {
+    if (!navigator.geolocation) {
+      setAvisoGps("Este equipo no puede dar tu ubicación.");
+      return;
+    }
+    setUbicandome(true);
+    setAvisoGps("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCentro([pos.coords.latitude, pos.coords.longitude]);
+        setUbicandome(false);
+      },
+      () => {
+        setUbicandome(false);
+        setAvisoGps("No pudimos obtener tu ubicación. Revisa el permiso de ubicación.");
+        clearTimeout(timerAvisoRef.current);
+        timerAvisoRef.current = setTimeout(() => setAvisoGps(""), 3200);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  };
+  const tocarVehiculo = (c) => {
+    if (destino) return onSeleccionarConductor?.(c);
+    setAvisoConfirmar((n) => n + 1);
+    try {
+      navigator.vibrate?.([60, 40, 60]);
+    } catch {
+      /* sin vibración en este equipo */
+    }
+    clearTimeout(timerAvisoRef.current);
+    timerAvisoRef.current = setTimeout(() => setAvisoConfirmar(0), 3200);
+  };
 
   useEffect(() => {
     if (modoManual) setCentroManual(centro);
@@ -259,9 +308,9 @@ export default function RadarGlobal({
         (c) =>
           posiciones[c.id] &&
           (c.asientos_ocupados ?? 0) < (c.asientos_totales ?? 4) &&
-          (!localidadFiltro || c.localidad === localidadFiltro)
+          (filtroConductor ? filtroConductor(c) : !localidadFiltro || c.localidad === localidadFiltro)
       ),
-    [conductores, posiciones, localidadFiltro]
+    [conductores, posiciones, localidadFiltro, filtroConductor]
   );
 
   return (
@@ -363,10 +412,26 @@ export default function RadarGlobal({
                 MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
                 categorias.find((cat) => cat.id === c.categoria_id)?.icono_url
               )}
-              eventHandlers={{ click: () => onSeleccionarConductor?.(c) }}
+              eventHandlers={{ click: () => tocarVehiculo(c) }}
             />
           ))}
         </MapContainer>
+
+        <button
+          type="button"
+          className={`tz-radar-mi-ubicacion${ubicandome ? " is-buscando" : ""}`}
+          onClick={usarMiUbicacion}
+          disabled={ubicandome}
+          aria-label="Usar mi ubicación actual"
+          title="Usar mi ubicación actual"
+        >
+          {ubicandome ? <Loader2 size={19} className="tz-spin" /> : <LocateFixed size={19} />}
+        </button>
+        {avisoGps && (
+          <p key={avisoGps} className="tz-radar-aviso-confirmar tz-radar-aviso-gps" role="alert">
+            {avisoGps}
+          </p>
+        )}
 
         {modoManual && (
           <>
@@ -377,8 +442,9 @@ export default function RadarGlobal({
               🚩
             </span>
             <button
+              key={`confirmar-${avisoConfirmar}`}
               type="button"
-              className="tz-radar-confirmar-btn"
+              className={`tz-radar-confirmar-btn${avisoConfirmar ? " is-vibra" : ""}`}
               onClick={confirmarUbicacionManual}
               disabled={geocodificando}
             >
@@ -387,10 +453,16 @@ export default function RadarGlobal({
                   <Loader2 className="tz-spin" size={16} /> Buscando lugar…
                 </>
               ) : (
-                "📍 Confirmar Ubicación"
+                "CONFIRMAR"
               )}
             </button>
-            {errorManual && <p className="tz-radar-manual-error">{errorManual}</p>}
+            {avisoConfirmar > 0 ? (
+              <p key={`aviso-${avisoConfirmar}`} className="tz-radar-aviso-confirmar" role="alert">
+                📍 Primero confirma tu ubicación de destino para pedir el taxi.
+              </p>
+            ) : (
+              errorManual && <p className="tz-radar-manual-error">{errorManual}</p>
+            )}
           </>
         )}
 

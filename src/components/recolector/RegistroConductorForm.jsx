@@ -5,7 +5,11 @@ import GestionImagenModal from "../admin/GestionImagenModal";
 import Dropdown from "../Dropdown";
 import { usePinPrivado } from "../PinPrivado";
 import { activarCuentaNueva } from "../../lib/altaConPin";
-import { useLocalidades } from "../../hooks/useLocalidades";
+import { useLocalidades, localidadDeUbigeo } from "../../hooks/useLocalidades";
+import { useUbigeosConCuentas } from "../../hooks/useUbigeosConCuentas";
+import SelectorUbigeo from "../SelectorUbigeo";
+import { nombreUbigeo, useUbigeo } from "../../lib/ubigeo";
+import { supabase } from "../../supabaseClient";
 import {
   NIVELES_SERVICIO,
   NIVEL_SERVICIO_ECONOMICO,
@@ -51,12 +55,16 @@ export default function RegistroConductorForm({
   initialNombre = "",
 }) {
   const { localidades } = useLocalidades();
+  // Solo distritos con cuentas o con una localidad creada por el admin.
+  const ubigeosConCuentas = useUbigeosConCuentas();
   const { pedirPin, mostrarCodigo, modalesPin } = usePinPrivado();
   const [nombre, setNombre] = useState(initialNombre);
   const [placa, setPlaca] = useState("");
   const [telefono, setTelefono] = useState("");
   const [dni, setDni] = useState("");
-  const [localidad, setLocalidad] = useState("");
+  // Distrito de la lista oficial (INEI).
+  const [ubigeo, setUbigeo] = useState("");
+  const indUbigeo = useUbigeo();
   const [categoriaId, setCategoriaId] = useState(categorias[0]?.id ?? "");
   const [subgrupoId, setSubgrupoId] = useState("");
   const [nivelServicio, setNivelServicio] = useState(NIVEL_SERVICIO_ECONOMICO);
@@ -67,14 +75,6 @@ export default function RegistroConductorForm({
   // sabe bien cuántos asientos declarar.
   const [asientosTotales, setAsientosTotales] = useState(4);
 
-  // Localidad ya no es un array estático — llega async de la tabla
-  // `localidades` (useLocalidades.js). Se arranca vacío y se rellena
-  // con la primera de la lista apenas carga, mismo criterio que ya usa
-  // `categoriaId` con `categorias[0]?.id` (esa sí llega sincrónica por
-  // prop).
-  useEffect(() => {
-    if (!localidad && localidades.length > 0) setLocalidad(localidades[0].nombre);
-  }, [localidad, localidades]);
   const [fotoPerfilUrl, setFotoPerfilUrl] = useState("");
   const [fotos, setFotos] = useState({ fotoGeneralUrl: "", fotoInteriorUrl: "", fotoConductorDniUrl: "" });
   const [gestionandoFoto, setGestionandoFoto] = useState(null);
@@ -132,7 +132,8 @@ export default function RegistroConductorForm({
       placa: placa.trim().toUpperCase(),
       telefono: telefono.trim(),
       dni: dni.trim(),
-      localidad,
+      localidad: localidadDeUbigeo(localidades, ubigeo, nombreUbigeo(indUbigeo, ubigeo)),
+      ubigeo,
       categoriaId: categoriaId || null,
       subgrupoId: subgrupoId || null,
       nivelServicio,
@@ -262,14 +263,15 @@ export default function RegistroConductorForm({
           pueden compartir el mismo viaje.
         </p>
 
-        <label className="tz-field-label">Localidad</label>
-        <Dropdown
-          value={localidad}
-          onChange={setLocalidad}
-          options={localidades.map((loc) => ({ value: loc.nombre, label: loc.nombre }))}
-          placeholder={localidades.length === 0 ? "Sin localidades creadas" : "Selecciona una localidad"}
-          disabled={localidades.length === 0}
-          ariaLabel="Localidad"
+        <label className="tz-field-label">Distrito</label>
+        <SelectorUbigeo
+          valor={ubigeo}
+          onCambiar={setUbigeo}
+          exigirDistrito
+          disponibles={ubigeosConCuentas ?? []}
+          client={supabase}
+          placeholder="Departamento › Provincia › Distrito"
+          ariaLabel="Distrito"
         />
 
         <label className="tz-field-label">Categoría</label>

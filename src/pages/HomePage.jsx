@@ -25,7 +25,9 @@ import { agruparPorNivel } from "../lib/nivelServicio";
 import { reverseGeocode } from "../lib/reverseGeocode";
 import { distanciaMetros } from "../lib/haversine";
 import Styles from "../components/Styles";
-import Dropdown from "../components/Dropdown";
+import SelectorUbigeo from "../components/SelectorUbigeo";
+import { useUbigeosConCuentas, zonasDe } from "../hooks/useUbigeosConCuentas";
+import { centroUbigeo, nombreUbigeo, ubigeoDePunto, useUbigeo } from "../lib/ubigeo";
 import ConductorPublicCard from "../components/ConductorPublicCard";
 import PasajeroAuthForm from "../components/PasajeroAuthForm";
 import NivelAccordionGroup from "../components/NivelAccordionGroup";
@@ -57,12 +59,13 @@ import { useMiSancion, apelarSancion } from "../hooks/useMiSancion";
 import AvisoSancion from "../components/AvisoSancion";
 import { usePasajeroPresenciaTrack } from "../hooks/usePasajeroPresenciaTrack";
 
-// Persistencia del filtro de localidad — sobrevive a un F5 (ver el
-// useState/useEffect de `localidad` más abajo). Es la única pieza de
-// estado de esta pantalla que se guarda en localStorage: `destino` NO
-// (ese ya tiene su propia persistencia real, contra la base, ver el
-// efecto de recuperación de sesión).
-const LOCALIDAD_STORAGE_KEY = "tz_localidad_filtro";
+// Persistencia del filtro de ubicación (Departamento › Provincia ›
+// Distrito, como prefijo de ubigeo: "12" = Junín, "120305" = San Ramón)
+// — sobrevive a un F5. Es la única pieza de estado de esta pantalla que
+// se guarda en localStorage: `destino` NO (ese ya tiene su propia
+// persistencia real, contra la base, ver el efecto de recuperación de
+// sesión).
+const UBIGEO_STORAGE_KEY = "tz_ubigeo_filtro";
 
 // Ruta "/" — directorio público de solo lectura. Misma organización
 // que el Directorio del Admin (ConductoresDirectorio.jsx): pestañas por
@@ -109,24 +112,39 @@ export default function HomePage() {
     esPasajero
   );
   const [activeTab, setActiveTab] = useState("");
-  // Persistencia (Punto 1): se lee de localStorage al montar y se
-  // reescribe cada vez que cambia — así un F5 no pierde el filtro.
-  const [localidad, setLocalidad] = useState(() => {
+  // Filtro Departamento › Provincia › Distrito (prefijo de ubigeo). Se lee
+  // de localStorage al montar y se reescribe cada vez que cambia.
+  const [ubigeoFiltro, setUbigeoFiltro] = useState(() => {
     try {
-      return localStorage.getItem(LOCALIDAD_STORAGE_KEY) ?? "";
+      return localStorage.getItem(UBIGEO_STORAGE_KEY) ?? "";
     } catch {
       return "";
     }
   });
   useEffect(() => {
     try {
-      if (localidad) localStorage.setItem(LOCALIDAD_STORAGE_KEY, localidad);
-      else localStorage.removeItem(LOCALIDAD_STORAGE_KEY);
+      if (ubigeoFiltro) localStorage.setItem(UBIGEO_STORAGE_KEY, ubigeoFiltro);
+      else localStorage.removeItem(UBIGEO_STORAGE_KEY);
     } catch {
       // localStorage puede fallar (modo privado, cuota llena) — no es
       // crítico, el filtro simplemente no sobrevive un F5 esta vez.
     }
-  }, [localidad]);
+  }, [ubigeoFiltro]);
+  const indUbigeo = useUbigeo();
+  // Lugares con cuentas (solo esos se ven en el filtro).
+  const ubigeosConCuentas = useUbigeosConCuentas();
+  // El nombre del lugar elegido (Don Peje, buscador del radar).
+  const localidad = ubigeoFiltro ? nombreUbigeo(indUbigeo, ubigeoFiltro) || ubigeoFiltro : "";
+  // Un conductor entra si alguna de sus zonas de trabajo cae en el lugar.
+  const enFiltro = (c) => !ubigeoFiltro || zonasDe(c).some((z) => z.startsWith(ubigeoFiltro));
+  // Si la lista de la base aún no llegó (o falla), los distritos de los
+  // conductores y localidades que ya están cargados.
+  const disponiblesFiltro = useMemo(
+    () =>
+      ubigeosConCuentas ??
+      [...new Set([...conductores.flatMap(zonasDe), ...localidades.map((l) => l.ubigeo)].filter(Boolean))],
+    [ubigeosConCuentas, conductores, localidades]
+  );
 
   // Localidad automática por geolocalización — se recalcula CADA VEZ
   // que se abre la Home (nunca se guarda "la última detectada", a
@@ -141,21 +159,21 @@ export default function HomePage() {
   const geolocalizacionIntentada = useRef(false);
   // Para ordenar la lista por cercanía (solo en este celular, no se envía).
   const [pasajeroPos, setPasajeroPos] = useState(null);
+  // Tu distrito por GPS (si ahí hay cuentas; si no, su provincia).
   useEffect(() => {
     if (geolocalizacionIntentada.current) return;
-    if (localidades.length === 0) return;
+    if (!ubigeosConCuentas) return;
     if (!navigator.geolocation) return;
     geolocalizacionIntentada.current = true;
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const { latitude, longitude } = pos.coords;
         setPasajeroPos({ lat: latitude, lng: longitude });
-        const masCercana = localidades.reduce((mejor, l) => {
-          const d = distanciaMetros(latitude, longitude, l.lat, l.lon);
-          return d < mejor.distancia ? { fila: l, distancia: d } : mejor;
-        }, { fila: localidades[0], distancia: distanciaMetros(latitude, longitude, localidades[0].lat, localidades[0].lon) }).fila;
-        setLocalidad(masCercana.nombre);
+        const cod = await ubigeoDePunto(supabase, latitude, longitude);
+        if (!cod) return;
+        if (ubigeosConCuentas.includes(cod)) setUbigeoFiltro(cod);
+        else if (ubigeosConCuentas.some((u) => u.startsWith(cod.slice(0, 4)))) setUbigeoFiltro(cod.slice(0, 4));
       },
       () => {
         // Denegado o falló — se queda con el filtro restaurado de
@@ -163,7 +181,7 @@ export default function HomePage() {
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
-  }, [localidades]);
+  }, [ubigeosConCuentas]);
   // El Buscador Inteligente (Nominatim) ya NO vive acá — se mudó
   // enteramente dentro de <RadarGlobal/> (Filtro Geográfico y Buscador
   // en el Radar). Acá solo queda el destino YA elegido, sea cual sea su
@@ -271,8 +289,8 @@ export default function HomePage() {
   // Nominatim (ver Filtro Geográfico, ronda anterior) — mismo toast que
   // ya usa el bloqueo de destino, reutilizado para esta otra alerta.
   const handleAbrirRadar = () => {
-    if (!localidad) {
-      setAvisoDestino("⚠️ Selecciona una localidad antes de abrir el Radar");
+    if (ubigeoFiltro.length < 6) {
+      setAvisoDestino("⚠️ Elige tu distrito antes de abrir el Radar");
       setTimeout(() => setAvisoDestino(""), 3500);
       return;
     }
@@ -315,12 +333,12 @@ export default function HomePage() {
   const navegarDP = useNavigate();
   const decirDP = (detail) => window.dispatchEvent(new CustomEvent(EVENTO_DECIR_DONPEJE, { detail }));
   const conductoresDP = useMemo(() => {
-    const deAqui = localidad ? conductores.filter((c) => c.localidad === localidad) : [];
+    const deAqui = ubigeoFiltro ? conductores.filter(enFiltro) : [];
     return deAqui.length ? deAqui : conductores;
-  }, [conductores, localidad]);
+  }, [conductores, ubigeoFiltro]); // eslint-disable-line react-hooks/exhaustive-deps
   const abrirRadarDP = (destino) => {
-    if (!localidad) {
-      setAvisoDestino("⚠️ Selecciona una localidad antes de abrir el Radar");
+    if (ubigeoFiltro.length < 6) {
+      setAvisoDestino("⚠️ Elige tu distrito antes de abrir el Radar");
       setTimeout(() => setAvisoDestino(""), 3500);
       return;
     }
@@ -351,8 +369,8 @@ export default function HomePage() {
     if (!destino) return null;
     if (conductorAcordadoId)
       return { texto: "Ya tienes un viaje acordado 🚕. Termínalo antes de buscar otro destino.", accion: "negar", emocion: "normal" };
-    if (!localidad)
-      return { texto: "Primero elige tu localidad arriba 👆 y luego me dices a dónde vas.", accion: "senalar", emocion: "normal" };
+    if (ubigeoFiltro.length < 6)
+      return { texto: "Primero elige tu distrito arriba 👆 y luego me dices a dónde vas.", accion: "senalar", emocion: "normal" };
     return {
       texto: `¡Vamos! Busco «${destino}» en el radar: toca la dirección correcta y luego elige tu taxi.`,
       accion: "senalar",
@@ -533,20 +551,16 @@ export default function HomePage() {
     [categorias, conductores]
   );
 
-  // Panel Admin: Localidades ya no es un array estático — el filtro
-  // lee en vivo de la tabla `localidades` (useLocalidades.js), la misma
-  // que administra AdminLocalidadesModal.jsx. `localidadFiltroCoords` es
-  // lo que RadarGlobal.jsx necesita para acotar el buscador de
-  // direcciones a esta zona (viewbox+bounded=1).
-  const localidadFiltroFila = localidades.find((l) => l.nombre === localidad);
-  const localidadFiltroCoords = localidadFiltroFila ? { lat: localidadFiltroFila.lat, lon: localidadFiltroFila.lon } : null;
+  // Centro del lugar elegido (capital del distrito, INEI): RadarGlobal.jsx
+  // abre ahí y acota el buscador de direcciones a esa zona.
+  const centroFiltro = ubigeoFiltro ? centroUbigeo(indUbigeo, ubigeoFiltro) : null;
 
   useEffect(() => {
     setActiveTab((prev) => prev || categoriasConConductores[0]?.id || "");
   }, [categoriasConConductores]);
 
   const conductoresDeLaTab = conductores.filter(
-    (c) => c.categoria_id === activeTab && (!localidad || c.localidad === localidad)
+    (c) => c.categoria_id === activeTab && enFiltro(c)
   );
   // Orden dentro de cada nivel: los que están en contacto (el más reciente
   // primero), libres antes que en carrera, verificados antes que cuentas
@@ -596,7 +610,7 @@ export default function HomePage() {
           onTerminar={marcarBienvenidaVista}
         />
       )}
-      <header className="tz-header">
+      <header className="tz-header tz-header-cliente">
         <div className="tz-header-row">
           <div className="tz-header-side tz-header-side-left">
             {/* Con sesión de pasajero: Soporte y, debajo, Configuraciones y
@@ -726,29 +740,29 @@ export default function HomePage() {
            centrados (ver .tz-radar-bar en Styles.jsx) — antes vivía
            suelto más abajo, entre las pestañas y la lista. */}
         <div className="tz-radar-bar">
-          {/* Pasajero con sesión: el filtro de localidad a la izquierda y
-             sus créditos a la derecha (centrados en su mitad). */}
-          {(localidades.length > 0 || (esPasajero && misGemas != null)) && (
-            <div className={esPasajero && misGemas != null ? "tz-fila-saldo-localidad" : "tz-fila-localidad"}>
-              {localidades.length > 0 && (
-                <div className="tz-localidad-filtro-wrap">
-                  <Dropdown
-                    value={localidad}
-                    onChange={setLocalidad}
-                    options={[{ value: "", label: "Todas las localidades" }, ...localidades.map((l) => ({ value: l.nombre, label: l.nombre }))]}
-                    ariaLabel="Filtrar por localidad"
-                  />
-                </div>
-              )}
-              {esPasajero && misGemas != null && (
-                <div className="tz-fila-saldo">
-                  {/* Gemas cruzadas: verdes (comprando en tiendas) y
-                     celestes (viajando). Al subir, aparece la gema ganada. */}
-                  <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
-                </div>
-              )}
+          {/* Pasajero con sesión: el filtro de ubicación a la izquierda y
+             sus gemas a la derecha (centradas en su mitad). El filtro
+             siempre ocupa su lugar: sin él, las gemas se iban al centro. */}
+          <div className={esPasajero && misGemas != null ? "tz-fila-saldo-localidad" : "tz-fila-localidad"}>
+            <div className="tz-localidad-filtro-wrap">
+              {/* Departamento › Provincia › Distrito: solo lugares con
+                 conductores (o localidades del admin). */}
+              <SelectorUbigeo
+                valor={ubigeoFiltro}
+                onCambiar={setUbigeoFiltro}
+                disponibles={disponiblesFiltro}
+                client={supabase}
+                ariaLabel="Filtrar por ubicación"
+              />
             </div>
-          )}
+            {esPasajero && misGemas != null && (
+              <div className="tz-fila-saldo">
+                {/* Gemas cruzadas: verdes (comprando en tiendas) y
+                   celestes (viajando). Al subir, aparece la gema ganada. */}
+                <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
+              </div>
+            )}
+          </div>
           {/* El Buscador Inteligente se mudó adentro de <RadarGlobal/> —
              acá solo queda mostrar el destino YA elegido (si hay) y el
              botón que abre el Radar, donde vive el buscador/pin. */}
@@ -774,8 +788,21 @@ export default function HomePage() {
               )}
             </div>
           )}
-          <button type="button" className="tz-radar-btn" onClick={handleAbrirRadar}>
-            {destinoSeleccionado ? "Ver Radar 📍" : "Buscar destino / Radar 📍"}
+          <button
+            type="button"
+            className="tz-radar-btn"
+            onClick={handleAbrirRadar}
+            aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
+          >
+            <span className="tz-radar-btn-anim" aria-hidden="true">
+              <span className="tz-radar-mini">
+                <span className="tz-radar-mini-barrido" />
+                <span className="tz-radar-mini-punto" />
+              </span>
+              <span className="tz-radar-btn-texto" data-texto="RADAR">
+                RADAR
+              </span>
+            </span>
           </button>
         </div>
 
@@ -925,6 +952,8 @@ export default function HomePage() {
           categorias={categorias}
           localidadFiltro={localidad}
           localidades={localidades}
+          centroFiltro={centroFiltro}
+          filtroConductor={enFiltro}
           destino={destinoSeleccionado}
           buscarInicial={buscarRadar}
           onClose={() => {

@@ -75,7 +75,7 @@ export function BotonConfiguracion({ usuarioId, variante = "cabecera", children 
       )}
       {abierto && (
         <ConfiguracionesModal usuarioId={usuarioId} onClose={() => setAbierto(false)}>
-          {children}
+          {typeof children === "function" ? children({ cerrar: () => setAbierto(false) }) : children}
         </ConfiguracionesModal>
       )}
     </>

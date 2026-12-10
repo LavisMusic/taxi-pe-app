@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import ContadorAsientos from "../ContadorAsientos";
+import SelectorUbigeo from "../SelectorUbigeo";
+import { localidadDeUbigeo } from "../../hooks/useLocalidades";
+import { nombreUbigeo, useUbigeo } from "../../lib/ubigeo";
 import {
   Inbox,
   X,
@@ -53,11 +56,11 @@ function etiquetaNivel(valor) {
 function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, onAprobar, onRechazar }) {
   const [categoriaId, setCategoriaId] = useState(String(conductor.categoria_id ?? categorias[0]?.id ?? ""));
   const [subgrupoId, setSubgrupoId] = useState(conductor.subgrupo_id ? String(conductor.subgrupo_id) : "");
-  const [localidad, setLocalidad] = useState(conductor.localidad ?? "");
-  // Siempre con localidad: si no mandó una, se propone la primera.
-  useEffect(() => {
-    if (!localidad && localidades.length > 0) setLocalidad(localidades[0].nombre);
-  }, [localidad, localidades]);
+  // Distrito (INEI): el que dio al registrarse o el de su localidad.
+  const [ubigeo, setUbigeo] = useState(
+    conductor.ubigeo ?? localidades.find((l) => l.nombre === conductor.localidad)?.ubigeo ?? ""
+  );
+  const indUbigeo = useUbigeo();
   const [asientos, setAsientos] = useState(conductor.asientos_totales ?? 4);
   const [nivel, setNivel] = useState(conductor.nivel_servicio_solicitado ?? conductor.nivel_servicio ?? NIVEL_SERVICIO_ECONOMICO);
   const [busy, setBusy] = useState(false);
@@ -131,14 +134,14 @@ function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, 
             </Select>
           </label>
           <label>
-            <span>Localidad</span>
-            <Select className="tz-text-input" style={selectStyle} value={localidad} onChange={(e) => setLocalidad(e.target.value)}>
-              {localidades.map((loc) => (
-                <option key={loc.id ?? loc.nombre} value={loc.nombre}>
-                  {loc.nombre}
-                </option>
-              ))}
-            </Select>
+            <span>Distrito</span>
+            <SelectorUbigeo
+              valor={ubigeo}
+              onCambiar={setUbigeo}
+              exigirDistrito
+              placeholder="Departamento › Provincia › Distrito"
+              ariaLabel="Distrito del conductor"
+            />
           </label>
           <label>
             <span>Asientos</span>
@@ -171,8 +174,8 @@ function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, 
                 setError(`Los asientos deben ser de 1 a ${maxAsientos}.`);
                 return;
               }
-              if (!localidad) {
-                setError("Elige la localidad del conductor.");
+              if (!ubigeo) {
+                setError("Elige el distrito del conductor.");
                 return;
               }
               setError("");
@@ -180,7 +183,11 @@ function ConductorPendienteRow({ conductor, categorias, subgrupos, localidades, 
               const { error } = await onAprobar(conductor.id, {
                 categoriaId,
                 subgrupoId: subgrupoId || null,
-                localidad: localidad || null,
+                localidad:
+                  ubigeo === (conductor.ubigeo ?? null) && conductor.localidad
+                    ? conductor.localidad
+                    : localidadDeUbigeo(localidades, ubigeo, nombreUbigeo(indUbigeo, ubigeo)),
+                ubigeo,
                 asientosTotales: n,
                 nivelServicio: nivel,
               });

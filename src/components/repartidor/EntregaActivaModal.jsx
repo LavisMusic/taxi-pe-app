@@ -6,6 +6,7 @@ import { supabase } from "../../supabaseClient";
 import PuntosEscribiendo from "../PuntosEscribiendo";
 import { formatSoles } from "../../utils/format";
 import { textoDistancia } from "../../lib/googleMapas";
+import { useDireccion, textoCorto } from "../../lib/direccionGoogle";
 import EscanerQrModal from "./EscanerQrModal";
 import EntradaChat from "../chat/EntradaChat";
 import AdjuntoMensaje from "../chat/AdjuntoMensaje";
@@ -112,9 +113,20 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
   // Sin Waze / Google Maps: la ruta por las calles y «Rutas» están en el mapa.
   // La tarjeta de abajo muestra a quién va ahora: la tienda (antes de
   // recoger) o el cliente (llevando el pedido), con lo que le falta. La
-  // dirección escrita no: venía de Mapbox y no siempre coincidía con el punto
-  // (cuando esté la Geocoding API de Google se saca del punto exacto).
+  // dirección escrita no: venía de Mapbox y no siempre coincidía con el punto.
+  // La de Google (direccion-google) sale del punto exacto.
   const [faltaM, setFaltaM] = useState(null);
+  // La dirección real (Google) del punto al que va: la tienda y luego el
+  // cliente. Sin Google queda la distancia, como antes.
+  const metaDir =
+    entrega?.estado === "en_ruta"
+      ? entrega?.entrega_lat != null && entrega?.entrega_lng != null
+        ? { lat: entrega.entrega_lat, lng: entrega.entrega_lng }
+        : null
+      : entrega?.origen_lat != null && entrega?.origen_lng != null
+        ? { lat: entrega.origen_lat, lng: entrega.origen_lng }
+        : null;
+  const direccionMeta = useDireccion(supabase, metaDir);
   const [caraCliente, setCaraCliente] = useState(null);
   useEffect(() => {
     if (!conductorId) return undefined;
@@ -301,7 +313,17 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
               <small className="tz-dlv-rep-rol">Llevas el pedido a</small>
               <strong>{entrega.cliente_nombre || caraCliente?.usuario || "Cliente"}</strong>
               <span className="tz-dlv-rep-placa">
-                <MapPin size={12} /> {faltaM != null ? `A ${textoDistancia(faltaM)} de ti` : "Ubicándote…"}
+                <MapPin size={12} />
+                {direccionMeta ? (
+                  <span className="tz-dlv-dir-google">
+                    {textoCorto(direccionMeta)}
+                    {faltaM != null && <small> · {textoDistancia(faltaM)}</small>}
+                  </span>
+                ) : faltaM != null ? (
+                  `A ${textoDistancia(faltaM)} de ti`
+                ) : (
+                  "Ubicándote…"
+                )}
               </span>
             </span>
             {entrega.aceptado_at && <Cronometro inicioISO={entrega.aceptado_at} />}
@@ -315,7 +337,17 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
               <small className="tz-dlv-rep-rol">Recoges el pedido en</small>
               <strong>{entrega.caja_sucursal || "La tienda"}</strong>
               <span className="tz-dlv-rep-placa">
-                <MapPin size={12} /> {faltaM != null ? `A ${textoDistancia(faltaM)} de ti` : "Ubicándote…"}
+                <MapPin size={12} />
+                {direccionMeta ? (
+                  <span className="tz-dlv-dir-google">
+                    {textoCorto(direccionMeta)}
+                    {faltaM != null && <small> · {textoDistancia(faltaM)}</small>}
+                  </span>
+                ) : faltaM != null ? (
+                  `A ${textoDistancia(faltaM)} de ti`
+                ) : (
+                  "Ubicándote…"
+                )}
               </span>
             </span>
             {entrega.aceptado_at && <Cronometro inicioISO={entrega.aceptado_at} />}

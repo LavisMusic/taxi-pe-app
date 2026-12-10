@@ -57,7 +57,7 @@ export function useConductores({ recolector = false } = {}) {
         : supabase
             .from("conductores")
             .select(
-              "id, nombre, placa, telefono, localidad, foto_url, foto_portada_url, descripcion, estado, creditos, vencimiento_suscripcion, categoria_id, subgrupo_id, nivel_servicio, aprobado, asientos_totales, asientos_ocupados, membresia_paquete_id, nivel_servicio_solicitado, created_at"
+              "id, nombre, placa, telefono, localidad, ubigeo, foto_url, foto_portada_url, descripcion, estado, creditos, vencimiento_suscripcion, categoria_id, subgrupo_id, nivel_servicio, aprobado, asientos_totales, asientos_ocupados, membresia_paquete_id, nivel_servicio_solicitado, created_at"
             )
             .order("created_at", { ascending: false }),
       supabase.from("categorias").select("*").order("orden", { ascending: true }),
@@ -169,6 +169,7 @@ export function useConductores({ recolector = false } = {}) {
         categoria_id: datos.categoriaId,
         subgrupo_id: datos.subgrupoId,
         localidad: datos.localidad,
+        ...(datos.ubigeo ? { ubigeo: datos.ubigeo } : {}),
         asientos_totales: datos.asientosTotales,
         nivel_servicio: datos.nivelServicio,
         aprobado: true,

@@ -36,10 +36,17 @@ export function usePaquetes() {
     // `destaca` (migración 20261211100000): sin ella, se lee sin esa columna.
     // `dashboard` (20261218100000): sin ella, se lee sin esa columna.
     // `donpeje_tokens` / `donpeje_nivel` (20261227100000): IA de Don Peje.
+    // `zonas_max` / `zonas_varias` (20270102100000): zonas de trabajo.
     let { data, error: fetchError } = await supabase
       .from("paquetes")
-      .select(`${COLS_PAQUETE}, destaca, dashboard, donpeje_tokens, donpeje_nivel`)
+      .select(`${COLS_PAQUETE}, destaca, dashboard, donpeje_tokens, donpeje_nivel, zonas_max, zonas_varias`)
       .order("orden", { ascending: true });
+    if (fetchError && /zonas_/.test(fetchError.message || "")) {
+      ({ data, error: fetchError } = await supabase
+        .from("paquetes")
+        .select(`${COLS_PAQUETE}, destaca, dashboard, donpeje_tokens, donpeje_nivel`)
+        .order("orden", { ascending: true }));
+    }
     if (fetchError && /donpeje/.test(fetchError.message || "")) {
       ({ data, error: fetchError } = await supabase.from("paquetes").select(`${COLS_PAQUETE}, destaca, dashboard`).order("orden", { ascending: true }));
     }

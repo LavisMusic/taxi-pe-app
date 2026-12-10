@@ -22,7 +22,6 @@ export default function Styles() {
   }, []);
   return (
     <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap');
 
       /* Variables de color también en :root (además de .tz-root, abajo,
          que las traía originalmente): GestionImagenModal usa
@@ -905,6 +904,87 @@ export default function Styles() {
       .tz-radar-btn:active { transform: translateY(0); }
       @media (min-width: 480px) {
         .tz-radar-btn { width: auto; padding: 14px 22px; white-space: nowrap; }
+      }
+      /* Botón RADAR: texto blanco con glitch; en bucle, transición súper
+         rápida de zoom: el texto se aleja (zoom out) y en su lugar se acerca
+         (zoom in) un radar pequeño en CSS puro que da vueltas; después, al
+         revés: el radar se aleja y vuelve el texto. */
+      .tz-radar-btn {
+        background: linear-gradient(135deg, #0a9fc0, #c2187e);
+        color: #fff;
+        overflow: hidden;
+        /* Del ancho justo del contenido (texto + radar que sale), no de
+           toda la fila. */
+        width: auto;
+        padding: 12px 22px;
+      }
+      .tz-radar-btn-anim { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 22px; }
+      .tz-radar-btn-texto {
+        position: relative; z-index: 2; display: inline-block;
+        color: #fff; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: 3px;
+        text-shadow: 0 0 10px rgba(255,255,255,0.55);
+        animation: tz-radar-texto-zoom 6s linear infinite;
+      }
+      .tz-radar-btn-texto::before, .tz-radar-btn-texto::after {
+        content: attr(data-texto); position: absolute; inset: 0; pointer-events: none; text-shadow: none;
+      }
+      .tz-radar-btn-texto::before { color: #2bf6ff; animation: tz-radar-glitch-a 3.2s steps(1) infinite; }
+      .tz-radar-btn-texto::after { color: #ff3d9a; animation: tz-radar-glitch-b 3.2s steps(1) infinite; }
+      @keyframes tz-radar-glitch-a {
+        0%, 100% { transform: none; clip-path: inset(0 0 100% 0); }
+        8% { transform: translate(-2px, -1px); clip-path: inset(10% 0 60% 0); }
+        10% { transform: translate(2px, 1px); clip-path: inset(55% 0 15% 0); }
+        12% { transform: none; clip-path: inset(0 0 100% 0); }
+        57% { transform: translate(-3px, 0); clip-path: inset(30% 0 40% 0); }
+        59% { transform: none; clip-path: inset(0 0 100% 0); }
+      }
+      @keyframes tz-radar-glitch-b {
+        0%, 100% { transform: none; clip-path: inset(0 0 100% 0); }
+        9% { transform: translate(2px, 1px); clip-path: inset(65% 0 5% 0); }
+        11% { transform: translate(-2px, -1px); clip-path: inset(5% 0 70% 0); }
+        13% { transform: none; clip-path: inset(0 0 100% 0); }
+        58% { transform: translate(3px, 0); clip-path: inset(45% 0 25% 0); }
+        60% { transform: none; clip-path: inset(0 0 100% 0); }
+      }
+      @keyframes tz-radar-texto-zoom {
+        0%, 36% { opacity: 1; transform: scale(1); }
+        38%, 74% { opacity: 0; transform: scale(0.1); }
+        76% { opacity: 1; transform: scale(1.18); }
+        78%, 100% { opacity: 1; transform: scale(1); }
+      }
+      .tz-radar-mini {
+        position: absolute; z-index: 1; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+        border-radius: 50%; overflow: hidden;
+        border: 1.5px solid rgba(255,255,255,0.9);
+        background:
+          radial-gradient(circle, transparent 0 31%, rgba(255,255,255,0.4) 32% 35%, transparent 36% 64%, rgba(255,255,255,0.4) 65% 68%, transparent 69%),
+          linear-gradient(rgba(255,255,255,0.3), rgba(255,255,255,0.3)) center / 1px 100% no-repeat,
+          linear-gradient(rgba(255,255,255,0.3), rgba(255,255,255,0.3)) center / 100% 1px no-repeat,
+          rgba(5,3,12,0.55);
+        box-shadow: 0 0 10px rgba(43,246,255,0.75);
+        opacity: 0; transform: scale(0.1);
+        animation: tz-radar-mini-zoom 6s linear infinite;
+      }
+      .tz-radar-mini-barrido {
+        position: absolute; inset: 0; border-radius: 50%;
+        background: conic-gradient(from 0deg, rgba(43,246,255,0.95), rgba(43,246,255,0.35) 18%, transparent 30%);
+        animation: tz-radar-mini-gira 1s linear infinite;
+      }
+      .tz-radar-mini-punto {
+        position: absolute; width: 4px; height: 4px; border-radius: 50%; top: 28%; left: 64%;
+        background: #fff; box-shadow: 0 0 6px #2bf6ff;
+        animation: tz-radar-mini-blip 1s ease-out infinite;
+      }
+      @keyframes tz-radar-mini-zoom {
+        0%, 38% { opacity: 0; transform: scale(0.1); }
+        40% { opacity: 1; transform: scale(1.25); }
+        42%, 72% { opacity: 1; transform: scale(1); }
+        74%, 100% { opacity: 0; transform: scale(0.1); }
+      }
+      @keyframes tz-radar-mini-gira { to { transform: rotate(360deg); } }
+      @keyframes tz-radar-mini-blip {
+        0%, 20% { opacity: 1; transform: scale(1); }
+        70%, 100% { opacity: 0; transform: scale(0.4); }
       }
       /* Dropdown de sugerencias del Buscador Inteligente (Nominatim,
          ver useBuscadorDireccion.js) — flota debajo del input, no
@@ -3346,6 +3426,77 @@ export default function Styles() {
         cursor: pointer;
         box-shadow: 0 6px 24px rgba(0,0,0,0.5);
       }
+      /* Confirmar: píldora coral→rosado con brillo neón, texto blanco
+         «CONFIRMAR» (como la etiqueta de descuento que pidió el usuario).
+         Respira, rebota al tocar y vibra si se toca un vehículo sin
+         confirmar (.is-vibra). */
+      .tz-radar-confirmar-btn {
+        white-space: nowrap;
+        padding: 13px 34px;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        color: #fff;
+        text-shadow: 0 0 8px rgba(255,255,255,0.55);
+        background: linear-gradient(90deg, #ff6a3d 0%, #ff3f6c 55%, #ff2f8a 100%);
+        border: none;
+        box-shadow: 0 0 18px rgba(255,63,108,0.75), 0 0 40px rgba(255,47,138,0.35), inset 0 1px 0 rgba(255,255,255,0.35);
+        animation: tz-radar-confirmar-respira 2.2s ease-in-out infinite;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), filter 0.2s ease;
+      }
+      .tz-radar-confirmar-btn:hover { filter: brightness(1.08); }
+      .tz-radar-confirmar-btn:active { transform: translateX(-50%) scale(0.94); }
+      .tz-radar-confirmar-btn.is-vibra {
+        animation: tz-radar-confirmar-vibra 0.6s cubic-bezier(.36,.07,.19,.97) 2, tz-radar-confirmar-respira 2.2s ease-in-out 1.2s infinite;
+      }
+      @keyframes tz-radar-confirmar-respira {
+        0%, 100% { box-shadow: 0 0 16px rgba(255,63,108,0.7), 0 0 34px rgba(255,47,138,0.3), inset 0 1px 0 rgba(255,255,255,0.35); }
+        50% { box-shadow: 0 0 26px rgba(255,63,108,0.95), 0 0 56px rgba(255,47,138,0.5), inset 0 1px 0 rgba(255,255,255,0.35); }
+      }
+      @keyframes tz-radar-confirmar-vibra {
+        0%, 100% { transform: translateX(-50%); }
+        15% { transform: translateX(calc(-50% - 9px)) rotate(-2deg); }
+        30% { transform: translateX(calc(-50% + 8px)) rotate(2deg); }
+        45% { transform: translateX(calc(-50% - 6px)) rotate(-1.5deg); }
+        60% { transform: translateX(calc(-50% + 5px)) rotate(1deg); }
+        75% { transform: translateX(calc(-50% - 3px)); }
+        90% { transform: translateX(calc(-50% + 2px)); }
+      }
+      .tz-radar-mi-ubicacion {
+        position: absolute; right: 10px; bottom: 96px; z-index: 21;
+        width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+        border: 1px solid rgba(43,232,255,0.7); background: rgba(10,7,22,0.92); color: var(--cyan);
+        box-shadow: 0 0 16px rgba(43,232,255,0.45), 0 6px 18px rgba(0,0,0,0.5);
+        cursor: pointer;
+        animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) both;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease;
+      }
+      .tz-radar-mi-ubicacion:hover { transform: scale(1.08); box-shadow: 0 0 24px rgba(43,232,255,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+      .tz-radar-mi-ubicacion:active { transform: scale(0.9); }
+      .tz-radar-mi-ubicacion.is-buscando { box-shadow: 0 0 26px rgba(43,232,255,0.85); }
+      @keyframes tz-radar-mi-ubicacion-entra {
+        0% { opacity: 0; transform: scale(0.4); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      .tz-radar-aviso-gps { bottom: auto; top: 76px; }
+      .tz-radar-aviso-confirmar {
+        position: absolute; bottom: 140px; left: 50%; z-index: 21;
+        width: max-content; max-width: 86%; margin: 0;
+        padding: 10px 16px; border-radius: 14px;
+        background: rgba(12,6,24,0.94); color: #fff;
+        border: 1px solid rgba(255,216,74,0.75);
+        box-shadow: 0 0 22px rgba(255,216,74,0.45), 0 8px 24px rgba(0,0,0,0.55);
+        font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 14px; text-align: center;
+        transform: translateX(-50%);
+        animation: tz-radar-aviso-entra 0.5s cubic-bezier(.34,1.56,.64,1) both, tz-radar-aviso-sale 0.35s ease 2.85s forwards;
+      }
+      @keyframes tz-radar-aviso-entra {
+        0% { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.85); }
+        100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+      }
+      @keyframes tz-radar-aviso-sale {
+        to { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.95); }
+      }
       .tz-radar-confirmar-btn:disabled {
         opacity: 0.65;
         cursor: not-allowed;
@@ -3416,7 +3567,7 @@ export default function Styles() {
          solo flota al lado, no es clickeable (pointer-events:none, el
          click sigue siendo sobre el punto). */
       /* Radar: el vehículo con su luz (RutaNeon.jsx), sin círculo. */
-      .tz-vehiculo-luz { width: 48px; height: 48px; flex-shrink: 0; }
+      .tz-vehiculo-luz { width: 38px; height: 38px; flex-shrink: 0; }
       .tz-vehiculo-marker-group {
         display: flex;
         align-items: center;
@@ -6140,9 +6291,10 @@ export default function Styles() {
         padding: 0 6px;
       }
       /* Alto 0: las gemas (más altas que el desplegable) se centran sobre la
-         fila sin agrandarla, así el destino y el botón del Radar quedan a la
+         fila, 6 px más arriba que el centro, sin agrandarla; así el
+         destino y el botón del Radar quedan a la
          misma altura con o sin sesión. */
-      .tz-fila-saldo { display: flex; justify-content: center; align-items: center; min-width: 0; height: 0; overflow: visible; }
+      .tz-fila-saldo { display: flex; justify-content: center; align-items: center; min-width: 0; height: 0; overflow: visible; position: relative; top: -6px; }
       .tz-fila-saldo .tz-cc { top: 0; }
       /* Gemas (créditos): en su recuadro, la palabra centrada encima de la
          gema y el número. */
@@ -8654,6 +8806,56 @@ export default function Styles() {
       .tz-config-seccion:nth-of-type(3) { animation-delay: 0.16s; }
       .tz-config-seccion h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
       .tz-config-nota { margin: 0 0 8px; font-size: 12px; color: var(--text-dim); }
+      /* Zonas de trabajo del conductor (SeccionZonasTrabajo.jsx). */
+      .tz-zonas-lista { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .tz-zona {
+        display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 12px;
+        border: 1px solid rgba(255,255,255,0.1); background: rgba(10,7,22,0.45);
+        animation: tz-zona-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+        animation-delay: calc(var(--i, 0) * 0.05s);
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      }
+      .tz-zona.is-visible { border-color: rgba(57,255,176,0.45); box-shadow: 0 0 14px rgba(57,255,176,0.16); }
+      @keyframes tz-zona-entra { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }
+      .tz-zona-nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 700; font-size: 13px; color: var(--text); }
+      .tz-zona-nombre small { font-weight: 600; font-size: 11px; color: var(--text-dim); }
+      .tz-zona.is-visible .tz-zona-nombre small { color: #39ffb0; }
+      .tz-zona-estrella, .tz-zona-quitar {
+        flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.14); background: transparent; color: var(--text-dim); cursor: pointer;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease;
+      }
+      .tz-zona-estrella:active, .tz-zona-quitar:active { transform: scale(0.88); }
+      .tz-zona-estrella.is-activa { color: #ffd23d; border-color: rgba(255,210,61,0.6); box-shadow: 0 0 12px rgba(255,210,61,0.3); }
+      .tz-zona-estrella.is-activa svg { fill: currentColor; }
+      .tz-zona-quitar:hover { color: var(--pink); border-color: rgba(255,62,165,0.5); }
+      .tz-zonas-tope { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+      .tz-zonas-tope .tz-config-nota { margin: 0; }
+      .tz-zonas-mejorar {
+        flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+        padding: 8px 14px; border: none; border-radius: 999px; cursor: pointer;
+        background: linear-gradient(110deg, #ffd84a, #ff7ac6); color: #2a0718;
+        font-family: 'Rajdhani', sans-serif; font-weight: 800; font-size: 13.5px;
+        box-shadow: 0 0 18px rgba(255,216,74,0.5);
+        animation: tz-zonas-mejorar-entra 0.55s cubic-bezier(.34,1.56,.64,1) both, tz-zonas-mejorar-brilla 2.4s ease-in-out 0.6s infinite;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), filter 0.2s ease;
+      }
+      .tz-zonas-mejorar:hover { filter: brightness(1.08); transform: translateY(-1px) scale(1.04); }
+      .tz-zonas-mejorar:active { transform: scale(0.94); }
+      @keyframes tz-zonas-mejorar-entra {
+        0% { opacity: 0; transform: scale(0.6); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      @keyframes tz-zonas-mejorar-brilla {
+        0%, 100% { box-shadow: 0 0 14px rgba(255,216,74,0.45); }
+        50% { box-shadow: 0 0 26px rgba(255,122,198,0.75); }
+      }
+      .tz-zonas-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--text); }
+      .tz-zonas-switch span { display: flex; flex-direction: column; }
+      .tz-zonas-switch small { font-weight: 600; font-size: 11px; color: var(--text-dim); }
+      .tz-zonas-switch.is-bloqueado .tz-toggle { opacity: 0.45; }
+      .tz-zonas-ok { margin: 8px 0 0; color: #39ffb0; font-weight: 700; font-size: 13px; }
+      .tz-zonas-guardar { margin-top: 10px; animation: tz-zona-entra 0.45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-config-modal .tz-chatfijo-avisos-fila { justify-content: flex-start; }
       .tz-avisos-dispositivo.is-config { align-items: flex-start; margin-top: 4px; }
       .tz-avisos-dispositivo.is-config p { text-align: left; }
@@ -8857,6 +9059,11 @@ export default function Styles() {
       .tz-dlv-rep-info { flex: 1; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; text-align: left; }
       .tz-dlv-rep-info strong { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
       .tz-dlv-rep-placa { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-dim); }
+      .tz-dlv-rep-placa > svg { flex-shrink: 0; }
+      /* Dirección de Google: aparece con un leve destello. */
+      .tz-dlv-dir-google { min-width: 0; color: #e8f6ff; line-height: 1.3; animation: tz-dlv-dir-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-dlv-dir-google small { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+      @keyframes tz-dlv-dir-in { from { opacity: 0; transform: translateY(3px); filter: blur(2px) drop-shadow(0 0 6px #2be8ff); } to { opacity: 1; transform: none; filter: none; } }
       .tz-dlv-cronometro { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
         font-variant-numeric: tabular-nums; color: var(--green); border: 1px solid rgba(57,255,176,0.5); background: rgba(57,255,176,0.08); }
       .tz-fresh::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -8903,6 +9110,92 @@ export default function Styles() {
         color: #05030c;
         box-shadow: 0 2px 6px rgba(0,0,0,0.4);
       }
+
+      /* ---- Cabecera del pasajero, el conductor y el recolector: IGUAL a
+         la del cliente de Caja Tonazo (alto, logo, texto, botones). Los
+         admins no la usan. Caja arma su cabecera por flujo; acá las zonas
+         siguen fijas (absolute) pero con sus mismas medidas: el logo
+         arriba con el mismo relleno, el alto de la fila = logo + texto
+         de Caja, los botones pegados a los bordes con 6 px entre ellos. */
+      .tz-header.tz-header-cliente { padding: 40px 14px 22px; }
+      .tz-header-cliente .tz-header-row { min-height: 126px; }
+      .tz-header-cliente .tz-header-center { top: 0; transform: translateX(-50%); }
+      .tz-header-cliente .tz-header-side { gap: 6px; }
+      .tz-header-cliente .tz-header-side-left { left: 0; }
+      .tz-header-cliente .tz-header-side-right { right: 0; }
+      .tz-header-cliente .tz-subtitle-usuario { --tz-sub-ajuste: 5px; }
+      @media (min-width: 768px) {
+        .tz-header.tz-header-cliente { padding: 24px 20px; }
+        .tz-header-cliente .tz-header-row { min-height: 141px; }
+        .tz-header-cliente .tz-subtitle-usuario { --tz-sub-ajuste: 2px; }
+      }
+      @media (min-width: 1024px) {
+        .tz-header.tz-header-cliente { padding: 26px 16px; }
+        .tz-header-cliente .tz-header-row { min-height: 157px; }
+        .tz-header-cliente .tz-subtitle-usuario { --tz-sub-ajuste: 3px; }
+      }
+      /* La franja con brillo bajo la línea, como la barra de filtros de
+         Caja: el mismo degradado, sin brillo extra arriba, y se desvanece
+         en sus últimos 34 px. */
+      .tz-banda-filtros::before {
+        box-shadow: none;
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+      }
+      .tz-localidad-filtro-wrap { max-width: none; }
+      @media (min-width: 768px) {
+        .tz-localidad-filtro-wrap { max-width: 260px; }
+      }
+
+      /* Input de ubicación de los filtros (Departamento › Provincia ›
+         Distrito): IGUAL en Taxi-PE y Caja — alto 44, esquinas 12, borde
+         cian con brillo suave; 260 px desde tableta, ancho completo en
+         celular. */
+      .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger {
+        min-height: 44px;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+        background: #140d28;
+        border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 0 14px rgba(43,232,255,0.18);
+        font-size: 15px;
+        transition: border-color 0.25s ease, box-shadow 0.3s ease, transform 0.35s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:hover {
+        border-color: var(--cyan);
+        box-shadow: 0 0 20px rgba(43,232,255,0.4);
+      }
+      .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:active { transform: scale(0.98); }
+
+      /* ---- Pie de página por utilidad — MISMO bloque en Taxi-PE y Caja.
+         Rojo solo para cerrar la caja (primero) y cerrar sesión (último).
+         Cada grupo, un color; dentro del grupo, sólido y degradados:
+         ventas celeste, gastos naranja, inventario y catálogo amarillo,
+         resultados verde, clientes y difusión rosado, administración
+         violeta. (Las temáticas de Caja pintan todo con su estilo, salvo
+         cerrar sesión.) ---- */
+      .tz-footer-btn { transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s ease, filter 0.2s ease; }
+      .tz-footer-btn:hover { filter: brightness(1.08); }
+      .tz-footer-btn:active { transform: scale(0.95); }
+      .tz-footer-btn.tz-pie-ventas { background: #2be8ff; color: #03141a; border: none; box-shadow: 0 0 20px rgba(43,232,255,0.45); }
+      .tz-footer-btn.tz-pie-ventas.is-alt { background: linear-gradient(110deg, #2be8ff, #6aa8ff); }
+      .tz-footer-btn.tz-pie-ventas.is-alt2 { background: linear-gradient(110deg, #9af6ff, #2be8ff); }
+      .tz-footer-btn.tz-pie-gastos { background: #ff9a3d; color: #241200; border: none; box-shadow: 0 0 20px rgba(255,154,61,0.45); }
+      .tz-footer-btn.tz-pie-gastos.is-alt { background: linear-gradient(110deg, #ff9a3d, #ffc85a); }
+      .tz-footer-btn.tz-pie-inventario { background: #ffe066; color: #241b00; border: none; box-shadow: 0 0 20px rgba(255,224,102,0.45); }
+      .tz-footer-btn.tz-pie-inventario.is-alt { background: linear-gradient(110deg, #ffe066, #d7ff3b); }
+      .tz-footer-btn.tz-pie-inventario.is-alt2 { background: linear-gradient(110deg, #ffc85a, #ffe066); }
+      .tz-footer-btn.tz-pie-resultados { background: linear-gradient(110deg, #39ffb0, #2be8ff); color: #03161a; border: none; box-shadow: 0 0 20px rgba(57,255,176,0.45); }
+      .tz-footer-btn.tz-pie-resultados.is-alt { background: #39ffb0; }
+      .tz-footer-btn.tz-pie-clientes { background: #ff7ac6; color: #2b0018; border: none; box-shadow: 0 0 20px rgba(255,122,198,0.45); }
+      .tz-footer-btn.tz-pie-clientes.is-alt { background: linear-gradient(110deg, #ff7ac6, #ffb3dd); }
+      .tz-footer-btn.tz-pie-clientes.is-alt2 { background: linear-gradient(110deg, #ff7ac6, #c98bff); }
+      .tz-footer-btn.tz-pie-clientes.is-alt3 { background: linear-gradient(110deg, #ff7ac6, #ffe066); }
+      .tz-footer-btn.tz-pie-admin { background: #b98cff; color: #1a0b33; border: none; box-shadow: 0 0 20px rgba(185,140,255,0.45); }
+      .tz-footer-btn.tz-pie-admin.is-alt { background: linear-gradient(110deg, #b98cff, #8f7bff); }
+      .tz-footer-btn.tz-pie-admin.is-alt2 { background: linear-gradient(110deg, #c98bff, #ff7ac6); }
+      .tz-footer-btn.tz-pie-admin.tz-footer-btn-bloqueado { box-shadow: none; }
     `}</style>
   );
 }

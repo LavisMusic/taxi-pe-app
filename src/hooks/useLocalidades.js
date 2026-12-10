@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { subscribeTable } from "../lib/realtime";
+import { ubigeoDePunto } from "../lib/ubigeo";
 
 // Reemplaza al array hardcodeado LOCALIDADES (lib/taxiEnums.js) y a los
 // pares fijos de LOCALIDADES_COORDS (lib/localidadesCoords.js) — ahora
@@ -28,7 +29,7 @@ export function useLocalidades() {
     setError("");
     const { data, error: fetchError } = await supabase
       .from("localidades")
-      .select("id, nombre, lat, lon, orden")
+      .select("id, nombre, lat, lon, orden, ubigeo")
       .order("orden", { ascending: true });
     if (fetchError) {
       setError("No se pudieron cargar las localidades.");
@@ -52,9 +53,11 @@ export function useLocalidades() {
       // de un default de columna que la haga "saltar" al principio y
       // desordenar lo que el Admin ya armó a mano.
       const maxOrden = localidades.reduce((max, l) => Math.max(max, Number(l.orden) || 0), -1);
+      // Su distrito (ubigeo del INEI) sale de las coordenadas.
+      const ubigeo = lat != null && lon != null ? await ubigeoDePunto(supabase, lat, lon) : null;
       const { error: insertError } = await supabase
         .from("localidades")
-        .insert({ nombre, lat, lon, orden: maxOrden + 1 });
+        .insert({ nombre, lat, lon, orden: maxOrden + 1, ...(ubigeo ? { ubigeo } : {}) });
       if (!insertError) await refresh();
       return { error: insertError };
     },
@@ -63,6 +66,10 @@ export function useLocalidades() {
 
   const actualizarLocalidad = useCallback(
     async (id, patch) => {
+      if (patch?.lat != null && patch?.lon != null) {
+        const ubigeo = await ubigeoDePunto(supabase, patch.lat, patch.lon);
+        if (ubigeo) patch = { ...patch, ubigeo };
+      }
       const { data, error: updateError } = await supabase.from("localidades").update(patch).eq("id", id).select();
       if (updateError) return { error: updateError };
       if (!data || data.length === 0) return { error: new Error("No se guardó (0 filas afectadas).") };
@@ -114,6 +121,12 @@ export function useLocalidades() {
 // localidadesCoords.js: centrar el mapa cuando todavía no cargó
 // `localidades` o el navegador niega el GPS. San Ramón, Chanchamayo.
 export const COORD_DEFAULT = [-11.1156, -75.3567];
+
+// Nombre de localidad para un distrito elegido en un formulario: la
+// localidad del admin con ese ubigeo o, si no hay, el nombre del distrito.
+export function localidadDeUbigeo(localidades, ubigeo, nombreDistrito = "") {
+  return (localidades ?? []).find((l) => l.ubigeo === ubigeo)?.nombre || nombreDistrito || null;
+}
 
 export function coordsDeLocalidad(localidades, nombre) {
   const fila = (localidades ?? []).find((l) => l.nombre === nombre);
