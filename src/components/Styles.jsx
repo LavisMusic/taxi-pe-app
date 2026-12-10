@@ -905,10 +905,10 @@ export default function Styles() {
       @media (min-width: 480px) {
         .tz-radar-btn { width: auto; padding: 14px 22px; white-space: nowrap; }
       }
-      /* Botón RADAR: texto blanco con glitch; en bucle el texto se corre a
-         la izquierda y de atrás sale a la derecha un radar pequeño (CSS
-         puro) que da vueltas y vuelve a esconderse con la animación al
-         revés. */
+      /* Botón RADAR: texto blanco con glitch; en bucle, transición súper
+         rápida de zoom: el texto se aleja (zoom out) y en su lugar se acerca
+         (zoom in) un radar pequeño en CSS puro que da vueltas; después, al
+         revés: el radar se aleja y vuelve el texto. */
       .tz-radar-btn {
         background: linear-gradient(135deg, #0a9fc0, #c2187e);
         color: #fff;
@@ -918,12 +918,12 @@ export default function Styles() {
         width: auto;
         padding: 12px 22px;
       }
-      .tz-radar-btn-anim { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 22px; width: 124px; }
+      .tz-radar-btn-anim { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 22px; }
       .tz-radar-btn-texto {
         position: relative; z-index: 2; display: inline-block;
         color: #fff; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: 3px;
         text-shadow: 0 0 10px rgba(255,255,255,0.55);
-        animation: tz-radar-texto-corre 6s cubic-bezier(.34,1.56,.64,1) infinite;
+        animation: tz-radar-texto-zoom 6s linear infinite;
       }
       .tz-radar-btn-texto::before, .tz-radar-btn-texto::after {
         content: attr(data-texto); position: absolute; inset: 0; pointer-events: none; text-shadow: none;
@@ -946,10 +946,11 @@ export default function Styles() {
         58% { transform: translate(3px, 0); clip-path: inset(45% 0 25% 0); }
         60% { transform: none; clip-path: inset(0 0 100% 0); }
       }
-      @keyframes tz-radar-texto-corre {
-        0%, 14% { transform: translateX(0); }
-        24%, 76% { transform: translateX(-16px); }
-        86%, 100% { transform: translateX(0); }
+      @keyframes tz-radar-texto-zoom {
+        0%, 36% { opacity: 1; transform: scale(1); }
+        38%, 74% { opacity: 0; transform: scale(0.1); }
+        76% { opacity: 1; transform: scale(1.18); }
+        78%, 100% { opacity: 1; transform: scale(1); }
       }
       .tz-radar-mini {
         position: absolute; z-index: 1; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
@@ -961,8 +962,8 @@ export default function Styles() {
           linear-gradient(rgba(255,255,255,0.3), rgba(255,255,255,0.3)) center / 100% 1px no-repeat,
           rgba(5,3,12,0.55);
         box-shadow: 0 0 10px rgba(43,246,255,0.75);
-        opacity: 0; transform: translateX(0) scale(0.3);
-        animation: tz-radar-mini-sale 6s cubic-bezier(.34,1.56,.64,1) infinite;
+        opacity: 0; transform: scale(0.1);
+        animation: tz-radar-mini-zoom 6s linear infinite;
       }
       .tz-radar-mini-barrido {
         position: absolute; inset: 0; border-radius: 50%;
@@ -974,10 +975,11 @@ export default function Styles() {
         background: #fff; box-shadow: 0 0 6px #2bf6ff;
         animation: tz-radar-mini-blip 1s ease-out infinite;
       }
-      @keyframes tz-radar-mini-sale {
-        0%, 14% { opacity: 0; transform: translateX(0) scale(0.3); }
-        24%, 76% { opacity: 1; transform: translateX(44px) scale(1); }
-        86%, 100% { opacity: 0; transform: translateX(0) scale(0.3); }
+      @keyframes tz-radar-mini-zoom {
+        0%, 38% { opacity: 0; transform: scale(0.1); }
+        40% { opacity: 1; transform: scale(1.25); }
+        42%, 72% { opacity: 1; transform: scale(1); }
+        74%, 100% { opacity: 0; transform: scale(0.1); }
       }
       @keyframes tz-radar-mini-gira { to { transform: rotate(360deg); } }
       @keyframes tz-radar-mini-blip {
