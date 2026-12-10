@@ -1,124 +1,18 @@
 import { useState } from "react";
-import { MapContainer, TileLayer, Marker, ZoomControl } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import { MapPin, X, Plus, Pencil, Trash2, Check, Loader2, Crosshair } from "lucide-react";
-import { useBuscadorDireccion } from "../../hooks/useBuscadorDireccion";
 import { COORD_DEFAULT } from "../../hooks/useLocalidades";
-import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
+import MapaFijarPunto from "../MapaFijarPunto";
 import ListaArrastrable from "./ListaArrastrable";
 
-const ICONO_LOCALIDAD = L.divIcon({
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">📍</span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 26],
-});
-
-// Sub-flujo "Establecer Coordenadas": buscador Nominatim (mismo hook
-// que usa RadarGlobal.jsx, sin `localidadFiltro` acá — al revés que ahí,
-// ESTO es lo que define una localidad nueva, no puede depender de una ya
-// elegida) + un mini-mapa con pin ARRASTRABLE. Las dos formas de fijar
-// el punto conviven: buscar y elegir una sugerencia hace `flyTo` hacia
-// ahí, o el Admin puede arrastrar el pin directo sobre el mapa — las dos
-// terminan llamando a la misma función de arriba (`onSeleccionar`/
-// `onMoverPin`), el punto final es siempre el que haya quedado bajo el
-// pin, sin importar cómo llegó ahí.
-function BuscadorCoordenadas({ coords, onSeleccionar, onMoverPin, onListo }) {
-  const [texto, setTexto] = useState("");
-  const [mapa, setMapa] = useState(null);
-  const { sugerencias, buscando } = useBuscadorDireccion(texto);
-  const centro = coords ?? { lat: COORD_DEFAULT[0], lon: COORD_DEFAULT[1] };
-
-  const seleccionar = (sugerencia) => {
-    const lat = Number(sugerencia.lat);
-    const lon = Number(sugerencia.lon);
-    if (Number.isNaN(lat) || Number.isNaN(lon)) return;
-    onSeleccionar({ lat, lon, nombreSugerido: (sugerencia.display_name ?? "").split(",")[0].trim() });
-    // Imperativo (no un efecto atado a `coords`) a propósito: si esto
-    // reaccionara a todo cambio de `coords`, arrastrar el pin también
-    // dispararía un `flyTo` de vuelta al punto donde ya está — el mapa
-    // "peleando" contra la mano del Admin. Solo una selección del
-    // buscador debe mover la CÁMARA; arrastrar el pin no.
-    mapa?.flyTo([lat, lon], 14, { duration: 1 });
-  };
-
-  return (
-    <div className="tz-vis-inline-edit-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-      <input
-        type="text"
-        className="tz-text-input"
-        placeholder="Buscar ciudad/distrito (ej. San Ramón, Junín)"
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-        autoFocus
-      />
-      {texto.trim().length >= 2 && (
-        <div className="tz-buscador-dropdown" style={{ position: "static" }}>
-          {buscando ? (
-            <p className="tz-buscador-empty">
-              <Loader2 size={13} className="tz-spin" /> Buscando…
-            </p>
-          ) : sugerencias.length === 0 ? (
-            <p className="tz-buscador-empty">Sin resultados.</p>
-          ) : (
-            sugerencias.map((s) => (
-              <button key={s.place_id} type="button" className="tz-buscador-item" onClick={() => seleccionar(s)}>
-                <MapPin size={14} />
-                <span>{s.display_name}</span>
-              </button>
-            ))
-          )}
-        </div>
-      )}
-
-      <div className="tz-admin-minimapa-wrap">
-        <MapContainer
-          center={[centro.lat, centro.lon]}
-          zoom={13}
-          className="tz-admin-minimapa"
-          scrollWheelZoom
-          ref={setMapa}
-          zoomControl={false}
-        >
-          {/* Consistencia con RadarGlobal.jsx: mismo control de zoom
-             reubicado explícitamente, aunque acá el buscador vive en
-             flujo normal (arriba del mapa, no superpuesto) y nunca
-             chocó con nada — se aplica igual por prolijidad. */}
-          <ZoomControl position="bottomright" />
-          {/* Migración Mapbox (Fase 1): estilo 'dark-v11'. */}
-          <TileLayer attribution={MAPBOX_ATTRIBUTION} url={MAPBOX_TILE_URL} />
-          <Marker
-            position={[centro.lat, centro.lon]}
-            icon={ICONO_LOCALIDAD}
-            draggable
-            eventHandlers={{
-              dragend: (e) => {
-                const p = e.target.getLatLng();
-                onMoverPin({ lat: p.lat, lon: p.lng });
-              },
-            }}
-          />
-        </MapContainer>
-      </div>
-      <p className="tz-field-hint">Arrastra el pin para ajustar el punto exacto, o busca arriba.</p>
-
-      <button type="button" className="tz-camera-cancel" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-start" }} onClick={onListo}>
-        <Check size={13} /> Listo
-      </button>
-    </div>
-  );
-}
-
 // Formulario de alta/edición — mismo componente para los dos casos
-// (`localidad` null = alta nueva). Las coordenadas NUNCA se escriben a
-// mano: solo llegan de BuscadorCoordenadas de arriba (buscador o pin
-// arrastrable), así se garantiza que toda localidad guardada tiene un
-// lat/lon real, nunca un typo.
+// (`localidad` null = alta nueva): el nombre y el punto, que se fija en un
+// mapa en pantalla completa (MapaFijarPunto.jsx: tocar el mapa, arrastrar
+// la bandera o pegar "lat, lng"). Las coordenadas nunca se escriben en el
+// formulario, así toda localidad guardada tiene un punto real.
 function LocalidadForm({ localidad, onGuardar, onCancelar }) {
   const [nombre, setNombre] = useState(localidad?.nombre ?? "");
   const [coords, setCoords] = useState(localidad ? { lat: localidad.lat, lon: localidad.lon } : null);
-  const [buscandoCoords, setBuscandoCoords] = useState(!localidad);
+  const [mapaAbierto, setMapaAbierto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -128,7 +22,7 @@ function LocalidadForm({ localidad, onGuardar, onCancelar }) {
       return;
     }
     if (!coords) {
-      setError("Fija las coordenadas con el buscador o el pin antes de guardar.");
+      setError("Fija el punto en el mapa antes de guardar.");
       return;
     }
     setSaving(true);
@@ -148,55 +42,42 @@ function LocalidadForm({ localidad, onGuardar, onCancelar }) {
         placeholder="Nombre de la localidad (ej. San Ramón)"
         value={nombre}
         onChange={(e) => setNombre(e.target.value)}
+        autoFocus
       />
 
-      {buscandoCoords ? (
-        <BuscadorCoordenadas
-          coords={coords}
-          onSeleccionar={({ lat, lon, nombreSugerido }) => {
-            setCoords({ lat, lon });
-            if (!nombre.trim()) setNombre(nombreSugerido);
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="tz-camera-cancel tz-scanner-upload-btn" onClick={() => setMapaAbierto(true)}>
+          <Crosshair size={13} /> {coords ? "Cambiar en el mapa" : "Fijar en el mapa"}
+        </button>
+        <span className="tz-field-hint" style={{ fontStyle: "normal" }}>
+          {coords ? `🚩 ${Number(coords.lat).toFixed(5)}, ${Number(coords.lon).toFixed(5)}` : "Sin punto todavía"}
+        </span>
+      </div>
+
+      {mapaAbierto && (
+        <MapaFijarPunto
+          titulo={nombre.trim() ? `Ubicación de ${nombre.trim()}` : "Ubicación de la localidad"}
+          inicial={coords ? { lat: coords.lat, lng: coords.lon } : null}
+          centro={COORD_DEFAULT}
+          onGuardar={(p) => {
+            setCoords({ lat: p.lat, lon: p.lng });
             setError("");
+            return null;
           }}
-          onMoverPin={(nuevasCoords) => {
-            setCoords(nuevasCoords);
-            setError("");
-          }}
-          onListo={() => setBuscandoCoords(false)}
+          onCerrar={() => setMapaAbierto(false)}
         />
-      ) : (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span className="tz-field-hint" style={{ fontStyle: "normal" }}>
-            {coords ? (
-              <>
-                <Crosshair size={12} style={{ verticalAlign: "-2px" }} /> {coords.lat.toFixed(5)}, {coords.lon.toFixed(5)}
-              </>
-            ) : (
-              "Sin coordenadas todavía"
-            )}
-          </span>
-          <button type="button" className="tz-camera-cancel tz-scanner-upload-btn" onClick={() => setBuscandoCoords(true)}>
-            <Crosshair size={13} /> Establecer Coordenadas
-          </button>
-        </div>
       )}
 
       {error && <p className="tz-error">{error}</p>}
 
-      {/* Fix de Layout: antes reusaba .tz-vis-edit-btn (30x30px fijo,
-         pensado para un ícono solo) con texto adentro — se veía
-         aplastado. .tz-vis-form-actions es flex-wrap + gap, cada botón
-         crece a su contenido real. */}
-      {!buscandoCoords && (
-        <div className="tz-vis-form-actions">
-          <button type="button" className="tz-scan-btn tz-payment-save" onClick={guardar} disabled={saving} aria-label="Guardar localidad">
-            {saving ? <Loader2 size={14} className="tz-spin" /> : <Check size={14} />} Guardar
-          </button>
-          <button type="button" className="tz-camera-cancel" onClick={onCancelar} disabled={saving} aria-label="Cancelar">
-            <X size={14} /> Cancelar
-          </button>
-        </div>
-      )}
+      <div className="tz-vis-form-actions">
+        <button type="button" className="tz-scan-btn tz-payment-save" onClick={guardar} disabled={saving} aria-label="Guardar localidad">
+          {saving ? <Loader2 size={14} className="tz-spin" /> : <Check size={14} />} Guardar
+        </button>
+        <button type="button" className="tz-camera-cancel" onClick={onCancelar} disabled={saving} aria-label="Cancelar">
+          <X size={14} /> Cancelar
+        </button>
+      </div>
     </div>
   );
 }
@@ -279,9 +160,8 @@ export default function AdminLocalidadesModal({
             <MapPin size={17} /> Localidades
           </h2>
           <p className="tz-stock-editor-sub">
-            Zonas de cobertura de la app — alimentan el dropdown de localidad del registro de conductores y el filtro/
-            buscador de la Home. Las coordenadas se fijan buscando la ciudad/distrito o arrastrando el pin, nunca a mano.
-            Arrastra del ícono ⠿ para cambiar el orden — el filtro del Pasajero se actualiza al instante.
+            Zonas de cobertura de la app: cada una abre su distrito en el registro de conductores y en el filtro del
+            pasajero. Escribe el nombre y fija el punto en el mapa. Arrastra del ícono ⠿ para cambiar el orden.
           </p>
 
           <div className="tz-vis-accordion">

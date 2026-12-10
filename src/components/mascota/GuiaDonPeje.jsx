@@ -140,7 +140,7 @@ const leerSonido = () => {
 // ¿Hay un modal o una escena (pantallazo) abierta? Don Peje se esconde al
 // costado para no estorbar. Su propio chat no cuenta.
 const SELECTOR_VENTANAS =
-  ".tz-modal-backdrop:not(.tz-dp-chat-fondo), .tz-fid-escena-fondo, .tz-neon-bienvenida-overlay, .tz-exito-overlay";
+  ".tz-modal-backdrop:not(.tz-dp-chat-fondo), .tz-fid-escena-fondo, .tz-neon-bienvenida-overlay, .tz-exito-overlay, .tz-fijar, .tz-ubi-fondo";
 function useHayVentana() {
   const [hay, setHay] = useState(false);
   useEffect(() => {
