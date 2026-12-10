@@ -558,17 +558,17 @@ export default function RecolectorPage() {
           <Receipt size={18} />
           Cerrar Caja
         </button>
-        <button className="tz-footer-btn tz-footer-btn-misventas" data-guia="reco-historial" onClick={() => setHistorialOpen(true)}>
+        <button className="tz-footer-btn tz-footer-btn-misventas tz-pie-ventas" data-guia="reco-historial" onClick={() => setHistorialOpen(true)}>
           <Receipt size={18} />
           Historial de Ventas
         </button>
-        <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => setAutorecargaOpen(true)}>
-          <Wallet size={18} />
-          Recargar
-        </button>
-        <button className="tz-footer-btn tz-footer-btn-misventas" data-guia="reco-dashboard" onClick={() => irA("/recolector/dashboard")}>
+        <button className="tz-footer-btn tz-footer-btn-misventas tz-pie-resultados" data-guia="reco-dashboard" onClick={() => irA("/recolector/dashboard")}>
           <BarChart3 size={18} />
           Dashboard
+        </button>
+        <button className="tz-footer-btn tz-footer-btn-stock tz-pie-admin" onClick={() => setAutorecargaOpen(true)}>
+          <Wallet size={18} />
+          Recargar
         </button>
         {/* Cerrar sesión: al final del pie. */}
         <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>

@@ -8995,6 +8995,35 @@ export default function Styles() {
         box-shadow: 0 0 20px rgba(43,232,255,0.4);
       }
       .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:active { transform: scale(0.98); }
+
+      /* ---- Pie de página por utilidad — MISMO bloque en Taxi-PE y Caja.
+         Rojo solo para cerrar la caja (primero) y cerrar sesión (último).
+         Cada grupo, un color; dentro del grupo, sólido y degradados:
+         ventas celeste, gastos naranja, inventario y catálogo amarillo,
+         resultados verde, clientes y difusión rosado, administración
+         violeta. (Las temáticas de Caja pintan todo con su estilo, salvo
+         cerrar sesión.) ---- */
+      .tz-footer-btn { transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s ease, filter 0.2s ease; }
+      .tz-footer-btn:hover { filter: brightness(1.08); }
+      .tz-footer-btn:active { transform: scale(0.95); }
+      .tz-footer-btn.tz-pie-ventas { background: #2be8ff; color: #03141a; border: none; box-shadow: 0 0 20px rgba(43,232,255,0.45); }
+      .tz-footer-btn.tz-pie-ventas.is-alt { background: linear-gradient(110deg, #2be8ff, #6aa8ff); }
+      .tz-footer-btn.tz-pie-ventas.is-alt2 { background: linear-gradient(110deg, #9af6ff, #2be8ff); }
+      .tz-footer-btn.tz-pie-gastos { background: #ff9a3d; color: #241200; border: none; box-shadow: 0 0 20px rgba(255,154,61,0.45); }
+      .tz-footer-btn.tz-pie-gastos.is-alt { background: linear-gradient(110deg, #ff9a3d, #ffc85a); }
+      .tz-footer-btn.tz-pie-inventario { background: #ffe066; color: #241b00; border: none; box-shadow: 0 0 20px rgba(255,224,102,0.45); }
+      .tz-footer-btn.tz-pie-inventario.is-alt { background: linear-gradient(110deg, #ffe066, #d7ff3b); }
+      .tz-footer-btn.tz-pie-inventario.is-alt2 { background: linear-gradient(110deg, #ffc85a, #ffe066); }
+      .tz-footer-btn.tz-pie-resultados { background: linear-gradient(110deg, #39ffb0, #2be8ff); color: #03161a; border: none; box-shadow: 0 0 20px rgba(57,255,176,0.45); }
+      .tz-footer-btn.tz-pie-resultados.is-alt { background: #39ffb0; }
+      .tz-footer-btn.tz-pie-clientes { background: #ff7ac6; color: #2b0018; border: none; box-shadow: 0 0 20px rgba(255,122,198,0.45); }
+      .tz-footer-btn.tz-pie-clientes.is-alt { background: linear-gradient(110deg, #ff7ac6, #ffb3dd); }
+      .tz-footer-btn.tz-pie-clientes.is-alt2 { background: linear-gradient(110deg, #ff7ac6, #c98bff); }
+      .tz-footer-btn.tz-pie-clientes.is-alt3 { background: linear-gradient(110deg, #ff7ac6, #ffe066); }
+      .tz-footer-btn.tz-pie-admin { background: #b98cff; color: #1a0b33; border: none; box-shadow: 0 0 20px rgba(185,140,255,0.45); }
+      .tz-footer-btn.tz-pie-admin.is-alt { background: linear-gradient(110deg, #b98cff, #8f7bff); }
+      .tz-footer-btn.tz-pie-admin.is-alt2 { background: linear-gradient(110deg, #c98bff, #ff7ac6); }
+      .tz-footer-btn.tz-pie-admin.tz-footer-btn-bloqueado { box-shadow: none; }
     `}</style>
   );
 }

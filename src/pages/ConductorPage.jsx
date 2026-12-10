@@ -959,19 +959,19 @@ export default function ConductorPage() {
           <button className="tz-footer-btn tz-footer-btn-cierre" onClick={() => setModalTurno("cerrar")}>
             <Receipt size={14} /> Cerrar turno
           </button>
-          <button className="tz-footer-btn tz-footer-btn-misventas" onClick={() => setModalTurno("historial")}>
+          <button className="tz-footer-btn tz-footer-btn-misventas tz-pie-ventas" onClick={() => setModalTurno("historial")}>
             <History size={14} /> Historial
+          </button>
+          <button className="tz-footer-btn tz-footer-btn-localidades tz-pie-resultados is-alt" onClick={() => setModalTurno("meta")}>
+            <Target size={14} /> Meta del día
           </button>
           {/* Fase 11: "Estadísticas" pasó a ser su dashboard (las de siempre
               siguen gratis adentro). */}
-          <button className="tz-footer-btn tz-footer-btn-stock" onClick={() => irA("/conductor/dashboard")}>
+          <button className="tz-footer-btn tz-footer-btn-stock tz-pie-resultados" onClick={() => irA("/conductor/dashboard")}>
             <BarChart3 size={14} /> Dashboard
           </button>
-          <button className="tz-footer-btn tz-footer-btn-catalogo" onClick={() => setModalTurno("recargar")}>
+          <button className="tz-footer-btn tz-footer-btn-catalogo tz-pie-admin" onClick={() => setModalTurno("recargar")}>
             <Wallet size={14} /> Recargar
-          </button>
-          <button className="tz-footer-btn tz-footer-btn-localidades" onClick={() => setModalTurno("meta")}>
-            <Target size={14} /> Meta del día
           </button>
           {/* Cerrar sesión: en el pie (conductor y repartidor). */}
           <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>
