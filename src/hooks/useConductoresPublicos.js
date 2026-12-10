@@ -13,6 +13,11 @@ import { ESTADO_CONDUCTOR_ACTIVO, ESTADO_CONDUCTOR_OCUPADO } from "../lib/taxiEn
 //   3) select() explícito SIN `creditos` ni `vencimiento_suscripcion`
 //      — privacidad real, esos campos ni siquiera llegan al navegador,
 //      no es solo "no mostrarlos" en la tarjeta.
+const COLS_PUBLICOS =
+  "id, nombre, placa, foto_url, foto_portada_url, descripcion, estado, categoria_id, localidad, ubigeo, nivel_servicio, subgrupo_id, asientos_totales, asientos_ocupados, ultima_actualizacion, ultima_lat, ultima_lng, aprobado";
+const leerPublicos = (cols) =>
+  supabase.from("conductores_publicos").select(cols).in("estado", [ESTADO_CONDUCTOR_ACTIVO, ESTADO_CONDUCTOR_OCUPADO]);
+
 export function useConductoresPublicos() {
   const [conductores, setConductores] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -31,12 +36,10 @@ export function useConductoresPublicos() {
     const [conductoresRes, categoriasRes] = await Promise.all([
       // Vista pública (migración 20261104110000): solo lo del directorio,
       // sin teléfono ni saldo, y la ubicación solo si es reciente.
-      supabase
-        .from("conductores_publicos")
-        .select(
-          "id, nombre, placa, foto_url, foto_portada_url, descripcion, estado, categoria_id, localidad, ubigeo, nivel_servicio, subgrupo_id, asientos_totales, asientos_ocupados, ultima_actualizacion, ultima_lat, ultima_lng, aprobado"
-        )
-        .in("estado", [ESTADO_CONDUCTOR_ACTIVO, ESTADO_CONDUCTOR_OCUPADO]),
+      // `zonas` (20270102100000): zonas de trabajo en las que sale.
+      leerPublicos(`${COLS_PUBLICOS}, zonas`).then((r) =>
+        r.error && /zonas/.test(r.error.message || "") ? leerPublicos(COLS_PUBLICOS) : r
+      ),
       supabase.from("categorias").select("id, nombre, orden, icono_url").order("orden", { ascending: true }),
     ]);
 

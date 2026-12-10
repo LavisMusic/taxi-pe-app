@@ -10,6 +10,7 @@ import CampoUsuario, { useCampoUsuario } from "./CampoUsuario";
 import { guardarNombreUsuario } from "../lib/nombreUsuario";
 import { useCategoriasPublicas } from "../hooks/useCategoriasPublicas";
 import { useLocalidades, localidadDeUbigeo } from "../hooks/useLocalidades";
+import { useUbigeosConCuentas } from "../hooks/useUbigeosConCuentas";
 import SelectorUbigeo from "./SelectorUbigeo";
 import { nombreUbigeo, useUbigeo } from "../lib/ubigeo";
 import { esEdadValida, SEXOS, NIVELES_SERVICIO, NIVEL_SERVICIO_ECONOMICO } from "../lib/taxiEnums";
@@ -41,6 +42,8 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
   const { verificarCuenta, loading } = useConductorTemporal();
   const { categorias, subgrupos } = useCategoriasPublicas();
   const { localidades } = useLocalidades();
+  // Solo distritos con cuentas o con una localidad creada por el admin.
+  const ubigeosConCuentas = useUbigeosConCuentas();
   const [edad, setEdad] = useState("");
   const [sexo, setSexo] = useState("");
   const [dni, setDni] = useState("");
@@ -207,6 +210,7 @@ export default function VerificarConductorForm({ usuario, conductor = null, onVe
               valor={ubigeo}
               onCambiar={setUbigeo}
               exigirDistrito
+              disponibles={ubigeosConCuentas ?? []}
               client={supabase}
               placeholder="Departamento › Provincia › Distrito"
               ariaLabel="Distrito"

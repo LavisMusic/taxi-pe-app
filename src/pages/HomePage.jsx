@@ -26,6 +26,7 @@ import { reverseGeocode } from "../lib/reverseGeocode";
 import { distanciaMetros } from "../lib/haversine";
 import Styles from "../components/Styles";
 import SelectorUbigeo from "../components/SelectorUbigeo";
+import { useUbigeosConCuentas, zonasDe } from "../hooks/useUbigeosConCuentas";
 import { centroUbigeo, nombreUbigeo, ubigeoDePunto, useUbigeo } from "../lib/ubigeo";
 import ConductorPublicCard from "../components/ConductorPublicCard";
 import PasajeroAuthForm from "../components/PasajeroAuthForm";
@@ -131,25 +132,17 @@ export default function HomePage() {
   }, [ubigeoFiltro]);
   const indUbigeo = useUbigeo();
   // Lugares con cuentas (solo esos se ven en el filtro).
-  const [ubigeosConCuentas, setUbigeosConCuentas] = useState(null);
-  useEffect(() => {
-    let vivo = true;
-    supabase.rpc("taxi_ubigeos_con_cuentas").then(({ data }) => {
-      if (vivo && Array.isArray(data)) setUbigeosConCuentas(data.map((f) => f.ubigeo).filter(Boolean));
-    });
-    return () => {
-      vivo = false;
-    };
-  }, []);
+  const ubigeosConCuentas = useUbigeosConCuentas();
   // El nombre del lugar elegido (Don Peje, buscador del radar).
   const localidad = ubigeoFiltro ? nombreUbigeo(indUbigeo, ubigeoFiltro) || ubigeoFiltro : "";
-  const enFiltro = (c) => !ubigeoFiltro || String(c.ubigeo || "").startsWith(ubigeoFiltro);
+  // Un conductor entra si alguna de sus zonas de trabajo cae en el lugar.
+  const enFiltro = (c) => !ubigeoFiltro || zonasDe(c).some((z) => z.startsWith(ubigeoFiltro));
   // Si la lista de la base aún no llegó (o falla), los distritos de los
   // conductores y localidades que ya están cargados.
   const disponiblesFiltro = useMemo(
     () =>
       ubigeosConCuentas ??
-      [...new Set([...conductores.map((c) => c.ubigeo), ...localidades.map((l) => l.ubigeo)].filter(Boolean))],
+      [...new Set([...conductores.flatMap(zonasDe), ...localidades.map((l) => l.ubigeo)].filter(Boolean))],
     [ubigeosConCuentas, conductores, localidades]
   );
 

@@ -4,6 +4,7 @@ import { UserPlus } from "lucide-react";
 import { useTaxiAuth } from "../../contexts/TaxiAuthContext";
 import { useConductorTemporal } from "../../hooks/useConductorTemporal";
 import { useLocalidades, localidadDeUbigeo } from "../../hooks/useLocalidades";
+import { useUbigeosConCuentas } from "../../hooks/useUbigeosConCuentas";
 import SelectorUbigeo from "../SelectorUbigeo";
 import { nombreUbigeo, useUbigeo } from "../../lib/ubigeo";
 import { supabase } from "../../supabaseClient";
@@ -44,6 +45,8 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
   const [existente, setExistente] = useState(null);
   const esRecolector = rol === "recolector";
   const { localidades } = useLocalidades();
+  // Solo distritos con cuentas o con una localidad creada por el admin.
+  const ubigeosConCuentas = useUbigeosConCuentas();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -143,6 +146,7 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
             valor={ubigeo}
             onCambiar={setUbigeo}
             exigirDistrito
+            disponibles={ubigeosConCuentas ?? []}
             client={supabase}
             placeholder="Departamento › Provincia › Distrito"
             ariaLabel="Distrito"

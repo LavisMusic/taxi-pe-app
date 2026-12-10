@@ -8655,6 +8655,35 @@ export default function Styles() {
       .tz-config-seccion:nth-of-type(3) { animation-delay: 0.16s; }
       .tz-config-seccion h3 { margin: 0 0 4px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
       .tz-config-nota { margin: 0 0 8px; font-size: 12px; color: var(--text-dim); }
+      /* Zonas de trabajo del conductor (SeccionZonasTrabajo.jsx). */
+      .tz-zonas-lista { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .tz-zona {
+        display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 12px;
+        border: 1px solid rgba(255,255,255,0.1); background: rgba(10,7,22,0.45);
+        animation: tz-zona-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+        animation-delay: calc(var(--i, 0) * 0.05s);
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      }
+      .tz-zona.is-visible { border-color: rgba(57,255,176,0.45); box-shadow: 0 0 14px rgba(57,255,176,0.16); }
+      @keyframes tz-zona-entra { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }
+      .tz-zona-nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 700; font-size: 13px; color: var(--text); }
+      .tz-zona-nombre small { font-weight: 600; font-size: 11px; color: var(--text-dim); }
+      .tz-zona.is-visible .tz-zona-nombre small { color: #39ffb0; }
+      .tz-zona-estrella, .tz-zona-quitar {
+        flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.14); background: transparent; color: var(--text-dim); cursor: pointer;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease;
+      }
+      .tz-zona-estrella:active, .tz-zona-quitar:active { transform: scale(0.88); }
+      .tz-zona-estrella.is-activa { color: #ffd23d; border-color: rgba(255,210,61,0.6); box-shadow: 0 0 12px rgba(255,210,61,0.3); }
+      .tz-zona-estrella.is-activa svg { fill: currentColor; }
+      .tz-zona-quitar:hover { color: var(--pink); border-color: rgba(255,62,165,0.5); }
+      .tz-zonas-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--text); }
+      .tz-zonas-switch span { display: flex; flex-direction: column; }
+      .tz-zonas-switch small { font-weight: 600; font-size: 11px; color: var(--text-dim); }
+      .tz-zonas-switch.is-bloqueado .tz-toggle { opacity: 0.45; }
+      .tz-zonas-ok { margin: 8px 0 0; color: #39ffb0; font-weight: 700; font-size: 13px; }
+      .tz-zonas-guardar { margin-top: 10px; animation: tz-zona-entra 0.45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-config-modal .tz-chatfijo-avisos-fila { justify-content: flex-start; }
       .tz-avisos-dispositivo.is-config { align-items: flex-start; margin-top: 4px; }
       .tz-avisos-dispositivo.is-config p { text-align: left; }

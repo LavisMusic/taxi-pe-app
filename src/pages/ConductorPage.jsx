@@ -71,6 +71,7 @@ import { BotonConfiguracion } from "../components/ConfiguracionesModal";
 import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 import { normalizar } from "../lib/donPejeTaxi";
 import SeccionMascota from "../components/mascota/SeccionMascota";
+import SeccionZonasTrabajo from "../components/conductor/SeccionZonasTrabajo";
 import TextoMaquina from "../components/TextoMaquina";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
@@ -554,6 +555,7 @@ export default function ConductorPage() {
           <div className="tz-header-side tz-header-side-left">
             <BotonSoporte />
             <BotonConfiguracion usuarioId={usuario?.id}>
+              <SeccionZonasTrabajo />
               <SeccionMascota />
             </BotonConfiguracion>
           </div>

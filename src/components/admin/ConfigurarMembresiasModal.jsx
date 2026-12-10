@@ -30,6 +30,10 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
   const [dashboard, setDashboard] = useState(() => limpiarDashboard(initial?.dashboard));
   // Don Peje (IA, 20261227100000): tokens al mes y nivel de respuesta.
   const [ia, setIa] = useState({ tokens: Number(initial?.donpeje_tokens || 0), nivel: initial?.donpeje_nivel || "breve" });
+  // Zonas de trabajo (20270102100000): cuántos distritos guarda el
+  // conductor y si sale en varios a la vez.
+  const [zonasMax, setZonasMax] = useState(String(initial?.zonas_max ?? 2));
+  const [zonasVarias, setZonasVarias] = useState(!!initial?.zonas_varias);
   const [error, setError] = useState("");
 
   const handleGuardar = () => {
@@ -55,6 +59,11 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
       setError("Ingresa cuántos conductores puede atender en su periodo.");
       return;
     }
+    const zMax = Number(zonasMax);
+    if (!conCupo && (!Number.isInteger(zMax) || zMax < 1 || zMax > 10)) {
+      setError("Las zonas de trabajo van de 1 a 10.");
+      return;
+    }
     setError("");
     onGuardar({
       tipo_item: TIPO_ITEM_MEMBRESIA,
@@ -69,6 +78,10 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
       ...(conCupo ? { cupo_conductores: Number(cupo) } : {}),
       // Solo si la base ya tiene la columna (vino al leer) o se encendió.
       ...(!conCupo && (initial?.destaca !== undefined || destaca) ? { destaca } : {}),
+      // Solo si la base ya tiene las columnas (vinieron al leer) o se cambió algo.
+      ...(!conCupo && (initial?.zonas_max !== undefined || zMax !== 2 || zonasVarias)
+        ? { zonas_max: zMax, zonas_varias: zonasVarias }
+        : {}),
       ...(initial?.dashboard !== undefined || dashboard.activo ? { dashboard } : {}),
       // Solo si la base ya tiene las columnas (vinieron al leer) o se puso algo.
       ...(initial?.donpeje_tokens !== undefined || ia.tokens > 0 || ia.nivel !== "breve"
@@ -130,6 +143,30 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
           <span style={{ fontSize: 13, color: destaca ? "var(--yellow)" : "var(--text-dim)" }}>
             {destaca ? "★ Destacado: sus conductores salen en Destacados de tu panel" : "No destacado"}
           </span>
+        </div>
+      )}
+
+      {!conCupo && (
+        <div className="tz-membresia-zonas">
+          <label className="tz-field-label">Zonas de trabajo del conductor</label>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={10}
+            className="tz-text-input"
+            value={zonasMax}
+            onChange={(e) => setZonasMax(e.target.value)}
+          />
+          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "8px 0 4px" }}>
+            <label className="tz-toggle">
+              <input type="checkbox" checked={zonasVarias} onChange={(e) => setZonasVarias(e.target.checked)} aria-label="Varias zonas a la vez" />
+              <span className="tz-toggle-slider" />
+            </label>
+            <span style={{ fontSize: 13, color: zonasVarias ? "var(--green)" : "var(--text-dim)" }}>
+              {zonasVarias ? "Puede aparecer en varias zonas a la vez" : "Aparece en una zona a la vez"}
+            </span>
+          </div>
         </div>
       )}
 
@@ -218,6 +255,9 @@ function PaqueteRow({ paquete, onActualizar, onEliminar, conCupo = false }) {
           {`${paquete.dias_membresia} días`}
           {conCupo && paquete.cupo_conductores ? ` · ${paquete.cupo_conductores} conductores` : ""}
           {!conCupo && paquete.destaca ? " · ★ destacado" : ""}
+          {!conCupo && paquete.zonas_max != null
+            ? ` · ${paquete.zonas_max} ${paquete.zonas_max === 1 ? "zona" : "zonas"}${paquete.zonas_varias ? " a la vez" : ""}`
+            : ""}
           {paquete.dashboard ? ` · ${resumenDashboard(paquete.dashboard, conCupo ? MODULOS_RECOLECTOR : MODULOS_CONDUCTOR, false)}` : ""}
           {Number(paquete.donpeje_tokens || 0) > 0 ? ` · Don Peje ${textoTokensIA(paquete.donpeje_tokens, paquete.donpeje_nivel)}` : ""}
         </span>
