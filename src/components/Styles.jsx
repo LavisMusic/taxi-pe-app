@@ -8938,6 +8938,63 @@ export default function Styles() {
         color: #05030c;
         box-shadow: 0 2px 6px rgba(0,0,0,0.4);
       }
+
+      /* ---- Cabecera del pasajero, el conductor y el recolector: IGUAL a
+         la del cliente de Caja Tonazo (alto, logo, texto, botones). Los
+         admins no la usan. Caja arma su cabecera por flujo; acá las zonas
+         siguen fijas (absolute) pero con sus mismas medidas: el logo
+         arriba con el mismo relleno, el alto de la fila = logo + texto
+         de Caja, los botones pegados a los bordes con 6 px entre ellos. */
+      .tz-header.tz-header-cliente { padding: 40px 14px 22px; }
+      .tz-header-cliente .tz-header-row { min-height: 126px; }
+      .tz-header-cliente .tz-header-center { top: 0; transform: translateX(-50%); }
+      .tz-header-cliente .tz-header-side { gap: 6px; }
+      .tz-header-cliente .tz-header-side-left { left: 0; }
+      .tz-header-cliente .tz-header-side-right { right: 0; }
+      .tz-header-cliente .tz-subtitle-usuario { --tz-sub-ajuste: 5px; }
+      @media (min-width: 768px) {
+        .tz-header.tz-header-cliente { padding: 24px 20px; }
+        .tz-header-cliente .tz-header-row { min-height: 141px; }
+        .tz-header-cliente .tz-subtitle-usuario { --tz-sub-ajuste: 2px; }
+      }
+      @media (min-width: 1024px) {
+        .tz-header.tz-header-cliente { padding: 26px 16px; }
+        .tz-header-cliente .tz-header-row { min-height: 157px; }
+        .tz-header-cliente .tz-subtitle-usuario { --tz-sub-ajuste: 3px; }
+      }
+      /* La franja con brillo bajo la línea, como la barra de filtros de
+         Caja: el mismo degradado, sin brillo extra arriba, y se desvanece
+         en sus últimos 34 px. */
+      .tz-banda-filtros::before {
+        box-shadow: none;
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+      }
+      .tz-localidad-filtro-wrap { max-width: none; }
+      @media (min-width: 768px) {
+        .tz-localidad-filtro-wrap { max-width: 260px; }
+      }
+
+      /* Input de ubicación de los filtros (Departamento › Provincia ›
+         Distrito): IGUAL en Taxi-PE y Caja — alto 44, esquinas 12, borde
+         cian con brillo suave; 260 px desde tableta, ancho completo en
+         celular. */
+      .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger {
+        min-height: 44px;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+        background: #140d28;
+        border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 0 14px rgba(43,232,255,0.18);
+        font-size: 15px;
+        transition: border-color 0.25s ease, box-shadow 0.3s ease, transform 0.35s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:hover {
+        border-color: var(--cyan);
+        box-shadow: 0 0 20px rgba(43,232,255,0.4);
+      }
+      .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:active { transform: scale(0.98); }
     `}</style>
   );
 }

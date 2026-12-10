@@ -549,7 +549,7 @@ export default function ConductorPage() {
           onTerminar={() => setExitoEntrega(false)}
         />
       )}
-      <header className="tz-header">
+      <header className="tz-header tz-header-cliente">
         <div className="tz-header-row">
           {/* Izquierda: Soporte y, debajo, Configuraciones y permisos. */}
           <div className="tz-header-side tz-header-side-left">

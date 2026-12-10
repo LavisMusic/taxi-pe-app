@@ -610,7 +610,7 @@ export default function HomePage() {
           onTerminar={marcarBienvenidaVista}
         />
       )}
-      <header className="tz-header">
+      <header className="tz-header tz-header-cliente">
         <div className="tz-header-row">
           <div className="tz-header-side tz-header-side-left">
             {/* Con sesión de pasajero: Soporte y, debajo, Configuraciones y
