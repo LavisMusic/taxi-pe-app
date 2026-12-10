@@ -47,8 +47,8 @@ function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
     // Círculo del vehículo a 48x48 (w-12 h-12) — más grande que el pin
     // genérico de 26px que sigue usando MapaViaje.jsx (ese vive en un
     // mapa mucho más chico, 48px ahí se comería medio panel).
-    iconSize: [176, 48],
-    iconAnchor: [24, 24],
+    iconSize: [166, 38],
+    iconAnchor: [19, 19],
   });
 }
 
@@ -184,6 +184,22 @@ export default function RadarGlobal({
   const [geocodificando, setGeocodificando] = useState(false);
   const [errorManual, setErrorManual] = useState("");
   const debounceGeocodeRef = useRef(null);
+  // Tocar un vehículo sin haber confirmado: el radar NO se cierra; el
+  // aviso sale dentro del mapa y el botón de confirmar vibra.
+  const [avisoConfirmar, setAvisoConfirmar] = useState(0);
+  const timerAvisoRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerAvisoRef.current), []);
+  const tocarVehiculo = (c) => {
+    if (destino) return onSeleccionarConductor?.(c);
+    setAvisoConfirmar((n) => n + 1);
+    try {
+      navigator.vibrate?.([60, 40, 60]);
+    } catch {
+      /* sin vibración en este equipo */
+    }
+    clearTimeout(timerAvisoRef.current);
+    timerAvisoRef.current = setTimeout(() => setAvisoConfirmar(0), 3200);
+  };
 
   useEffect(() => {
     if (modoManual) setCentroManual(centro);
@@ -372,7 +388,7 @@ export default function RadarGlobal({
                 MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
                 categorias.find((cat) => cat.id === c.categoria_id)?.icono_url
               )}
-              eventHandlers={{ click: () => onSeleccionarConductor?.(c) }}
+              eventHandlers={{ click: () => tocarVehiculo(c) }}
             />
           ))}
         </MapContainer>
@@ -386,8 +402,9 @@ export default function RadarGlobal({
               🚩
             </span>
             <button
+              key={`confirmar-${avisoConfirmar}`}
               type="button"
-              className="tz-radar-confirmar-btn"
+              className={`tz-radar-confirmar-btn${avisoConfirmar ? " is-vibra" : ""}`}
               onClick={confirmarUbicacionManual}
               disabled={geocodificando}
             >
@@ -399,7 +416,13 @@ export default function RadarGlobal({
                 "📍 Confirmar Ubicación"
               )}
             </button>
-            {errorManual && <p className="tz-radar-manual-error">{errorManual}</p>}
+            {avisoConfirmar > 0 ? (
+              <p key={`aviso-${avisoConfirmar}`} className="tz-radar-aviso-confirmar" role="alert">
+                📍 Primero confirma tu ubicación de destino para pedir el taxi.
+              </p>
+            ) : (
+              errorManual && <p className="tz-radar-manual-error">{errorManual}</p>
+            )}
           </>
         )}
 

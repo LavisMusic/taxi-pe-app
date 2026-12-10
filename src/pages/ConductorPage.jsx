@@ -29,6 +29,7 @@ import { useGpsBroadcaster } from "../hooks/useGpsBroadcaster";
 import { avisarRepartoDisponible } from "../hooks/useRadarPublico";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { usePaquetes } from "../hooks/usePaquetes";
+import { membresiasMayores } from "../lib/mejoraMembresia";
 import { useBienvenidaNeon } from "../hooks/useBienvenidaNeon";
 import { useMembresiaActivadaNeon } from "../hooks/useMembresiaActivadaNeon";
 import {
@@ -312,6 +313,16 @@ export default function ConductorPage() {
     irA(ubicacion.pathname, { replace: true, state: null });
     setModalTurno("recargar");
   }, [ubicacion.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // «Mejorar» en Zonas de trabajo: sugiere la membresía más barata que dé
+  // más zonas que la actual (si ninguna da más, la más barata de las mayores).
+  const mejorarPorZonas = (maxActual) => {
+    const mayores = membresiasMayores(paquetesMembresia, conductor?.membresia_paquete_id).sort(
+      (a, b) => Number(a.precio || 0) - Number(b.precio || 0)
+    );
+    const sugerida = mayores.find((p) => Number(p.zonas_max ?? 2) > maxActual) || mayores[0] || null;
+    setMejoraMembresia({ paqueteId: sugerida?.id || null, motivo: "Más zonas de trabajo" });
+    setModalTurno("recargar");
+  };
   // "Mejorar membresía" desde el chat de Don Peje (más tokens de IA).
   useEffect(() => {
     const f = () => {
@@ -555,8 +566,17 @@ export default function ConductorPage() {
           <div className="tz-header-side tz-header-side-left">
             <BotonSoporte />
             <BotonConfiguracion usuarioId={usuario?.id}>
-              <SeccionZonasTrabajo />
-              <SeccionMascota />
+              {({ cerrar }) => (
+                <>
+                  <SeccionZonasTrabajo
+                    onMejorar={(max) => {
+                      cerrar();
+                      mejorarPorZonas(max);
+                    }}
+                  />
+                  <SeccionMascota />
+                </>
+              )}
             </BotonConfiguracion>
           </div>
           <div className="tz-header-center">

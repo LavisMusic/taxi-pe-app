@@ -330,8 +330,8 @@ function ponerEstilosRuta() {
          se veía un cuadrado; se funden suave en la luz, sin bordes duros. */
       .tz-luz .tz-radar-marker-vehiculo, .tz-luz .tz-radar-marker-vehiculo-img {
         background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
-      .tz-luz .tz-radar-marker-vehiculo { font-size: 36px !important; }
-      .tz-luz .tz-radar-marker-vehiculo-img { width: 50px !important; height: 50px !important; object-fit: contain !important; }
+      .tz-luz .tz-radar-marker-vehiculo { font-size: 26px !important; }
+      .tz-luz .tz-radar-marker-vehiculo-img { width: 40px !important; height: 40px !important; object-fit: contain !important; }
       /* Íconos de vehículo: la imagen tal cual la subió el admin (PNG con
          transparencia), con la luz detrás. */
       .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }

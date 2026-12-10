@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MapPinned, X, Check, Loader2, Star } from "lucide-react";
+import { MapPinned, X, Check, Loader2, Star, Rocket } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import SelectorUbigeo from "../SelectorUbigeo";
 import { useUbigeosConCuentas } from "../../hooks/useUbigeosConCuentas";
@@ -10,7 +10,9 @@ import { etiquetaUbigeo, nombreUbigeo, useUbigeo } from "../../lib/ubigeo";
 // 20270102100000). Su membresía dice cuántos distritos puede guardar y si
 // puede salir en varios a la vez; si no, sale solo en la zona activa.
 // Solo se ofrecen distritos con cuentas (o localidades del admin).
-export default function SeccionZonasTrabajo() {
+// `onMejorar(max)`: abre «Mejorar membresía» (ConductorPage) con una que
+// dé más zonas.
+export default function SeccionZonasTrabajo({ onMejorar = null }) {
   const ind = useUbigeo();
   const { localidades } = useLocalidades();
   const ubigeosConCuentas = useUbigeosConCuentas();
@@ -134,7 +136,14 @@ export default function SeccionZonasTrabajo() {
       </ul>
 
       {lleno ? (
-        <p className="tz-config-nota">Llegaste al tope de tu membresía.</p>
+        <div className="tz-zonas-tope">
+          <p className="tz-config-nota">Llegaste al tope de tu membresía.</p>
+          {onMejorar && (
+            <button type="button" className="tz-zonas-mejorar" onClick={() => onMejorar(plan.max)}>
+              <Rocket size={14} /> Mejorar
+            </button>
+          )}
+        </div>
       ) : (
         <SelectorUbigeo
           valor=""
