@@ -9,7 +9,8 @@ import { supabase } from "../supabaseClient";
 import { useBuscadorGoogle } from "../hooks/useBuscadorGoogle";
 import { useDestinosPasajero } from "../hooks/useDestinosPasajero";
 import "leaflet/dist/leaflet.css";
-import { X, Loader2, MapPin, LocateFixed, Plus, Minus, History, ChevronDown } from "lucide-react";
+import { X, Loader2, MapPin, LocateFixed, Plus, Minus, History, ChevronDown, Users } from "lucide-react";
+import TarjetasConductoresRadar from "./TarjetasConductoresRadar";
 import { useRadarPublico } from "../hooks/useRadarPublico";
 import { useBuscadorDireccion } from "../hooks/useBuscadorDireccion";
 import { coordsDeLocalidad } from "../hooks/useLocalidades";
@@ -304,6 +305,11 @@ export default function RadarGlobal({
 
   // «Usar mi ubicación»: vuelve a pedir el GPS y centra el mapa ahí.
   const [ubicandome, setUbicandome] = useState(false);
+  // Dónde está el pasajero (GPS), para la distancia en las tarjetas.
+  const [miPos, setMiPos] = useState(null);
+  // Tarjetas de conductores (como las de los repartidores en la Caja).
+  const [verTarjetas, setVerTarjetas] = useState(false);
+  const [vistoId, setVistoId] = useState(null);
   const [avisoGps, setAvisoGps] = useState("");
   const usarMiUbicacion = () => {
     if (!navigator.geolocation) {
@@ -315,6 +321,7 @@ export default function RadarGlobal({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCentro([pos.coords.latitude, pos.coords.longitude]);
+        setMiPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setUbicandome(false);
       },
       () => {
@@ -392,6 +399,7 @@ export default function RadarGlobal({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCentro([pos.coords.latitude, pos.coords.longitude]);
+        setMiPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setResolviendoGps(false);
       },
       () => {
@@ -437,10 +445,25 @@ export default function RadarGlobal({
     [conductores, posiciones, localidadFiltro, filtroConductor]
   );
 
+  // La tarjeta elegida enfoca su vehículo: los demás se esconden del mapa y,
+  // con el destino ya confirmado, el mapa va hasta él (sin destino, mover el
+  // mapa cambiaría el punto del pin, así que solo se esconden los demás).
+  useEffect(() => {
+    if (vistoId && !vehiculosEnRadar.some((c) => c.id === vistoId)) setVistoId(null);
+  }, [vehiculosEnRadar, vistoId]);
+  const verConductor = (c) => {
+    setVistoId(c ? c.id : null);
+    const p = c && posiciones[c.id];
+    if (!p || !destino) return;
+    if (mapaG.current) mapaG.current.panTo({ lat: p.lat, lng: p.lng });
+    else setCentro([p.lat, p.lng]);
+  };
+  const vehiculosEnMapa = vistoId ? vehiculosEnRadar.filter((c) => c.id === vistoId) : vehiculosEnRadar;
+
   const marcadoresGoogle = conGoogle
     ? [
         ...(destino ? [marcadorGoogle("destino", { lat: destino.lat, lng: destino.lon }, SPEC_DESTINO, "#ffd23d", false, 1)] : []),
-        ...vehiculosEnRadar.map((c) => {
+        ...vehiculosEnMapa.map((c) => {
           const spec = specVehiculo(
             c,
             MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
@@ -631,7 +654,7 @@ export default function RadarGlobal({
             {/* Migración Mapbox (Fase 1): estilo 'dark-v11'. */}
             <TileLayer attribution={MAPBOX_ATTRIBUTION} url={MAPBOX_TILE_URL} />
             {destino && <Marker position={[destino.lat, destino.lon]} icon={ICONO_DESTINO} />}
-            {vehiculosEnRadar.map((c) => (
+            {vehiculosEnMapa.map((c) => (
               <Marker
                 key={c.id}
                 position={[posiciones[c.id].lat, posiciones[c.id].lng]}
@@ -644,6 +667,36 @@ export default function RadarGlobal({
               />
             ))}
           </MapContainer>
+        )}
+
+        {!resolviendoGps && (
+          <button
+            type="button"
+            className={`tz-radar-ver-conductores${verTarjetas ? " is-on" : ""}`}
+            onClick={() => {
+              setVerTarjetas((v) => !v);
+              setVistoId(null);
+            }}
+            aria-pressed={verTarjetas}
+            aria-label={verTarjetas ? "Ocultar conductores" : "Ver conductores disponibles"}
+            title={verTarjetas ? "Ocultar conductores" : "Ver conductores disponibles"}
+          >
+            {verTarjetas ? <X size={18} /> : <Users size={18} />}
+            {!verTarjetas && <b className="tz-radar-ver-conductores-n">{vehiculosEnRadar.length}</b>}
+          </button>
+        )}
+        {verTarjetas && !resolviendoGps && (
+          <div className={`tz-rutas-cards tz-radar-cards${modoManual ? " con-buscador" : ""}`} role="list" aria-label="Conductores disponibles">
+            <TarjetasConductoresRadar
+              conductores={vehiculosEnRadar}
+              posiciones={posiciones}
+              categorias={categorias}
+              miPos={miPos}
+              visto={vistoId}
+              onVer={verConductor}
+              onPedir={tocarVehiculo}
+            />
+          </div>
         )}
 
         <button

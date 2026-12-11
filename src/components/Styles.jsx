@@ -3586,6 +3586,56 @@ export default function Styles() {
         animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) both;
         transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease;
       }
+      /* Conductores disponibles (RadarGlobal + TarjetasConductoresRadar):
+         botón redondo bajo la X y tarjetas como las de los repartidores
+         en el mapa de la Caja. */
+      .tz-radar-ver-conductores { position: absolute; right: 16px; top: calc(68px + env(safe-area-inset-top, 0px)); z-index: 23;
+        width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        border: 1px solid rgba(57,255,176,0.7); background: rgba(10,7,22,0.92); color: #39ffb0;
+        box-shadow: 0 0 16px rgba(57,255,176,0.4), 0 6px 18px rgba(0,0,0,0.5);
+        animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) both;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease, background .25s ease, color .25s ease; }
+      .tz-radar-ver-conductores:hover { transform: scale(1.08); }
+      .tz-radar-ver-conductores:active { transform: scale(0.9); }
+      .tz-radar-ver-conductores.is-on { color: #05080f; background: #39ffb0; box-shadow: 0 0 22px rgba(57,255,176,0.75); }
+      .tz-radar-ver-conductores-n { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+        border-radius: 999px; display: grid; place-items: center; font-size: 10.5px; font-weight: 900; color: #05080f; background: #39ffb0;
+        box-shadow: 0 0 10px rgba(57,255,176,0.8); animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-radar-full .tz-rutas-cards.tz-radar-cards { z-index: 19; top: calc(40px + env(safe-area-inset-top, 0px));
+        max-height: calc(100% - 190px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+      .tz-radar-full .tz-rutas-cards.tz-radar-cards.con-buscador { top: calc(96px + env(safe-area-inset-top, 0px));
+        max-height: calc(100% - 246px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+      @media (max-width: 640px) { .tz-radar-full .tz-rutas-cards.tz-radar-cards { width: min(326px, calc(100vw - 40px)); } }
+      .tz-radar-card-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+      .tz-radar-card-chip { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: var(--c);
+        background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+      .tz-radar-card-chip.is-libre { --c: #39ffb0; }
+      .tz-radar-card-chip.is-carrera { --c: #ffb13d; }
+      /* Tarjetas de conductores/repartidores en el mapa (mismo diseño que en la Caja). */
+      .tz-rep-card { cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+      .tz-rep-card-cab { display: flex; align-items: center; gap: 10px; }
+      .tz-rep-card .tz-dlv-rep-foto { border-color: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+      .tz-rep-card-info { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 1px; }
+      .tz-rep-card-nombre { font-size: 14px; font-weight: 800; color: #fff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tz-rep-card-info small { font-size: 11px; color: #9fb3c8; }
+      .tz-rep-card-desc { margin: 0; font-size: 11.5px; line-height: 1.35; color: #c9d6e6;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .tz-rep-card-acc { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+      .tz-rep-card-acc .tz-btn-mini { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px;
+        border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 800; color: #05080f;
+        background: var(--c); border: 0; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease; }
+      .tz-rep-card-acc .tz-btn-mini:active { transform: scale(.94); }
+      .tz-rep-slot { display: grid; grid-template-rows: 1fr; flex-shrink: 0;
+        transition: grid-template-rows .5s cubic-bezier(.34,1.3,.64,1), margin .5s cubic-bezier(.34,1.3,.64,1), opacity .35s ease; }
+      .tz-rep-slot > .tz-rep-card { min-height: 0; transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .35s ease, box-shadow .4s ease; }
+      .tz-rep-slot.is-escondida { grid-template-rows: 0fr; margin-top: -10px; pointer-events: none; }
+      .tz-rep-slot.is-escondida > .tz-rep-card { animation: tz-rep-esconde .4s ease both; overflow: hidden; padding-top: 0; padding-bottom: 0; border-width: 0;
+        transition: padding .45s cubic-bezier(.34,1.3,.64,1), border-width .45s ease; }
+      @keyframes tz-rep-esconde { to { opacity: 0; transform: scale(.88) translateY(-10px); } }
+      .tz-rep-card.is-visto { box-shadow: 0 0 0 2px var(--c), 0 0 16px 1px color-mix(in srgb, var(--c) 70%, transparent);
+        animation: tz-rep-visto 1.8s ease-in-out infinite; }
+      @keyframes tz-rep-visto { 50% { box-shadow: 0 0 0 2px var(--c), 0 0 22px 3px color-mix(in srgb, var(--c) 90%, transparent); } }
       .tz-radar-mi-ubicacion:hover { transform: scale(1.08); box-shadow: 0 0 24px rgba(43,232,255,0.7), 0 6px 18px rgba(0,0,0,0.5); }
       .tz-radar-mi-ubicacion:active { transform: scale(0.9); }
       .tz-radar-mi-ubicacion.is-buscando { box-shadow: 0 0 26px rgba(43,232,255,0.85); }
