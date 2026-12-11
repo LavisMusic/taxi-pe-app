@@ -571,22 +571,17 @@ export default function HomePage() {
   const conductoresDeLaTab = conductores.filter(
     (c) => c.categoria_id === activeTab && enFiltro(c)
   );
-  // Orden dentro de cada nivel: los que están en contacto (el más reciente
-  // primero), libres antes que en carrera, verificados antes que cuentas
-  // temporales y, si el pasajero compartió su ubicación, el más cercano.
+  // Orden dentro de cada nivel: libres antes que en carrera, verificados
+  // antes que cuentas temporales y, si el pasajero compartió su ubicación,
+  // el más cercano. Los que están en contacto (o el del viaje) ya NO se
+  // fijan arriba: la lista sigue moviéndose con la actividad; su botón de
+  // contactar sigue encendido donde estén.
   const distanciaA = (c) =>
     pasajeroPos && c.ultima_lat != null && c.ultima_lng != null
       ? distanciaMetros(pasajeroPos.lat, pasajeroPos.lng, Number(c.ultima_lat), Number(c.ultima_lng))
       : Infinity;
   const ordenarConductores = (lista) =>
     lista.slice().sort((a, b) => {
-      const ia = chatsActivos.indexOf(a.id);
-      const ib = chatsActivos.indexOf(b.id);
-      if (ia >= 0 || ib >= 0) {
-        if (ia < 0) return 1;
-        if (ib < 0) return -1;
-        return ia - ib;
-      }
       const libre = (c) => (c.estado === ESTADO_CONDUCTOR_ACTIVO ? 0 : 1);
       if (libre(a) !== libre(b)) return libre(a) - libre(b);
       const verificado = (c) => (c.aprobado ? 0 : 1);
