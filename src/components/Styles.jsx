@@ -2748,7 +2748,7 @@ export default function Styles() {
       }
       .tz-contrato-btn:hover:not(:disabled) { transform: scale(1.04); }
       .tz-contrato-btn-si { border: none; color: #02201c; background: linear-gradient(110deg, #39ffb0, #2be8ff); box-shadow: 0 0 14px rgba(43, 232, 255, 0.5); }
-      .tz-contratos-titulo { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-contratos-titulo { margin: 0 0 3px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
       .tz-contratos-chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .tz-contrato-chip {
         display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 8px; border-radius: 999px;
@@ -2808,6 +2808,8 @@ export default function Styles() {
         max-height: 140px;
         animation: tz-entrega-entra 0.35s ease-out;
       }
+      /* Pegado a su etiqueta («Reparto · 1/3»): solo el gap de la sección. */
+      .tz-method-history-label + .tz-entrega-item { margin-top: 0; }
       .tz-entrega-item.is-saliendo {
         overflow: hidden;
         pointer-events: none;
@@ -9428,7 +9430,9 @@ export default function Styles() {
          siguen fijas (absolute) pero con sus mismas medidas: el logo
          arriba con el mismo relleno, el alto de la fila = logo + texto
          de Caja, los botones pegados a los bordes con 6 px entre ellos. */
-      .tz-header.tz-header-cliente { padding: 40px 14px 22px; }
+      /* En el celular sin el aire de 40 px sobre el logo (que quepan las
+         tarjetas de abajo); el notch lo sigue sumando gestosPagina.js. */
+      .tz-header.tz-header-cliente { padding: 0 14px 22px; }
       .tz-header-cliente .tz-header-row { min-height: 126px; }
       .tz-header-cliente .tz-header-center { top: 0; transform: translateX(-50%); }
       .tz-header-cliente .tz-header-side { gap: 6px; }
