@@ -59,6 +59,7 @@ import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import PanelesConductor from "../components/conductor/PanelesConductor";
 import PanelDelivery from "../components/conductor/PanelDelivery";
+import SolicitudesFlotantes from "../components/conductor/SolicitudesFlotantes";
 import { CerrarTurnoModal, HistorialTurnosModal, EstadisticasModal } from "../components/conductor/TurnoConductorModales";
 import { useTurnoConductor, useEstadisticasConductor } from "../hooks/useTurnoConductor";
 import { useTurnoCaja } from "../hooks/useTurnoCaja";
@@ -923,6 +924,8 @@ export default function ConductorPage() {
           resolverLocal={resolverLocalDP}
         />
       )}
+      {/* Solicitudes de firma (negocios) y de clientes frecuentes: botón abajo a la derecha. */}
+      {conductor && <SolicitudesFlotantes conductorId={conductor.id} amigos={amigos} />}
       {/* Pie de página del turno — fuera del cubo: no gira al deslizar. */}
       {conductor && (
         <footer className="tz-page-footer">

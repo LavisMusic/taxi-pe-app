@@ -129,7 +129,8 @@ export default function PanelDelivery({
       <TarjetaNivel datos={nivel} />
 
       {/* Invitaciones de negocios y con quiénes reparte (contrato). */}
-      <ContratosReparto conductorId={conductor.id} />
+      {/* Las invitaciones van en el botón de solicitudes (abajo a la derecha). */}
+      <ContratosReparto conductorId={conductor.id} conInvitaciones={false} />
 
       {conductor.aprobado && (encendido || repartiendo) ? (
         <EntregasRepartidorPanel

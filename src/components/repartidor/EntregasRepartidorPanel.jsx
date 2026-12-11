@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import { divIconLuz } from "../RutaNeon";
 import "leaflet/dist/leaflet.css";
-import { PackageCheck, Bike, MapPin, Store, Check, X, Loader2, Map as MapIcon, AlertTriangle } from "lucide-react";
+import { PackageCheck, Bike, MapPin, Store, Check, X, Loader2, Map as MapIcon, AlertTriangle, ChevronDown } from "lucide-react";
 import { useEntregasRepartidor, MAX_REPARTOS } from "../../hooks/useEntregasRepartidor";
 import { useEntregaGpsBroadcaster } from "../../hooks/useEntregaGpsBroadcaster";
 import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
@@ -316,6 +316,34 @@ export default function EntregasRepartidorPanel({
     } else if (r.status && r.status !== "ok") setAviso(`No se pudo aceptar (${r.status}).`);
   };
 
+  // Barras de solicitud: cuál está desplegada y cuáles salen por la
+  // izquierda al rechazarlas (las demás vuelven a su lugar con resorte).
+  const [ofertaAbierta, setOfertaAbierta] = useState(null);
+  const [rechazando, setRechazando] = useState(() => new Set());
+  useEffect(() => {
+    if (!ofertaAbierta) return undefined;
+    // Al desplegarla, la pantalla baja hasta ver los botones.
+    const t = setTimeout(
+      () => document.querySelector(`[data-oferta="${ofertaAbierta}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+      380
+    );
+    return () => clearTimeout(t);
+  }, [ofertaAbierta]);
+  const rechazarConSalida = (oferta) => {
+    // Su alto actual: desde ahí se pliega (las de abajo suben con resorte).
+    const el = document.querySelector(`[data-oferta="${oferta.oferta_id}"]`);
+    if (el) el.style.setProperty("--alto", `${el.offsetHeight}px`);
+    setRechazando((prev) => new Set(prev).add(oferta.oferta_id));
+    setTimeout(async () => {
+      await onRechazar(oferta);
+      setRechazando((prev) => {
+        const n = new Set(prev);
+        n.delete(oferta.oferta_id);
+        return n;
+      });
+    }, 420);
+  };
+
   const onRechazar = async (oferta) => {
     setBusyId(oferta.oferta_id);
     setAviso("");
@@ -376,69 +404,82 @@ export default function EntregasRepartidorPanel({
           const transcurrido = o.oferta_creada_at ? ahora - new Date(o.oferta_creada_at).getTime() : 0;
           const pct = Math.max(0, Math.min(1, 1 - transcurrido / TIMEOUT_OFERTA_MS));
           const tieneRuta = (o.entrega_lat && o.entrega_lng) || o.origen_lat != null;
+          const abierta = ofertaAbierta === o.oferta_id;
+          const sale = rechazando.has(o.oferta_id);
           return (
             <div
               key={o.oferta_id}
               data-oferta={o.oferta_id}
-              className={`tz-add-entry tz-oferta-card ${resaltada === o.oferta_id ? "is-resaltada" : ""}`}
-              style={{ marginTop: 8 }}
+              className={`tz-oferta-slot ${abierta ? "is-abierta" : ""} ${sale ? "is-rechazada" : ""} ${resaltada === o.oferta_id ? "is-resaltada" : ""}`}
             >
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 4px" }}>
-                <p className="tz-nombre-rep" style={{ margin: 0, fontWeight: 600 }}>
-                  {o.cliente_nombre || "Cliente"}
-                  <ReputacionEntrega entregaId={o.entrega_id} tipo="cliente" />
-                </p>
-                {tieneRuta && (
-                  <button
-                    type="button"
-                    className="tz-oferta-ruta-btn"
-                    aria-label="Ver ruta"
-                    title="Ver ruta"
-                    onClick={() => abrirVistaRuta(o.oferta_id)}
-                  >
-                    <MapIcon size={13} /> Ver ruta
-                  </button>
-                )}
-              </div>
-              <p className="tz-camera-note" style={{ margin: "0 0 3px", display: "flex", gap: 6 }}>
-                <MapPin size={13} /> {o.direccion_entrega || "Sin dirección"}
-              </p>
-              <p className="tz-camera-note" style={{ margin: "0 0 3px", display: "flex", gap: 6 }}>
-                <Store size={13} /> {o.caja_sucursal || "Sucursal"}
-                <ReputacionEntrega entregaId={o.entrega_id} tipo="negocio" />
-              </p>
-              {o.total != null && (
-                <p className="tz-camera-note" style={{ margin: "0 0 3px" }}>
-                  Valor del pedido: {formatSoles(o.total)}
-                </p>
-              )}
-              {o.tarifa != null && (
-                <p
-                  className="tz-camera-note"
-                  style={{ margin: "0 0 6px", color: "var(--green)", fontWeight: 700 }}
-                >
-                  💰 Tarifa de envío: {formatSoles(o.tarifa)}
-                </p>
-              )}
-              <div className="tz-add-entry-actions">
-                <button
-                  className="tz-camera-cancel"
-                  disabled={busyId === o.oferta_id}
-                  onClick={() => onRechazar(o)}
-                >
-                  <X size={15} /> Rechazar
-                </button>
-                <button
-                  className="tz-scan-btn tz-payment-save"
-                  disabled={busyId === o.oferta_id}
-                  onClick={() => onAceptar(o.oferta_id)}
-                >
-                  {busyId === o.oferta_id ? <Loader2 size={15} className="tz-spin" /> : <Check size={15} />} Aceptar
-                </button>
-              </div>
-              {/* Cuenta regresiva de 30s — se expira sola al llegar a 0. */}
-              <div className="tz-oferta-timeout-track">
-                <div className="tz-oferta-timeout-fill" style={{ width: `${pct * 100}%` }} />
+              {/* Barra oscura del largo de «Entrega en curso»: el relleno se
+                  vacía con el tiempo que queda; tocarla despliega el detalle. */}
+              <button
+                type="button"
+                className="tz-oferta-barra"
+                style={{ "--pct": pct }}
+                aria-expanded={abierta}
+                onClick={() => setOfertaAbierta((v) => (v === o.oferta_id ? null : o.oferta_id))}
+              >
+                <span className="tz-oferta-barra-txt">
+                  <Bike size={16} /> Solicitud de reparto · {o.caja_sucursal || "Negocio"}
+                </span>
+                <span className="tz-oferta-barra-der">
+                  {o.tarifa != null && <b>{formatSoles(o.tarifa)}</b>}
+                  <ChevronDown size={16} className="tz-oferta-barra-flecha" />
+                </span>
+              </button>
+              <div className="tz-oferta-detalle">
+                <div className="tz-oferta-detalle-in">
+                  <div className="tz-add-entry tz-oferta-card">
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 4px" }}>
+                      <p className="tz-nombre-rep" style={{ margin: 0, fontWeight: 600 }}>
+                        {o.cliente_nombre || "Cliente"}
+                        <ReputacionEntrega entregaId={o.entrega_id} tipo="cliente" />
+                      </p>
+                      {tieneRuta && (
+                        <button
+                          type="button"
+                          className="tz-oferta-ruta-btn"
+                          aria-label="Ver ruta"
+                          title="Ver ruta"
+                          onClick={() => abrirVistaRuta(o.oferta_id)}
+                        >
+                          <MapIcon size={13} /> Ver ruta
+                        </button>
+                      )}
+                    </div>
+                    <p className="tz-camera-note" style={{ margin: "0 0 3px", display: "flex", gap: 6 }}>
+                      <MapPin size={13} /> {o.direccion_entrega || "Sin dirección"}
+                    </p>
+                    <p className="tz-camera-note" style={{ margin: "0 0 3px", display: "flex", gap: 6 }}>
+                      <Store size={13} /> {o.caja_sucursal || "Sucursal"}
+                      <ReputacionEntrega entregaId={o.entrega_id} tipo="negocio" />
+                    </p>
+                    {o.total != null && (
+                      <p className="tz-camera-note" style={{ margin: "0 0 3px" }}>
+                        Valor del pedido: {formatSoles(o.total)}
+                      </p>
+                    )}
+                    {o.tarifa != null && (
+                      <p className="tz-camera-note" style={{ margin: "0 0 6px", color: "var(--green)", fontWeight: 700 }}>
+                        💰 Tarifa de envío: {formatSoles(o.tarifa)}
+                      </p>
+                    )}
+                    <div className="tz-add-entry-actions">
+                      <button className="tz-camera-cancel" disabled={busyId === o.oferta_id || sale} onClick={() => rechazarConSalida(o)}>
+                        <X size={15} /> Rechazar
+                      </button>
+                      <button
+                        className="tz-scan-btn tz-payment-save"
+                        disabled={busyId === o.oferta_id || sale}
+                        onClick={() => onAceptar(o.oferta_id)}
+                      >
+                        {busyId === o.oferta_id ? <Loader2 size={15} className="tz-spin" /> : <Check size={15} />} Aceptar
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           );
@@ -478,7 +519,10 @@ export default function EntregasRepartidorPanel({
                 const nueva = [...ofertas].sort(
                   (x, y) => new Date(y.oferta_creada_at || 0).getTime() - new Date(x.oferta_creada_at || 0).getTime()
                 )[0];
-                if (nueva) setResaltada(nueva.oferta_id);
+                if (nueva) {
+                  setResaltada(nueva.oferta_id);
+                  setOfertaAbierta(nueva.oferta_id);
+                }
                 onVerPedido?.();
               }}
             >

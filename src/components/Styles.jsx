@@ -2169,6 +2169,79 @@ export default function Styles() {
       /* Tarjeta de oferta de reparto: relative para que la barra de
          los 30s (abajo, absolute) se apoye en su propio borde. */
       .tz-oferta-card { position: relative; overflow: hidden; padding-bottom: 16px; }
+      /* Solicitudes del conductor (SolicitudesFlotantes.jsx): botón abajo a
+         la derecha; abierto, difumina la pantalla y muestra la lista. */
+      .tz-solflot-btn { position: fixed; z-index: 3200; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        color: #05080f; background: #39ffb0; border: 0; box-shadow: 0 0 22px rgba(57,255,176,0.7), 0 8px 22px rgba(0,0,0,0.5);
+        animation: tz-solflot-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-solflot-late 2.4s 1s ease-in-out infinite;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), background .3s ease, color .3s ease; }
+      .tz-solflot-btn:active { transform: scale(.88); }
+      .tz-solflot-btn.is-nueva { animation: tz-solflot-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-solflot-tiembla .6s .2s ease-in-out 2, tz-solflot-late 2.4s 1.6s ease-in-out infinite; }
+      .tz-solflot-btn.is-abierto { color: #39ffb0; background: rgba(12,9,24,0.95); box-shadow: 0 0 0 1.5px #39ffb0, 0 0 22px rgba(57,255,176,0.5); animation: none; transform: rotate(90deg); }
+      @keyframes tz-solflot-in { from { opacity: 0; transform: scale(.3) rotate(-30deg); } to { opacity: 1; transform: none; } }
+      @keyframes tz-solflot-late { 50% { box-shadow: 0 0 34px rgba(57,255,176,0.95), 0 8px 22px rgba(0,0,0,0.5); } }
+      @keyframes tz-solflot-tiembla { 0%, 100% { rotate: 0deg; } 20% { rotate: -16deg; } 40% { rotate: 14deg; } 60% { rotate: -10deg; } 80% { rotate: 6deg; } }
+      .tz-solflot-n { position: absolute; top: -4px; right: -4px; min-width: 21px; height: 21px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+        display: grid; place-items: center; font-size: 11.5px; font-weight: 900; color: #fff; background: #ff2f9e; box-shadow: 0 0 10px rgba(255,47,158,0.8); }
+      .tz-solflot-fondo { position: fixed; inset: 0; z-index: 3100; background: rgba(5,3,12,0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        animation: tz-solflot-fondo .35s ease both; }
+      @keyframes tz-solflot-fondo { from { opacity: 0; } to { opacity: 1; } }
+      .tz-solflot-panel { position: fixed; z-index: 3150; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 32px));
+        max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px;
+        font-family: 'Rajdhani', sans-serif; color: #f4f2ff; transform-origin: bottom right; animation: tz-solflot-panel .5s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-solflot-panel { from { opacity: 0; transform: translateY(14px) scale(.85); } to { opacity: 1; transform: none; } }
+      .tz-solflot-titulo { margin: 0 4px 2px; text-align: right; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #9c93c2; }
+      .tz-solflot-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px;
+        background: rgba(14,10,28,0.96); border: 1px solid rgba(57,255,176,0.4); box-shadow: 0 0 16px rgba(57,255,176,0.15), 0 8px 20px rgba(0,0,0,0.4);
+        animation: tz-solflot-item .5s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+      @keyframes tz-solflot-item { from { opacity: 0; transform: translateX(24px) scale(.94); } to { opacity: 1; transform: none; } }
+      .tz-solflot-foto { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; color: #39ffb0; background: rgba(57,255,176,0.1); }
+      .tz-solflot-foto.is-negocio { border-radius: 10px; }
+      .tz-solflot-foto:has(> img) { background: none; }
+      .tz-solflot-foto img { width: 100%; height: 100%; object-fit: cover; }
+      .tz-solflot-foto.is-negocio img { object-fit: contain; }
+      .tz-solflot-info { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+      .tz-solflot-info b { font-size: 14.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tz-solflot-info small { font-size: 12px; color: #9c93c2; }
+      .tz-solflot-acc { display: flex; gap: 6px; flex-shrink: 0; }
+      .tz-solflot-acc button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-solflot-acc button:active { transform: scale(.86); }
+      .tz-solflot-acc button:disabled { opacity: .6; }
+      .tz-solflot-no { color: #ff5470; background: rgba(255,84,112,0.1); border: 1px solid rgba(255,84,112,0.5); }
+      .tz-solflot-si { color: #05080f; background: #39ffb0; border: 0; box-shadow: 0 0 12px rgba(57,255,176,0.6); }
+      /* Solicitud de reparto como barra oscura (largo de «Entrega en curso»):
+         el relleno verde se vacía con el tiempo que queda; tocarla despliega
+         el detalle con resorte; al rechazarla sale por la izquierda. */
+      .tz-oferta-slot { margin-top: 8px; animation: tz-entrega-entra 0.45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-oferta-barra { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        width: 100%; padding: 11px; border-radius: 10px; cursor: pointer; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13.5px;
+        color: #c9ffe9; background: rgba(12,9,24,0.94); border: 1px solid rgba(57,255,176,0.45);
+        box-shadow: 0 0 12px rgba(57,255,176,0.18); animation: tz-oferta-barra-luz 2.2s ease-in-out infinite;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), border-color .3s ease; }
+      .tz-oferta-barra:active { transform: scale(.97); }
+      .tz-oferta-barra::before { content: ""; position: absolute; inset: 0; z-index: -1; transform-origin: left center; transform: scaleX(var(--pct, 1));
+        background: linear-gradient(90deg, rgba(57,255,176,0.22), rgba(57,255,176,0.1)); transition: transform 1s linear; }
+      @keyframes tz-oferta-barra-luz { 50% { box-shadow: 0 0 20px rgba(57,255,176,0.38); } }
+      .tz-oferta-barra-txt { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
+      .tz-oferta-barra-txt svg { flex-shrink: 0; color: #39ffb0; }
+      .tz-oferta-barra-der { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .tz-oferta-barra-der b { color: #39ffb0; }
+      .tz-oferta-barra-flecha { transition: transform .4s cubic-bezier(.34,1.56,.64,1); }
+      .tz-oferta-slot.is-abierta .tz-oferta-barra-flecha { transform: rotate(180deg); }
+      .tz-oferta-slot.is-abierta .tz-oferta-barra { border-color: rgba(57,255,176,0.8); }
+      .tz-oferta-detalle { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.34,1.3,.64,1); }
+      .tz-oferta-slot.is-abierta .tz-oferta-detalle { grid-template-rows: 1fr; }
+      .tz-oferta-detalle-in { min-height: 0; overflow: hidden; }
+      .tz-oferta-detalle .tz-oferta-card { margin-top: 6px; padding-bottom: 12px; opacity: 0; transform: translateY(-8px); transition: opacity .3s ease, transform .45s cubic-bezier(.34,1.56,.64,1); }
+      .tz-oferta-slot.is-abierta .tz-oferta-detalle .tz-oferta-card { opacity: 1; transform: none; }
+      .tz-oferta-slot.is-resaltada .tz-oferta-barra { animation: tz-oferta-parpadeo .7s ease-in-out .45s 2; }
+      .tz-oferta-slot.is-rechazada { overflow: hidden; pointer-events: none; animation: tz-oferta-sale .42s cubic-bezier(.5,0,.75,0) forwards; }
+      @keyframes tz-oferta-sale {
+        0% { max-height: var(--alto, 300px); }
+        55% { transform: translateX(-120%) rotate(-3deg); opacity: 0; max-height: var(--alto, 300px); margin-top: 8px; }
+        100% { transform: translateX(-120%) rotate(-3deg); opacity: 0; max-height: 0; margin-top: 0; } }
       /* «Ver pedido» desde el aviso: la petición parpadea 2 veces. */
       .tz-oferta-card.is-resaltada { animation: tz-oferta-parpadeo .7s ease-in-out .45s 2; }
       @keyframes tz-oferta-parpadeo {

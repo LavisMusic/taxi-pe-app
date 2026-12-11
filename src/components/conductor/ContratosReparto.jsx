@@ -8,7 +8,9 @@ import { supabase } from "../../supabaseClient";
 // esté prendido o no el modo delivery.
 const SIETE_DIAS = 7 * 86400000;
 
-export default function ContratosReparto({ conductorId }) {
+// Datos y acciones de los contratos (lo usan esta sección y el botón de
+// solicitudes de abajo a la derecha, SolicitudesFlotantes.jsx).
+export function useContratosReparto(conductorId) {
   const [contratos, setContratos] = useState([]);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
@@ -69,7 +71,16 @@ export default function ContratosReparto({ conductorId }) {
 
   const pendientes = contratos.filter((c) => c.estado === "pendiente");
   const activos = contratos.filter((c) => c.estado === "activo");
-  if (contratos.length === 0 && !error) return null;
+  return { contratos, pendientes, activos, busyId, error, confirmarFin, setConfirmarFin, responder, terminar };
+}
+
+// `conInvitaciones`: false cuando las invitaciones van en el botón de
+// solicitudes (abajo a la derecha); aquí quedan solo los negocios activos.
+export default function ContratosReparto({ conductorId, conInvitaciones = true }) {
+  const { pendientes: todasPendientes, activos, busyId, error, confirmarFin, setConfirmarFin, responder, terminar } =
+    useContratosReparto(conductorId);
+  const pendientes = conInvitaciones ? todasPendientes : [];
+  if (pendientes.length === 0 && activos.length === 0 && !error) return null;
 
   return (
     <div className="tz-contratos">
