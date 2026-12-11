@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { COLOR_META, ICONO_META } from "../lib/banderaMeta";
 import { createPortal } from "react-dom";
 import { Loader2, MapPin, Route, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient";
@@ -51,12 +52,8 @@ const ICONO_RECOJO = {
   iconSize: [28, 28],
   iconAnchor: [14, 14],
 };
-const ICONO_DESTINO = {
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🏁</span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-};
+// Bandera de meta animada (lib/banderaMeta.js).
+const ICONO_DESTINO = ICONO_META;
 
 // GPS de una sola vez (best-effort: null si no hay permiso o tarda).
 export function obtenerPosicionActual() {
@@ -128,7 +125,7 @@ export function MapaRutaViaje({ conductor = null, origen, destino, tramos = [], 
   }
   const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(color, iconoCategoriaUrl) : iconoPunto(color, "🚖");
   const marcadores = [
-    destino && marcadorGoogle("destino", destino, ICONO_DESTINO, color, true, 1),
+    destino && marcadorGoogle("destino", destino, ICONO_DESTINO, COLOR_META, true, 1),
     origen && marcadorGoogle("recojo", origen, ICONO_RECOJO, color, true, 2),
     conductor && marcadorGoogle("conductor", conductor, specConductor, color, true, 3),
   ].filter(Boolean);

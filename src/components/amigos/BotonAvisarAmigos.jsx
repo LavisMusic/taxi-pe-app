@@ -16,10 +16,20 @@ export default function BotonAvisarAmigos({ rol, cantidad = 0 }) {
     return () => clearTimeout(t);
   }, [aviso]);
 
+  // Vibración del celular (donde el navegador lo permite).
+  const vibrar = (patron) => {
+    try {
+      navigator.vibrate?.(patron);
+    } catch {
+      /* sin vibración */
+    }
+  };
+
   if (cantidad <= 0) return null;
   const texto = rol === "conductor" ? "¿Avisas a tus amigos que estás activo?" : "¿Avisas a tus amigos que necesitas movilidad ahora?";
 
   const enviar = async () => {
+    vibrar([70, 40, 70, 40, 140]);
     setPaso("enviando");
     const r = await avisarAmigos();
     setPaso(null);
@@ -31,11 +41,22 @@ export default function BotonAvisarAmigos({ rol, cantidad = 0 }) {
       <button
         type="button"
         className={`tz-avisar-amigos-btn ${paso ? "is-abierto" : ""}`}
-        onClick={() => setPaso((p) => (p ? null : "confirmar"))}
+        onClick={() => {
+          vibrar(45);
+          setPaso((p) => (p ? null : "confirmar"));
+        }}
         aria-label={rol === "conductor" ? "Avisar a mis amigos que estoy activo" : "Pedir movilidad a mis amigos"}
         title={rol === "conductor" ? "Avisar a mis amigos que estoy activo" : "Pedir movilidad a mis amigos"}
       >
-        {paso === "enviando" ? <Loader2 size={16} className="tz-spin" /> : <Megaphone size={16} />}
+        {paso === "enviando" ? (
+          <Loader2 size={16} className="tz-spin" />
+        ) : (
+          <span className="tz-bocina" aria-hidden="true">
+            <Megaphone size={16} />
+            <i className="tz-bocina-onda is-1" />
+            <i className="tz-bocina-onda is-2" />
+          </span>
+        )}
       </button>
       {paso === "confirmar" && (
         <span className="tz-avisar-amigos-pop" role="dialog">

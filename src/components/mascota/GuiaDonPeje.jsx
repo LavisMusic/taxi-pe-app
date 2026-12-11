@@ -467,7 +467,8 @@ export default function GuiaDonPeje({
   // llantas delanteras a la vista). Arriba o abajo: donde no tape lo que
   // te está mostrando (el foco, p. ej. los stocks que cambió).
   const hayVentana = useHayVentana();
-  const tapado = !!((hayVentana || pausada) && !enChat && !(paso && rect));
+  // Dormido no se mueve: se queda echado en su lugar aunque se abra una ventana.
+  const tapado = !!((hayVentana || pausada) && !enChat && !(paso && rect) && modo !== "dormido");
   const [foco, setFoco] = useState(null); // selector de lo que te muestra
   const zona = useZonaTapada(tapado, foco, () => setFoco(null));
   const tapadoTam = movil ? (modo === "dormido" ? 124 : 140) : modo === "dormido" ? dormidoTam : despierto.tam;

@@ -330,7 +330,7 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
           </div>
         ) : (
           <div className="tz-dlv-conductor-card">
-            <span className="tz-dlv-rep-foto">
+            <span className={`tz-dlv-rep-foto ${entrega.caja_logo_url ? "is-logo" : ""}`}>
               {entrega.caja_logo_url ? <img src={entrega.caja_logo_url} alt="" /> : <Store size={18} />}
             </span>
             <span className="tz-dlv-rep-info">

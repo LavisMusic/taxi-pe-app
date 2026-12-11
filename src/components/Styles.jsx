@@ -1129,6 +1129,11 @@ export default function Styles() {
         font-size: 16px;
         background: rgba(20,13,40,0.9);
       }
+      /* Bandera de meta animada (lib/banderaMeta.js): violeta eléctrico. */
+      .tz-radar-marker-destino.tz-meta-bandera { --tz-marker-color: #c77dff; padding: 0; border-width: 1.5px;
+        box-shadow: 0 0 10px #c77dff, 0 0 18px rgba(199,125,255,.55); animation: tz-meta-brillo 2.2s ease-in-out infinite; }
+      .tz-meta-bandera-svg { width: 16px; height: 16px; display: block; overflow: visible; filter: drop-shadow(0 0 2px rgba(199,125,255,.9)); }
+      @keyframes tz-meta-brillo { 0%, 100% { box-shadow: 0 0 8px #c77dff, 0 0 14px rgba(199,125,255,.45); } 50% { box-shadow: 0 0 14px #d9a6ff, 0 0 26px rgba(199,125,255,.8); } }
       /* El cliente compartiendo su ubicación en vivo (en vez de la banderita). */
       .tz-radar-marker-destino.tz-entrega-cliente-vivo {
         --tz-marker-color: #39ffac;
@@ -8345,7 +8350,7 @@ export default function Styles() {
       .tz-guia-btn.is-principal:hover { color: #03141b; filter: brightness(1.12); }
       /* Dormido: "Zzz" que suben y se apagan. */
       .tz-donpeje-zzz { position: absolute; z-index: 2; left: 60%; top: 30%; pointer-events: none; font-family: 'Orbitron', sans-serif; font-weight: 900;
-        color: var(--cyan); text-shadow: 0 0 10px rgba(var(--cyan-rgb), .9); }
+        color: #2be8ff !important; text-shadow: 0 0 10px rgba(43, 232, 255, .9) !important; } /* azul fijo: el tema de la tienda no lo cambia */
       .tz-donpeje-zzz i { position: absolute; font-style: normal; opacity: 0; animation: tz-donpeje-zzz 3s ease-in-out infinite; }
       .tz-donpeje-zzz i:nth-child(1) { font-size: 22px; }
       .tz-donpeje-zzz i:nth-child(2) { font-size: 17px; animation-delay: 1s; }
@@ -8442,6 +8447,16 @@ export default function Styles() {
         animation: tz-amistad-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-avisar-late 2.6s 1s ease-in-out infinite;
         transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
       .tz-avisar-amigos-btn:active, .tz-avisar-amigos-btn.is-abierto { transform: scale(.9) rotate(-12deg); }
+      /* La bocina vibra cada tanto y suelta ondas de sonido. */
+      .tz-avisar-amigos-btn:not(.is-abierto) { animation: tz-amistad-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-avisar-late 2.6s 1s ease-in-out infinite, tz-avisar-vibra 2.6s 1.2s ease-in-out infinite; }
+      @keyframes tz-avisar-vibra { 0%, 70%, 100% { rotate: 0deg; } 74% { rotate: -14deg; } 78% { rotate: 12deg; } 82% { rotate: -10deg; } 86% { rotate: 8deg; } 90% { rotate: -4deg; } }
+      .tz-bocina { position: relative; display: grid; place-items: center; }
+      .tz-bocina svg { animation: tz-bocina-sopla 2.6s 1.2s ease-in-out infinite; transform-origin: 30% 60%; }
+      @keyframes tz-bocina-sopla { 0%, 70%, 100% { transform: scale(1); } 76%, 88% { transform: scale(1.16); } }
+      .tz-bocina-onda { position: absolute; left: 13px; top: 50%; width: 8px; height: 14px; margin-top: -7px; border: 2px solid #04131a; border-left: 0; border-top-color: transparent; border-bottom-color: transparent;
+        border-radius: 0 50% 50% 0; opacity: 0; animation: tz-bocina-onda 2.6s 1.2s ease-out infinite; }
+      .tz-bocina-onda.is-2 { left: 16px; width: 11px; height: 20px; margin-top: -10px; animation-delay: 1.35s; }
+      @keyframes tz-bocina-onda { 0%, 70% { opacity: 0; transform: translateX(-3px) scale(.6); } 78% { opacity: .9; } 96%, 100% { opacity: 0; transform: translateX(5px) scale(1.1); } }
       @keyframes tz-avisar-late { 0%, 100% { box-shadow: 0 0 10px rgba(57,255,176,.45); } 50% { box-shadow: 0 0 22px rgba(57,255,176,.9); } }
       .tz-avisar-amigos-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: max-content; max-width: min(270px, 80vw);
         display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; text-align: left;
@@ -9250,6 +9265,9 @@ export default function Styles() {
       .tz-dlv-estado-fila { display: flex; justify-content: center; margin-top: 2px; }
       .tz-modal h2.tz-dlv-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 0 36px; }
       .tz-dlv-rep-foto.is-redonda { border-radius: 50%; }
+      /* Logo del negocio: solo el logo, sin el cuadro de fondo. */
+      .tz-dlv-rep-foto.is-logo { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; overflow: visible; }
+      .tz-dlv-rep-foto.is-logo img { object-fit: contain; filter: drop-shadow(0 0 6px rgba(43,232,255,.35)); }
       /* Contador propio de asientos (ContadorAsientos.jsx): mismo alto que los campos. */
       .tz-contador-asientos { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box;
         min-height: 46px; padding: 6px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); }

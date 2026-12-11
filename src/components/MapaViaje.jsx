@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { COLOR_META, ICONO_META } from "../lib/banderaMeta";
 import { marcadorGoogle, useConexionRuta } from "./RutaNeon";
 import MapaGoogle from "./MapaGoogle";
 import MapaNoDisponible from "./MapaNoDisponible";
@@ -51,12 +52,8 @@ const ICONO_RECOJO = {
   iconSize: [28, 28],
   iconAnchor: [14, 14],
 };
-const ICONO_DESTINO = {
-  className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🏁</span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
-};
+// Bandera de meta animada (lib/banderaMeta.js).
+const ICONO_DESTINO = ICONO_META;
 // Sin un punto en vivo del pasajero por este tiempo: «señal perdida».
 const VIVO_PERDIDO_MS = 20000;
 
@@ -385,7 +382,7 @@ export default function MapaViaje({
           : "Llegas al pasajero en";
   const marcadoresGoogle = usarGoogle
     ? [
-        destino && marcadorGoogle("destino", destinoLL, ICONO_DESTINO, colorCategoria, luzDestino, 1),
+        destino && marcadorGoogle("destino", destinoLL, ICONO_DESTINO, COLOR_META, luzDestino, 1),
         recojoVisible && marcadorGoogle("recojo", recojoVisible, ICONO_RECOJO, colorCategoria, luces >= 2, 2),
         pasajeroVisible && marcadorGoogle("pasajero", pasajeroVisible, ICONO_PASAJERO, colorCategoria, luces >= 2, 3),
         posicionConductor && marcadorGoogle("conductor", posicionConductor, specConductor, colorCategoria, luces >= 1, 4),

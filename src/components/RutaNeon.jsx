@@ -341,6 +341,8 @@ function ponerEstilosRuta() {
       .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img {
         flex-shrink: 0; width: 30px !important; height: 30px !important; object-fit: contain !important; }
       .tz-luz .tz-mt { width: calc(var(--tam) + 5px); height: calc(var(--tam) + 5px); }
+      /* Bandera de meta animada (lib/banderaMeta.js): 7 px más chica que la 🏁 de 25 px. */
+      .tz-luz .tz-meta-bandera-svg { width: 24px; height: 24px; filter: drop-shadow(0 0 3px rgba(178,107,255,.95)); }
       .tz-luz .tz-mt-cara img { object-fit: contain; border-radius: 7px; }
       /* Fotos del vehículo con fondo propio (p. ej. negro): sin el círculo
          se veía un cuadrado; se funden suave en la luz, sin bordes duros. */
