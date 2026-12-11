@@ -9105,6 +9105,25 @@ export default function Styles() {
 
       /* ---- Mapa de entrega (MapaEntrega) — reusa .tz-mapa-viaje ---- */
       .tz-entrega-mapa-wrap { margin-top: 10px; }
+      /* Mapa del viaje (MapaViaje): misma barra que el delivery de Caja. */
+      .tz-viaje-mapa-wrap { margin-top: 0; width: 100%; }
+      .tz-viaje-mapa-wrap .tz-entrega-mapa-bar > :first-child { justify-self: end; }
+      .tz-viaje-mapa-wrap .tz-viaje-vivo { margin: 0; }
+      .tz-viaje-mapa { animation: tz-viaje-mapa-in .42s cubic-bezier(.34,1.56,.64,1) both; transform-origin: top center; }
+      @keyframes tz-viaje-mapa-in { from { opacity: 0; transform: scaleY(.85); filter: drop-shadow(0 0 14px rgba(43,232,255,.55)); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-viaje-mapa-espera { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-dim); font-size: 12.5px;
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+      /* Tarjeta del conductor bajo el mapa (como la del repartidor). */
+      .tz-viaje-tarjeta { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 12px;
+        border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(43,232,255,0.22);
+        animation: tz-viaje-tarjeta-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-viaje-tarjeta-in { from { opacity: 0; transform: translateY(6px) scale(.97); box-shadow: 0 0 16px rgba(43,232,255,.5); } to { opacity: 1; transform: none; box-shadow: none; } }
+      .tz-viaje-tarjeta-icono { font-size: 20px; line-height: 1; flex-shrink: 0; }
+      .tz-viaje-tarjeta-info { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+      .tz-viaje-tarjeta-info small { font-size: 11px; color: var(--text-dim); }
+      .tz-viaje-tarjeta-info strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tz-viaje-tarjeta-dist { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--cyan);
+        border: 1px solid rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); font-variant-numeric: tabular-nums; }
       /* «Ocultar mapa» justo al centro; el estado a su derecha. */
       .tz-entrega-mapa-bar {
         display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 6px; width: 100%;
@@ -9293,6 +9312,9 @@ export default function Styles() {
          pixel. */
       .tz-barra-radar-franja { position: relative; width: 100%; box-sizing: border-box; padding: 14px 16px 12px; }
       .tz-radar-bar:empty { display: none; }
+      /* Con destino elegido: la píldora pegada a la barra (sin el aire de
+         sobra entre las gemas y el destino). */
+      .tz-barra-radar-franja + .tz-main:has(> .tz-radar-bar:not(:empty)) { padding-top: 0; }
       .tz-barra-radar-grid {
         display: grid; width: 100%; align-items: center;
         grid-template-columns: 1fr; grid-template-areas: "centro" "der";

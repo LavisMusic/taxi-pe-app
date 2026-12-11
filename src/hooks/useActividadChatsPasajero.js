@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { usePerfilesEnVivo } from "./usePerfilesEnVivo";
+import { ventanaChatsMs } from "../lib/ajustesPlataforma";
 
 // Actividad de los chats del pasajero, para la lista de conductores de la
 // Home y para sus Mensajes: por conductor, cuándo fue el último mensaje
 // (de cualquiera de los dos lados), cuál fue, cuántos del conductor no leyó
 // y cuándo terminó su último viaje con él; y si ya aceptó la negociación
-// con alguno (oferta aceptada o en tránsito). Lee solo las últimas 24 h (la
-// vida de un chat); se actualiza en vivo con los cambios de SUS mensajes y
+// con alguno (oferta aceptada o en tránsito). Lee lo que la base todavía
+// guarda (ventanaChatsMs); se actualiza en vivo con los cambios de SUS mensajes y
 // cada 30 s.
 //
 // Devuelve { ultimaActividad: { [conductorId]: ms }, ultimos: { [conductorId]:
 // fila }, noLeidos: { [conductorId]: n }, viajeTerminado: { [conductorId]: ms },
 // conductorAcordadoId }.
-const VENTANA_MS = 24 * 60 * 60 * 1000;
 const FIN_DE_VIAJE = ["finalizado", "cancelada"];
 
 export function useActividadChatsPasajero(pasajeroId) {
@@ -31,7 +31,7 @@ export function useActividadChatsPasajero(pasajeroId) {
       .eq("pasajero_id", pasajeroId)
       // Las últimas 24 h, más un viaje en curso aunque sea más viejo (si no,
       // no se podría abrir para terminarlo o cancelarlo).
-      .or(`created_at.gte.${new Date(Date.now() - VENTANA_MS).toISOString()},estado_oferta.in.(pendiente,aceptada,en_transito)`)
+      .or(`created_at.gte.${new Date(Date.now() - ventanaChatsMs()).toISOString()},estado_oferta.in.(pendiente,aceptada,en_transito)`)
       .order("created_at", { ascending: false })
       .limit(300);
     if (error) return;

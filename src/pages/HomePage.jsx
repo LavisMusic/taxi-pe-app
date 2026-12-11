@@ -34,6 +34,7 @@ import PasajeroAuthForm from "../components/PasajeroAuthForm";
 import NivelAccordionGroup from "../components/NivelAccordionGroup";
 import AccesoConductorModal from "../components/AccesoConductorModal";
 import ChatModal, { ChatModalContenido } from "../components/ChatModal";
+import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import ChatErrorBoundary from "../components/ChatErrorBoundary";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import TextoMaquina from "../components/TextoMaquina";
@@ -563,9 +564,19 @@ export default function HomePage() {
     };
   }, [esPasajero, usuario?.id]);
 
+  // Radio de búsqueda (ajuste del superadmin, 12 km por defecto): con la
+  // ubicación del pasajero, solo los conductores a esa distancia. Sin GPS
+  // o sin posición del conductor, no se oculta a nadie; el del viaje
+  // acordado se ve siempre.
+  const ajustesPlat = useAjustesPlataforma();
+  const enRadio = (c) => {
+    if (!ajustesPlat.radio_busqueda_activo || !pasajeroPos || c.ultima_lat == null || c.ultima_lng == null) return true;
+    if (c.id === conductorAcordadoId) return true;
+    return distanciaMetros(pasajeroPos.lat, pasajeroPos.lng, Number(c.ultima_lat), Number(c.ultima_lng)) <= (Number(ajustesPlat.radio_busqueda_km) || 12) * 1000;
+  };
   const categoriasConConductores = useMemo(
-    () => categorias.filter((cat) => conductores.some((c) => c.categoria_id === cat.id)),
-    [categorias, conductores]
+    () => categorias.filter((cat) => conductores.some((c) => c.categoria_id === cat.id && enRadio(c))),
+    [categorias, conductores, pasajeroPos, ajustesPlat.radio_busqueda_activo, ajustesPlat.radio_busqueda_km, conductorAcordadoId] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Centro del lugar elegido (capital del distrito, INEI): RadarGlobal.jsx
@@ -577,7 +588,7 @@ export default function HomePage() {
   }, [categoriasConConductores]);
 
   const conductoresDeLaTab = conductores.filter(
-    (c) => c.categoria_id === activeTab && enFiltro(c)
+    (c) => c.categoria_id === activeTab && enFiltro(c) && enRadio(c)
   );
   // Orden dentro de cada nivel: libres antes que en carrera, verificados
   // antes que cuentas temporales y, si el pasajero compartió su ubicación,

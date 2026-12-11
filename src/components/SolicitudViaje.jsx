@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { Loader2, MapPin, Route, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import MapaGoogle from "./MapaGoogle";
-import MiniMapaSenas from "./MiniMapaSenas";
 import MapaFijarPunto from "./MapaFijarPunto";
 import InterruptorGema, { gemasEfectivas } from "./InterruptorGema";
 import IconoGema from "./IconoGema";
@@ -118,13 +117,13 @@ export function useRutaSolicitud({ desde, parada = null, hasta }) {
   return res;
 }
 
-// ---------- Mapa (Google; sin Google, el mini mapa de siempre) --------------
+// ---------- Mapa (solo Google: los viajes ya no usan Leaflet) ----------------
 export function MapaRutaViaje({ conductor = null, origen, destino, tramos = [], color = "#2be8ff", iconoCategoriaUrl = null }) {
   const google = useGoogleMapas();
   const encuadre = useMemo(() => [conductor, origen, destino].filter(Boolean), [conductor, origen, destino]);
   if (google !== "ok") {
     if (google === "cargando") return <div className="tz-solicitud-mapa tz-solicitud-mapa-cargando"><Loader2 size={16} className="tz-spin" /></div>;
-    return <MiniMapaSenas origen={origen} destino={destino} />;
+    return <div className="tz-solicitud-mapa tz-solicitud-mapa-cargando">El mapa no está disponible ahora.</div>;
   }
   const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(color, iconoCategoriaUrl) : iconoPunto(color, "🚖");
   const marcadores = [
@@ -425,7 +424,14 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
     });
     setEnviando(false);
     if (e) {
-      setError(e.message && /suspendida/i.test(e.message) ? e.message : "No se pudo enviar la solicitud. Intenta de nuevo.");
+      const msg = e.message || "";
+      setError(
+        /fuera_de_radio/.test(msg)
+          ? "Este conductor está muy lejos de tu punto de recojo. Elige uno más cerca en el Radar."
+          : /suspendida/i.test(msg)
+            ? msg
+            : "No se pudo enviar la solicitud. Intenta de nuevo."
+      );
       return;
     }
     if (data?.status !== "ok" && data?.status !== "ya_pendiente") setError(MENSAJES_SOLICITAR[data?.status] || "No se pudo enviar la solicitud.");

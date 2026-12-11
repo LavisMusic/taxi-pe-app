@@ -5,7 +5,7 @@ import EntradaChat from "./chat/EntradaChat";
 import AdjuntoMensaje from "./chat/AdjuntoMensaje";
 import { claseNota } from "../lib/adjuntosChat";
 import { createPortal } from "react-dom";
-import { Send, ShieldAlert, Loader2, ChevronUp, ChevronDown, Radio } from "lucide-react";
+import { Send, ShieldAlert, Loader2 } from "lucide-react";
 import { formatTime, formatDate } from "../utils/format";
 import { supabase } from "../supabaseClient";
 import { canalViaje, CANAL_VIAJE_PRIVADO } from "../hooks/useGpsBroadcaster";
@@ -30,6 +30,7 @@ import AnimacionExitoNeon from "./AnimacionExitoNeon";
 import InterruptorGema from "./InterruptorGema";
 import { TarjetaSolicitud, MapaSenas } from "./SolicitudViaje";
 import BotonReportar from "./BotonReportar";
+import { textoDistancia } from "../lib/googleMapas";
 import { reportarServicio, servicioParaReportar } from "../lib/reportar";
 import logo from "../assets/logo.webp";
 
@@ -516,11 +517,6 @@ export default function ChatWindow({
   // apaga el spinner y cambia el texto a "Conductor en camino" en vez
   // de seguir diciendo "Buscando..." con datos que ya están.
   const [conductorLocalizado, setConductorLocalizado] = useState(false);
-  // UX: colapsar/expandir el contenedor del mapa (+ los botones de
-  // Google Maps/Waze) para dejarle más espacio visual al chat —
-  // preferencia puramente local de ESTE visor, no se sincroniza con el
-  // otro lado ni con la base. Arranca visible.
-  const [isMapaVisible, setIsMapaVisible] = useState(true);
   // Overrides optimistas por id de mensaje — se fijan ANTES de que
   // Supabase confirme el update, para que Aceptar/Rechazar (y Cancelar
   // Viaje) desaparezcan/reaccionen al toque en vez de esperar la vuelta
@@ -1109,7 +1105,11 @@ export default function ChatWindow({
   // destino final; mostrar la bandera del destino en esa etapa habría
   // sido visualmente incorrecto. Extirpación Total de OSRM: ya no hay
   // ninguna ruta que trazar hacia acá, solo el pin.
-  const destinoViaje = pasajeroABordo ? destinoConocido : null;
+  // Ahora el destino se ve desde que se acepta: el conductor ve dónde está
+  // él, la ruta hasta el pasajero y, en tenue, la del viaje hasta el destino
+  // (la proximidad al destino solo cuenta ya a bordo, ver MapaViaje).
+  const destinoViaje = destinoConocido;
+  const destinoNombre = mensajeConDestino?.destino_nombre || "";
 
   const cercaDeDestino = distanciaDestino != null && distanciaDestino < DISTANCIA_PROXIMIDAD_M;
 
@@ -1441,30 +1441,21 @@ export default function ChatWindow({
         <div className="tz-chat-viaje-panel">
           {/* UX: colapsar el mapa — deja más lugar visible para el
              chat sin perder el panel de estado/botones de abajo. */}
-          <button
-            type="button"
-            className="tz-chat-mapa-toggle-btn"
-            onClick={() => setIsMapaVisible((v) => !v)}
-            aria-label={isMapaVisible ? "Ocultar mapa" : "Mostrar mapa"}
-            aria-expanded={isMapaVisible}
-          >
-            {isMapaVisible ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            {isMapaVisible ? "Ocultar mapa" : "Mostrar mapa"}
-          </button>
-          {isMapaVisible && (
-            <MapaViaje
-              conductorId={conductorId}
-              pasajeroId={pasajeroId}
-              remitentePropio={remitentePropio}
-              ocultarPasajero={pasajeroABordo}
-              destino={destinoViaje}
-              origenPasajero={origenConocido}
-              posicionVivaPropia={miPosicionViva}
-              colorCategoria={colorCategoria}
-              iconoCategoriaUrl={iconoCategoriaUrl}
-              onConductorLocalizado={setConductorLocalizado}
-            />
-          )}
+          {/* Mapa del viaje (Google), con su barra como la del delivery de
+             Caja: «Tiempo real» · Ocultar mapa · señal del conductor. */}
+          <MapaViaje
+            conductorId={conductorId}
+            pasajeroId={pasajeroId}
+            remitentePropio={remitentePropio}
+            ocultarPasajero={pasajeroABordo}
+            destino={destinoViaje}
+            origenPasajero={origenConocido}
+            posicionVivaPropia={miPosicionViva}
+            tiempoReal={{ puede: puedeVivo, activo: enVivo, estado: estadoGeoVivo, alternar: alternarVivo }}
+            colorCategoria={colorCategoria}
+            iconoCategoriaUrl={iconoCategoriaUrl}
+            onConductorLocalizado={setConductorLocalizado}
+          />
           <div className="tz-chat-viaje-panel-info">
             {/* En tránsito: nada de spinner, texto fijo (ya está a
                bordo, no hay nada "cargando"). Si todavía no lo
@@ -1481,17 +1472,6 @@ export default function ChatWindow({
                 ? "Conductor en camino"
                 : "Buscando ubicación del conductor…"}
             </span>
-            {puedeVivo && (
-              <button
-                type="button"
-                className={`tz-viaje-vivo ${enVivo ? "is-on" : ""} ${estadoGeoVivo === "error" ? "is-error" : ""}`}
-                onClick={alternarVivo}
-                title={enVivo ? "Dejar de compartir tu ubicación" : "Compartir tu ubicación en tiempo real con el conductor"}
-              >
-                {enVivo && estadoGeoVivo === "buscando" ? <Loader2 size={13} className="tz-spin" /> : <Radio size={13} />}
-                {enVivo ? (estadoGeoVivo === "error" ? "Sin GPS" : "En vivo") : "Tiempo real"}
-              </button>
-            )}
             <button type="button" className="tz-chat-cancelar-btn" onClick={() => setConfirmarCancelarOpen(true)}>
               Cancelar Viaje
             </button>
@@ -1510,23 +1490,13 @@ export default function ChatWindow({
       )}
       {mostrarPanelViaje && remitentePropio === REMITENTE_CONDUCTOR && (
         <div className="tz-chat-viaje-panel tz-chat-viaje-panel-conductor">
-          <button
-            type="button"
-            className="tz-chat-mapa-toggle-btn"
-            onClick={() => setIsMapaVisible((v) => !v)}
-            aria-label={isMapaVisible ? "Ocultar mapa" : "Mostrar mapa"}
-            aria-expanded={isMapaVisible}
-          >
-            {isMapaVisible ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            {isMapaVisible ? "Ocultar mapa" : "Mostrar mapa"}
-          </button>
           {/* A propósito NO se desmonta (solo se oculta con CSS, ver
              .tz-chat-mapa-oculto en Styles.jsx): del lado Conductor este
              mapa es quien calcula `onCercaDeDestino`/`onDistanciaPasajero`
              — la Regla de Doble Proximidad y el swap Cancelar/Finalizar
              siguen dependiendo de esos números aunque el mapa esté
              colapsado visualmente. Desmontarlo congelaría esos cálculos. */}
-          <div className={isMapaVisible ? undefined : "tz-chat-mapa-oculto"}>
+          <div>
             <MapaViaje
               conductorId={conductorId}
               pasajeroId={pasajeroId}
@@ -1540,6 +1510,25 @@ export default function ChatWindow({
               onDistanciaPasajero={setDistanciaAlPasajero}
               onEstadoPasajeroVivo={setEstadoPasajeroVivo}
             />
+          </div>
+          {/* Como la tarjeta del repartidor: a dónde va ahora y cuánto falta. */}
+          <div className="tz-viaje-tarjeta" key={pasajeroABordo ? "destino" : "recojo"}>
+            <span className="tz-viaje-tarjeta-icono" aria-hidden="true">
+              {pasajeroABordo ? "🏁" : estadoPasajeroVivo === "ok" ? "🙋" : "🚩"}
+            </span>
+            <span className="tz-viaje-tarjeta-info">
+              <small>{pasajeroABordo ? "Llevas al pasajero a" : "Recoges al pasajero en"}</small>
+              <strong>
+                {pasajeroABordo
+                  ? destinoNombre || "El destino"
+                  : estadoPasajeroVivo === "ok"
+                    ? "Su ubicación en vivo"
+                    : "El punto de recojo"}
+              </strong>
+            </span>
+            {(pasajeroABordo ? distanciaDestino : distanciaAlPasajero) != null && (
+              <span className="tz-viaje-tarjeta-dist">{textoDistancia(pasajeroABordo ? distanciaDestino : distanciaAlPasajero)}</span>
+            )}
           </div>
           <div className="tz-chat-viaje-panel-info">
             {/* En tránsito: sin spinner, texto fijo — mismo criterio

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { useEscribiendo } from "./useEscribiendo";
+import { ventanaChatsMs } from "../lib/ajustesPlataforma";
 
 // Últimos mensajes vistos por conversación ("conductor-pasajero").
 const cacheMensajes = new Map(); // clave -> { lista, at }
@@ -658,7 +659,7 @@ export function useHilosChatConductor(conductorId) {
       // solo lo de las últimas 24 h y nada de antes de su último turno
       // cerrado (al cerrar caja se limpian SUS chats; el pasajero los sigue
       // viendo). Los viajes en curso se calculan con todo igual.
-      const corte = Math.max(Date.now() - 24 * 60 * 60 * 1000, turno?.hasta ? new Date(turno.hasta).getTime() : 0);
+      const corte = Math.max(Date.now() - ventanaChatsMs(), turno?.hasta ? new Date(turno.hasta).getTime() : 0);
 
       if (fetchError) {
         setError("No se pudo cargar la bandeja de mensajes.");

@@ -3,6 +3,7 @@ import { supabase } from "../supabaseClient";
 import { subscribeTable } from "../lib/realtime";
 import { sonarMensaje } from "../lib/sonidoMensaje";
 import { asegurarSuscripcion } from "../lib/push";
+import { ventanaChatsMs } from "../lib/ajustesPlataforma";
 
 // Chats fijados "Taxi PE" y "Tonazo" (migración 20261022110000): los
 // mensajes que le tocan a esta cuenta (la base filtra por rol, envío
@@ -124,7 +125,7 @@ export function useMensajesPlataforma(usuarioId) {
     CANALES.forEach((canal) => {
       // Regla de las 24 h (migración 20261027140000): lo anterior no se muestra.
       const lista = mensajes.filter(
-        (m) => m.canal === canal && new Date(m.programado_para).getTime() >= Date.now() - 24 * 60 * 60 * 1000
+        (m) => m.canal === canal && new Date(m.programado_para).getTime() >= Date.now() - ventanaChatsMs()
       );
       const desde = leidos[canal] ? new Date(leidos[canal]).getTime() : 0;
       salida[canal] = {
