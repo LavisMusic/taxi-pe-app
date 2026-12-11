@@ -9330,6 +9330,135 @@ export default function Styles() {
         /* Mismo alto que los desplegables de Caja en escritorio. */
         .tz-barra-radar-grid .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger { height: 46px; min-height: 46px; }
       }
+      /* ---- Viaje con precio fijo (SolicitudViaje.jsx) ----
+         Tarjeta de la solicitud (los dos lados) y el borrador del pasajero:
+         entra con resorte y brillo del color del nivel del conductor. */
+      .tz-solicitud-card {
+        --tz-sol-color: #2be8ff;
+        align-self: stretch; display: flex; flex-direction: column; gap: 10px;
+        width: 100%; max-width: 420px; margin: 4px auto; padding: 12px; box-sizing: border-box;
+        border-radius: 16px; background: linear-gradient(160deg, rgba(20,13,40,0.96), rgba(12,8,28,0.96));
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 55%, transparent);
+        box-shadow: 0 0 22px color-mix(in srgb, var(--tz-sol-color) 22%, transparent), inset 0 0 18px color-mix(in srgb, var(--tz-sol-color) 6%, transparent);
+        animation: tz-solicitud-in .55s cubic-bezier(.34,1.56,.64,1) both;
+        text-align: left;
+      }
+      @keyframes tz-solicitud-in { from { opacity: 0; transform: translateY(14px) scale(.94); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-solicitud-card.is-pendiente { animation: tz-solicitud-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-solicitud-pulso 2.2s ease-in-out .6s infinite; }
+      @keyframes tz-solicitud-pulso {
+        0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--tz-sol-color) 18%, transparent); }
+        50% { box-shadow: 0 0 30px color-mix(in srgb, var(--tz-sol-color) 42%, transparent); }
+      }
+      .tz-solicitud-card.is-resuelta { opacity: .92; }
+      .tz-solicitud-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .tz-solicitud-titulo { font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--tz-sol-color); text-shadow: 0 0 10px color-mix(in srgb, var(--tz-sol-color) 55%, transparent); }
+      .tz-solicitud-reloj { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-size: 12px; }
+      .tz-solicitud-reloj svg { transform: rotate(-90deg); }
+      .tz-solicitud-reloj-fondo { fill: none; stroke: rgba(255,255,255,0.12); stroke-width: 3; }
+      .tz-solicitud-reloj-arco { fill: none; stroke: var(--tz-sol-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s ease; filter: drop-shadow(0 0 3px var(--tz-sol-color)); }
+      .tz-solicitud-reloj.is-urgente .tz-solicitud-reloj-arco { stroke: var(--danger); filter: drop-shadow(0 0 4px var(--danger)); }
+      .tz-solicitud-reloj.is-urgente b { color: var(--danger); animation: tz-solicitud-latido .5s ease-in-out infinite alternate; }
+      @keyframes tz-solicitud-latido { from { transform: scale(1); } to { transform: scale(1.15); } }
+      .tz-solicitud-mapa {
+        position: relative; height: 170px; border-radius: 12px; overflow: hidden;
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 35%, transparent);
+        animation: tz-minimapa-in .5s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-solicitud-mapa .tz-gm, .tz-solicitud-mapa-google { width: 100%; height: 100%; }
+      .tz-solicitud-mapa-cargando { display: flex; align-items: center; justify-content: center; background: #10141c; color: var(--text-dim); }
+      .tz-solicitud-card .tz-chat-minimapa { width: 100%; margin: 0; }
+      .tz-solicitud-datos { display: flex; align-items: center; gap: 12px; }
+      .tz-solicitud-precio {
+        flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-width: 96px; padding: 8px 10px; border-radius: 12px;
+        background: color-mix(in srgb, var(--tz-sol-color) 10%, transparent);
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 40%, transparent);
+      }
+      .tz-solicitud-precio small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-solicitud-precio strong { font-family: 'Orbitron', sans-serif; font-size: 20px; color: var(--yellow); text-shadow: 0 0 12px rgba(215,255,59,0.55); white-space: nowrap; }
+      .tz-solicitud-filas { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+      .tz-solicitud-filas p { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--text); line-height: 1.3; overflow: visible; }
+      .tz-solicitud-filas p svg { flex: 0 0 auto; margin-top: 2px; color: var(--tz-sol-color); }
+      .tz-solicitud-filas p span { min-width: 0; overflow-wrap: anywhere; }
+      .tz-solicitud-gemas span { color: var(--green); }
+      .tz-solicitud-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .tz-solicitud-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 12px; border: none; cursor: pointer;
+        font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .03em;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, filter .2s ease;
+      }
+      .tz-solicitud-btn:hover { transform: translateY(-1px) scale(1.03); filter: brightness(1.1); }
+      .tz-solicitud-btn:active { transform: scale(.96); }
+      .tz-solicitud-btn:disabled { opacity: .6; cursor: default; transform: none; }
+      .tz-solicitud-aceptar { background: var(--green); color: #06251a; box-shadow: 0 0 18px rgba(57,255,176,0.45); }
+      .tz-solicitud-rechazar { background: rgba(255,84,112,0.14); color: var(--danger); border: 1px solid rgba(255,84,112,0.55); box-shadow: 0 0 14px rgba(255,84,112,0.2); }
+      .tz-solicitud-espera { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-dim); }
+      .tz-solicitud-espera span { display: inline-flex; align-items: center; gap: 6px; }
+      .tz-solicitud-retirar { border: 1px solid rgba(255,84,112,0.5); background: transparent; color: var(--danger); border-radius: 999px; padding: 5px 12px; font-weight: 700; cursor: pointer; transition: transform .3s cubic-bezier(.34,1.56,.64,1), background .2s ease; }
+      .tz-solicitud-retirar:hover { background: rgba(255,84,112,0.12); transform: scale(1.05); }
+      .tz-solicitud-resultado { margin: 0; text-align: center; font-weight: 700; font-size: 14px; color: var(--text-dim); animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-solicitud-resultado.is-ok { color: var(--green); text-shadow: 0 0 10px rgba(57,255,176,0.45); }
+      .tz-solicitud-error { margin: 0; font-size: 12.5px; }
+      .tz-solicitud-card .tz-chat-bubble-time { align-self: flex-end; }
+      .tz-solicitud-puntos { display: flex; flex-direction: column; gap: 6px; }
+      .tz-solicitud-punto { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft); transition: border-color .3s ease, box-shadow .3s ease; }
+      .tz-solicitud-punto.is-falta { border-color: rgba(255,149,0,0.55); box-shadow: 0 0 12px rgba(255,149,0,0.2); }
+      .tz-solicitud-punto-ico { font-size: 17px; flex: 0 0 auto; }
+      .tz-solicitud-punto-texto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+      .tz-solicitud-punto-texto small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-solicitud-mini-btn {
+        flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 45%, transparent); background: color-mix(in srgb, var(--tz-sol-color) 8%, transparent); color: var(--tz-sol-color);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+      }
+      .tz-solicitud-mini-btn:hover { transform: scale(1.1); box-shadow: 0 0 12px color-mix(in srgb, var(--tz-sol-color) 45%, transparent); }
+      .tz-solicitud-mini-btn:disabled { opacity: .7; cursor: default; transform: none; }
+      .tz-solicitud-enviar {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border: none; border-radius: 14px; cursor: pointer;
+        background: linear-gradient(110deg, var(--tz-sol-color), color-mix(in srgb, var(--tz-sol-color) 55%, #ffffff));
+        color: #0a0716; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: .04em;
+        box-shadow: 0 0 22px color-mix(in srgb, var(--tz-sol-color) 50%, transparent);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, opacity .2s ease;
+      }
+      .tz-solicitud-enviar:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 0 30px color-mix(in srgb, var(--tz-sol-color) 70%, transparent); }
+      .tz-solicitud-enviar:active { transform: scale(.97); }
+      .tz-solicitud-enviar:disabled { opacity: .45; cursor: default; transform: none; box-shadow: none; }
+      .tz-solicitud-nota { font-size: 11.5px; color: var(--text-dim); text-align: center; }
+      .tz-senas-alert-detalle { margin: 0 0 12px; font-size: 15px; color: var(--text); }
+      .tz-senas-alert-detalle strong { font-family: 'Orbitron', sans-serif; color: var(--yellow); text-shadow: 0 0 10px rgba(215,255,59,0.5); }
+
+      /* Tarifas por km (admin, TarifasModal.jsx). */
+      .tz-tarifas-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .tz-tarifa-fila {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px;
+        background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft);
+        animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-tarifa-fila.is-editando { display: block; border-color: rgba(43,232,255,0.4); }
+      .tz-tarifa-quien { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; }
+      .tz-tarifa-quien strong { color: var(--text); font-size: 14.5px; }
+      .tz-tarifa-quien span { color: var(--text-dim); font-size: 12.5px; }
+      .tz-tarifa-montos { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-dim); }
+      .tz-tarifa-montos b { color: var(--yellow); }
+      .tz-tarifa-montos small { color: var(--cyan); }
+      .tz-tarifa-acciones { display: flex; align-items: center; gap: 6px; }
+      .tz-tarifa-mini {
+        width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        border: 1px solid rgba(43,232,255,0.4); background: rgba(43,232,255,0.06); color: var(--cyan);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+      }
+      .tz-tarifa-mini:hover { transform: scale(1.1); box-shadow: 0 0 12px rgba(43,232,255,0.35); }
+      .tz-tarifa-mini.is-peligro { border-color: rgba(255,84,112,0.5); background: rgba(255,84,112,0.08); color: var(--danger); }
+      .tz-tarifa-confirmar { height: 32px; padding: 0 12px; border-radius: 10px; border: none; background: var(--danger); color: #fff; font-weight: 800; cursor: pointer; animation: tz-solicitud-in .35s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-tarifa-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-tarifa-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .tz-tarifa-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .tz-tarifa-campo > span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-tarifa-campo-ancho { grid-column: 1 / -1; }
+      .tz-tarifa-ejemplo { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--cyan); }
+      .tz-tarifa-form-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+      @media (max-width: 480px) { .tz-tarifa-form-grid { grid-template-columns: 1fr; } }
+
       /* Barra lateral de niveles de servicio (ScrollSpySidebar), la misma
          de Caja: carril fijo a la derecha, visible también en celular;
          cada punto del color de su nivel, el activo crece con brillo y

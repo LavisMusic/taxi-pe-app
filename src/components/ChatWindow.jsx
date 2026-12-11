@@ -5,7 +5,7 @@ import EntradaChat from "./chat/EntradaChat";
 import AdjuntoMensaje from "./chat/AdjuntoMensaje";
 import { claseNota } from "../lib/adjuntosChat";
 import { createPortal } from "react-dom";
-import { Send, ShieldAlert, Loader2, Plus, Minus, ChevronUp, ChevronDown } from "lucide-react";
+import { Send, ShieldAlert, Loader2, ChevronUp, ChevronDown } from "lucide-react";
 import { formatTime, formatDate } from "../utils/format";
 import { supabase } from "../supabaseClient";
 import { canalViaje, CANAL_VIAJE_PRIVADO } from "../hooks/useGpsBroadcaster";
@@ -27,16 +27,13 @@ import {
 import { MAPA_NIVEL_COLOR } from "../lib/nivelServicio";
 import MapaViaje from "./MapaViaje";
 import AnimacionExitoNeon from "./AnimacionExitoNeon";
-import MiniMapaSenas from "./MiniMapaSenas";
+import InterruptorGema from "./InterruptorGema";
+import { TarjetaSolicitud, MapaSenas } from "./SolicitudViaje";
 import BotonReportar from "./BotonReportar";
 import { reportarServicio, servicioParaReportar } from "../lib/reportar";
 import logo from "../assets/logo.webp";
 
 
-const TARIFAS_RAPIDAS = ["S/ 1.50", "S/ 3.00", "S/ 4.50"];
-// Monto mínimo aceptado en la tarifa personalizada — "0" o negativo
-// sería literalmente un viaje gratis por accidente.
-const TARIFA_CUSTOM_MIN = 0.5;
 // Distancia (metros) al destino a partir de la cual se dispara el
 // aviso de proximidad + se recicla el botón de Cancelar -> Finalizar.
 const DISTANCIA_PROXIMIDAD_M = 50;
@@ -262,7 +259,7 @@ function tarifaDeTexto(texto) {
   return m ? Number(m[1]) : null;
 }
 
-function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onResponder, respondiendo, finOverrideISO, enCursoPermitido, gema = null }) {
+function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onResponder, respondiendo, finOverrideISO, enCursoPermitido, gema = null, solicitud = null }) {
   const [usarGema, setUsarGema] = useState(false);
   const [cantidadGema, setCantidadGema] = useState(1);
   const texto = mensaje?.mensaje ?? "";
@@ -281,6 +278,26 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
   // del historial (ver TarjetaEstadoViaje arriba).
   if (mensaje?.tipo === TIPO_MENSAJE_SISTEMA_VIAJE) {
     return <TarjetaEstadoViaje mensaje={mensaje} finOverrideISO={finOverrideISO} enCursoPermitido={enCursoPermitido} />;
+  }
+
+  // Solicitud de viaje con precio fijo (la manda el pasajero; el conductor
+  // la acepta o la rechaza). Debajo, la gema usada (si pagó con gemas).
+  if (solicitud && mensaje?.tipo === TIPO_MENSAJE_OFERTA && mensaje?.remitente === REMITENTE_PASAJERO) {
+    const conGema = mensaje?.gema_estado && mensaje.gema_estado !== "devuelta";
+    const tarifaSol = tarifaDeTexto(mensaje?.mensaje);
+    const valorSol = Number(mensaje?.gema_valor) || 0.1;
+    return (
+      <>
+        <TarjetaSolicitud mensaje={mensaje} estado={estadoOferta} {...solicitud} />
+        {mensaje?.gema_estado === "devuelta" && !solicitud.soyConductor && <LineaGema mensaje={mensaje} />}
+        {conGema &&
+          (solicitud.soyConductor ? (
+            <AvisoGemaConductor mensaje={mensaje} />
+          ) : (
+            <AvisoPagoGema color="verde" pagador cobras={tarifaSol != null ? Math.max(tarifaSol - valorSol, 0) : null} valor={valorSol} />
+          ))}
+      </>
+    );
   }
 
   if (esOfertaParaPasajero) {
@@ -386,7 +403,7 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
     const destinoMapa = punto(mensaje?.destino_lat, mensaje?.destino_lng);
     return (
       <div className={`tz-chat-bubble ${mine ? "tz-chat-bubble-mine" : ""}`}>
-        {(origenMapa || destinoMapa) && <MiniMapaSenas origen={origenMapa} destino={destinoMapa} />}
+        {(origenMapa || destinoMapa) && <MapaSenas origen={origenMapa} destino={destinoMapa} />}
         <p>{texto}</p>
         <span className="tz-chat-bubble-time">
           {hora}
@@ -414,76 +431,6 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
       </div>
       {avisoGema && <AvisoGemaConductor mensaje={mensaje} />}
     </>
-  );
-}
-
-// "Usar 1 gema verde": solo si tiene saldo; deshabilitado con su motivo si
-// la tarifa es menor a S/ 1 o el conductor ya llenó su tope.
-function InterruptorGema({ gema, tarifa, activo, onCambiar, cantidad = 1, onCantidad }) {
-  const valor = Number(gema.valor) || 0.1;
-  // Hasta cuántas: lo que permite la base (saldo, por viaje, por día, cupo
-  // del conductor) y sin pagar más que la tarifa (fase 1b).
-  const max = Math.max(0, Math.min(gema.max ?? 1, tarifa != null ? Math.floor(tarifa / valor + 1e-9) : 1));
-  const n = Math.max(1, Math.min(cantidad, max || 1));
-  const motivo =
-    gema.saldo < 1
-      ? null
-      : tarifa != null && tarifa < 1
-        ? "La gema se usa en viajes de S/ 1 o más."
-        : gema.lleno
-          ? "Este conductor ya completó su tope de gemas."
-          : max < 1
-            ? "Ya usaste las gemas que se permiten por hoy."
-            : "";
-  if (motivo === null) return null;
-  const bloqueado = motivo !== "";
-  const encendido = activo && !bloqueado;
-  return (
-    <div className={`tz-chat-gema-toggle ${encendido ? "is-on" : ""} ${bloqueado ? "is-bloqueado" : ""}`}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={encendido}
-        disabled={bloqueado}
-        onClick={() => onCambiar(!activo)}
-      >
-        <span className="tz-chat-gema-ico">
-          <IconoGema color="verde" size={18} />
-        </span>
-        <span className="tz-chat-gema-textos">
-          <strong>
-            {encendido
-              ? `Usar ${n} ${n === 1 ? "gema verde" : "gemas verdes"} (−S/ ${(valor * n).toFixed(2)})`
-              : `Usar gemas verdes (S/ ${valor.toFixed(2)} c/u)`}
-          </strong>
-          <small>
-            {bloqueado
-              ? motivo
-              : encendido && tarifa != null
-                ? `Pagas S/ ${Math.max(tarifa - valor * n, 0).toFixed(2)} · te quedan ${gema.saldo - n}`
-                : `Tienes ${gema.saldo} ${gema.saldo === 1 ? "gema" : "gemas"}`}
-          </small>
-        </span>
-        <span className={`tz-gemas-switch${encendido ? " tz-gemas-switch-on" : ""}`} aria-hidden="true">
-          <span className="tz-gemas-switch-bola" />
-        </span>
-      </button>
-      {encendido && max > 1 && onCantidad && (
-        <div className="tz-usar-gema-cantidad">
-          <span>¿Cuántas?</span>
-          <div className="tz-ajustes-contador">
-            <button type="button" onClick={() => onCantidad(Math.max(1, n - 1))} disabled={n <= 1} aria-label="Menos gemas">
-              <Minus size={14} />
-            </button>
-            <strong key={n}>{n}</strong>
-            <button type="button" onClick={() => onCantidad(Math.min(max, n + 1))} disabled={n >= max} aria-label="Más gemas">
-              <Plus size={14} />
-            </button>
-          </div>
-          <small>de {max} que puedes usar ahora</small>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -527,15 +474,24 @@ export default function ChatWindow({
   iconoCategoriaUrl = null,
   otroEscribiendo = false,
   onEscribiendo,
+  // Viaje con precio fijo: responder / retirar / vencer la solicitud.
+  onResponderSolicitud,
+  onCancelarSolicitud,
+  onVencerSolicitudes,
+  // Borrador de la solicitud (ComponerSolicitud), al final del chat.
+  borrador = null,
+  // Chat cerrado por un viaje con otro conductor (texto del aviso).
+  chatCerradoMotivo = null,
 }) {
-  const [enviando, setEnviando] = useState(false);
   const [respondiendo, setRespondiendo] = useState(false);
   const [errorOferta, setErrorOferta] = useState("");
   // Gema verde del pasajero frente a una oferta pendiente de este conductor.
   const [gemaPasajero, setGemaPasajero] = useState(null);
   const hayOfertaPendiente =
     remitentePropio === REMITENTE_PASAJERO &&
-    (mensajes || []).some((m) => m?.tipo === TIPO_MENSAJE_OFERTA && m?.estado_oferta === ESTADO_OFERTA_PENDIENTE);
+    (mensajes || []).some(
+      (m) => m?.tipo === TIPO_MENSAJE_OFERTA && m?.remitente === REMITENTE_CONDUCTOR && m?.estado_oferta === ESTADO_OFERTA_PENDIENTE
+    );
   useEffect(() => {
     if (!hayOfertaPendiente || !conductorId) return undefined;
     let cancel = false;
@@ -550,12 +506,6 @@ export default function ChatWindow({
   const [cancelando, setCancelando] = useState(false);
   const [marcandoRecogido, setMarcandoRecogido] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
-  // Negociación abierta (Conductor) — el "+" al lado de las 3 tarifas
-  // fijas revela este input; nunca se envía sin pasar la validación de
-  // enviarTarifaCustom (monto estrictamente > 0).
-  const [mostrarInputTarifa, setMostrarInputTarifa] = useState(false);
-  const [tarifaCustom, setTarifaCustom] = useState("");
-  const [errorTarifaCustom, setErrorTarifaCustom] = useState("");
   // Distancia en vivo auto-destino (Haversine, calculada en
   // MapaViaje.jsx) — null hasta que haya conductor Y destino conocidos.
   const [distanciaDestino, setDistanciaDestino] = useState(null);
@@ -826,6 +776,9 @@ export default function ChatWindow({
       // proponer una nueva en el acto, en el mismo hilo, sin que el
       // pasajero tenga que "volver a llamar".
       if (estado === ESTADO_OFERTA_RECHAZADA) return false;
+      // Solicitud que se cerró sin viaje (venció, la retiró, la rechazó o
+      // fue con otro conductor): tampoco cierra el hilo.
+      if (m?.cierre) return false;
       if (estado === ESTADO_OFERTA_FINALIZADO || estado === ESTADO_OFERTA_CANCELADA) {
         // Bug de Modal "Fantasma" / Chat Post-Cancelación: mismo
         // conductor/pasajero comparten UN SOLO hilo de por vida — un
@@ -844,7 +797,9 @@ export default function ChatWindow({
         // directos" apenas se cancela). Un aviso de sistema no cuenta;
         // una llamada nueva sí.
         const idx = listaMensajes.indexOf(m);
-        const hayLlamadaNueva = listaMensajes.slice(idx + 1).some((sig) => sig?.tipo === TIPO_MENSAJE_SENAS);
+        const hayLlamadaNueva = listaMensajes
+          .slice(idx + 1)
+          .some((sig) => sig?.tipo === TIPO_MENSAJE_SENAS || (sig?.tipo === TIPO_MENSAJE_OFERTA && sig?.remitente === REMITENTE_PASAJERO));
         if (hayLlamadaNueva) return false;
       }
       return true;
@@ -934,26 +889,8 @@ export default function ChatWindow({
     estadoViaje === ESTADO_OFERTA_FINALIZADO ||
     estadoViaje === ESTADO_OFERTA_CANCELADA;
   const enNegociacion = !viajeAceptado && !pasajeroABordo && !viajeCerrado;
-  // Bloqueo de Mensaje Directo: el Conductor no debería poder proponer
-  // una tarifa (respuesta rápida o monto libre) a un hilo vacío (nadie
-  // pidió nada todavía), mientras ya hay un viaje en curso, ni mientras
-  // el hilo está cerrado (`viajeCerrado` — finalizado O cancelado, ver
-  // arriba: ESE es justo el fix de "el conductor sigue teniendo acceso a
-  // escribir y mandar mensajes directos" apenas se cancela un viaje) —
-  // "solicitud activa del pasajero" en este esquema es simplemente "el
-  // hilo ya tiene algún mensaje" + "seguimos en negociación". Una oferta
-  // RECHAZADA (distinto de cancelada) sigue sin bloquear nada — el
-  // Conductor debe poder proponer una tarifa nueva ahí mismo, sin que el
-  // pasajero tenga que volver a llamar.
-  const puedeProponerTarifa = enNegociacion && listaMensajes.length > 0;
   // Botón de hacer señas (Pasajero): flota encima del final del chat.
-  const mostrarBotonTonazo = !loading && remitentePropio === REMITENTE_PASAJERO && !ofertaVigente;
-  // Tarifas rápidas (Conductor): también flotan, centradas, sobre el chat.
-  const mostrarTarifasRapidas = !loading && remitentePropio === REMITENTE_CONDUCTOR && puedeProponerTarifa;
-  // Una sola encuesta a la vez: con una oferta esperando respuesta del
-  // pasajero, los botones de tarifa quedan apagados (si la rechaza, se
-  // vuelven a encender). La base también lo impide.
-  const ofertaEnEspera = estadoOfertaVigente === ESTADO_OFERTA_PENDIENTE;
+  const mostrarBotonTonazo = !loading && remitentePropio === REMITENTE_PASAJERO && !ofertaVigente && !borrador;
 
   // Ocultamiento estricto del mapa — `<MapaViaje/>` NO se monta en
   // absoluto durante Fase 0 (contacto) ni Fase 1 (negociación): recién
@@ -972,6 +909,17 @@ export default function ChatWindow({
   // antes disparaba ese botón ahora la dispara un efecto aparte, ver
   // más abajo.
   const mostrarPanelViaje = (viajeAceptado || pasajeroABordo) && !viajeCerrado;
+
+  // El pasajero se fue con otro conductor: este chat queda cerrado (del
+  // lado del conductor) hasta que el pasajero vuelva a escribir. Del lado
+  // del pasajero lo decide la Home (chatCerradoMotivo).
+  const ultimaSolicitud = [...listaMensajes].reverse().find((m) => m?.tipo === TIPO_MENSAJE_OFERTA && m?.remitente === REMITENTE_PASAJERO);
+  const cerradoPorOtro =
+    remitentePropio === REMITENTE_CONDUCTOR &&
+    ultimaSolicitud?.cierre === "otro_conductor" &&
+    !listaMensajes.slice(listaMensajes.indexOf(ultimaSolicitud) + 1).some((m) => m?.remitente === REMITENTE_PASAJERO);
+  const motivoCierre =
+    chatCerradoMotivo || (cerradoPorOtro ? "El pasajero eligió a otro conductor: el chat se abre de nuevo si vuelve a escribirte." : null);
 
   // Tarjeta Neón Única: se busca por CONTENIDO exacto (mismo criterio
   // que ya usa la detección de cancelación remota, más abajo) porque
@@ -1154,48 +1102,17 @@ export default function ChatWindow({
     }, 1000);
   };
 
-  // Tarifa rápida (Conductor) — a diferencia de "Hacer Señas", esto SÍ
-  // manda tipo/estado_oferta (ver enviarMensaje en useChatMensajes.js),
-  // es lo que arma la propuesta de tarifa del lado del Pasajero.
-  //
-  // BUG real que corrijo acá: el `{error}` que devuelve `onEnviar` se
-  // descartaba por completo — si el insert fallaba (RLS, red, lo que
-  // sea), el conductor no se enteraba de nada: el spinner del botón
-  // simplemente se apagaba y la "encuesta" nunca le aparecía al
-  // pasajero, sin ningún indicio de que algo salió mal. Devuelve el
-  // resultado para que quien llama (enviarTarifaCustom) también pueda
-  // reaccionar.
-  const enviarOferta = async (tarifa) => {
-    if (enviando || ofertaEnEspera) return { error: null };
-    setEnviando(true);
-    const { error } = (await onEnviar(remitentePropio, tarifa, { tipo: TIPO_MENSAJE_OFERTA, estado_oferta: ESTADO_OFERTA_PENDIENTE })) ?? {};
-    setEnviando(false);
-    if (error) {
-      console.error("Error al enviar la oferta de tarifa:", error);
-      setErrorOferta("No se pudo enviar la tarifa. Intenta de nuevo.");
+  const handleResponderSolicitud = async (mensajeId, aceptar) => {
+    const r = (await onResponderSolicitud?.(mensajeId, aceptar)) || {};
+    if (!r.error && r.status === "ok") {
+      const nuevo = aceptar ? ESTADO_OFERTA_ACEPTADA : ESTADO_OFERTA_RECHAZADA;
+      setOfertasLocales((prev) => ({ ...prev, [mensajeId]: nuevo }));
+      if (aceptar) {
+        setEstadoViaje(ESTADO_OFERTA_ACEPTADA);
+        canalViajeRef.current?.send({ type: "broadcast", event: "estado_viaje_actualizado", payload: { estado: ESTADO_OFERTA_ACEPTADA } });
+      }
     }
-    return { error };
-  };
-
-  // Negociación abierta — candado real (no solo el `min` del input,
-  // que un navegador no siempre hace cumplir sin un <form> nativo):
-  // texto vacío, no-numérico, cero o negativo se rechazan ACÁ, antes de
-  // llamar a enviarOferta. "0 o negativo" literalmente sería regalar
-  // el viaje por un dedo que resbaló en la pantalla.
-  const enviarTarifaCustom = async () => {
-    const valor = Number(tarifaCustom);
-    if (!tarifaCustom.trim() || Number.isNaN(valor) || valor <= 0) {
-      setErrorTarifaCustom("Ingresa un monto válido, mayor a 0.");
-      return;
-    }
-    setErrorTarifaCustom("");
-    // Si falló, el input/form se quedan tal cual (no se limpian solos)
-    // para que el conductor pueda reintentar sin volver a escribir el
-    // monto — antes se cerraba igual, como si hubiera salido bien.
-    const { error } = await enviarOferta(`S/ ${valor.toFixed(2)}`);
-    if (error) return;
-    setTarifaCustom("");
-    setMostrarInputTarifa(false);
+    return r;
   };
 
   const handleResponderOferta = async (mensajeId, nuevoEstado, usarGema = false) => {
@@ -1609,7 +1526,7 @@ export default function ChatWindow({
       )}
 
       <div
-        className={`tz-chat-messages ${mostrarPanelViaje && remitentePropio === REMITENTE_PASAJERO ? "tz-chat-messages-mini" : ""} ${mostrarBotonTonazo || mostrarTarifasRapidas ? "tz-chat-messages-con-tonazo" : ""}`}
+        className={`tz-chat-messages ${mostrarPanelViaje && remitentePropio === REMITENTE_PASAJERO ? "tz-chat-messages-mini" : ""} ${mostrarBotonTonazo ? "tz-chat-messages-con-tonazo" : ""}`}
         ref={listRef}
       >
         {loading ? (
@@ -1657,6 +1574,18 @@ export default function ChatWindow({
                 onResponder={handleResponderOferta}
                 respondiendo={respondiendo}
                 gema={esOfertaParaPasajero ? gemaPasajero : null}
+                solicitud={
+                  m?.tipo === TIPO_MENSAJE_OFERTA && m?.remitente === REMITENTE_PASAJERO
+                    ? {
+                        soyConductor: remitentePropio === REMITENTE_CONDUCTOR,
+                        color: colorCategoria,
+                        iconoCategoriaUrl,
+                        onResponder: handleResponderSolicitud,
+                        onCancelar: onCancelarSolicitud,
+                        onVencer: onVencerSolicitudes,
+                      }
+                    : null
+                }
                 finOverrideISO={m?.id === mensajeInicioViaje?.id ? finViajeLocal : null}
                 enCursoPermitido={enCursoPermitido}
               />
@@ -1679,6 +1608,7 @@ export default function ChatWindow({
           // mostrando, es porque el viaje SÍ es genuinamente en curso.
           <TarjetaEstadoViaje mensaje={{ id: "sync-inicio-viaje", created_at: inicioViajeLocal }} enCursoPermitido={true} />
         )}
+        {!loading && borrador}
         {otroEscribiendo && (
           <div className="tz-chat-bubble tz-chat-typing" aria-label="Escribiendo…">
             <span className="tz-chat-typing-dot" />
@@ -1699,87 +1629,6 @@ export default function ChatWindow({
           <p className="tz-error" style={{ margin: 0 }}>
             {errorOferta}
           </p>
-        )}
-
-        {/* Escudo Anti-Spam Conductor (Fase 2): antes este bloque se
-           montaba siempre que el remitente fuera Conductor, y solo
-           deshabilitaba los botones con `puedeProponerTarifa` — quedaba
-           en el DOM (y en el layout) incluso en Fase 0 (hilo vacío),
-           'en_transito', 'cancelado' o 'finalizado', rompiendo el
-           layout con chips inútiles. Ahora `puedeProponerTarifa`
-           (Fase 1 estricta: sin oferta aceptada/en curso, con al menos
-           un mensaje ya en el hilo) decide si el bloque existe, no solo
-           si está habilitado — `null` directo en cualquier otro
-           estado. */}
-        {/* `!loading` (Fix Fase 2 punto 3): mientras el fetch inicial del
-           hilo todavía no resolvió, `ofertaVigente`/`estadoOfertaVigente`
-           valen su default "vacío" (mensajes=[] todavía) — sin este
-           chequeo, reabrir un chat ya cerrado mostraba estos botones
-           habilitados por una fracción de segundo, la ventana real
-           detrás de "el modal se reabre reseteando los bloqueos". */}
-        {mostrarTarifasRapidas && (
-          <>
-            <div className="tz-chat-quickrow">
-              {TARIFAS_RAPIDAS.map((tarifa) => (
-                <button
-                  key={tarifa}
-                  type="button"
-                  className="tz-chat-quickreply-btn"
-                  disabled={enviando || ofertaEnEspera}
-                  onClick={() => enviarOferta(tarifa)}
-                >
-                  {tarifa}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="tz-chat-quickreply-btn tz-chat-quickreply-plus"
-                disabled={ofertaEnEspera}
-                onClick={() => {
-                  setMostrarInputTarifa((v) => !v);
-                  setErrorTarifaCustom("");
-                }}
-                aria-label="Proponer otro monto"
-                title="Proponer otro monto"
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-            {mostrarInputTarifa && (
-              <div className="tz-chat-tarifa-custom-row">
-                <input
-                  type="number"
-                  min={TARIFA_CUSTOM_MIN}
-                  step="0.10"
-                  inputMode="decimal"
-                  className="tz-text-input tz-chat-tarifa-custom-input"
-                  placeholder="Ej. 10.50"
-                  value={tarifaCustom}
-                  onChange={(e) => {
-                    setTarifaCustom(e.target.value);
-                    setErrorTarifaCustom("");
-                  }}
-                />
-                <button
-                  type="button"
-                  className="tz-chat-send-btn"
-                  disabled={enviando || ofertaEnEspera}
-                  onClick={enviarTarifaCustom}
-                  aria-label="Enviar tarifa"
-                >
-                  <Send size={15} />
-                </button>
-              </div>
-            )}
-            {ofertaEnEspera && (
-              <p className="tz-chat-oferta-espera">Esperando la respuesta del pasajero…</p>
-            )}
-            {errorTarifaCustom && (
-              <p className="tz-error" style={{ margin: 0, fontSize: 12 }}>
-                {errorTarifaCustom}
-              </p>
-            )}
-          </>
         )}
 
         {/* Escudo Anti-Spam Pasajero (Fase 2): "Hacer Señas" es EXCLUSIVO
@@ -1864,7 +1713,9 @@ export default function ChatWindow({
            nuevo); bloquear el chat ahí impediría reintentar un precio
            nuevo con el mismo conductor/pasajero sin tener que volver a
            llamar. */}
-        {loading ? null : viajeCerrado || viajeCancelado ? (
+        {loading ? null : motivoCierre ? (
+          <p className="tz-chat-cerrado-aviso">🔒 {motivoCierre}</p>
+        ) : viajeCerrado || viajeCancelado ? (
           <p className="tz-chat-cerrado-aviso">🔒 El chat se ha cerrado</p>
         ) : (
           <div className="tz-chat-input-row">

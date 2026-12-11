@@ -1106,7 +1106,13 @@ export default function ConductorPage() {
             <span className="tz-senas-alert-icon" aria-hidden="true">
               🙋‍♂️
             </span>
-            <h2>{estadoActivo ? "¡Alguien necesita tu servicio!" : "¡Alguien quiere unirse a la carrera!"}</h2>
+            <h2>{alertaSenas.precio ? "¡Nueva solicitud de viaje!" : estadoActivo ? "¡Alguien necesita tu servicio!" : "¡Alguien quiere unirse a la carrera!"}</h2>
+            {alertaSenas.precio && (
+              <p className="tz-senas-alert-detalle">
+                <strong>{alertaSenas.precio}</strong>
+                {alertaSenas.destino ? ` · ${alertaSenas.destino}` : ""}
+              </p>
+            )}
             <button
               type="button"
               className="tz-scan-btn tz-senas-alert-btn"
@@ -1116,7 +1122,7 @@ export default function ConductorPage() {
                 descartarAlertaSenas();
               }}
             >
-              Ver Chat
+              {alertaSenas.precio ? "Ver solicitud" : "Ver Chat"}
             </button>
           </div>
         </div>

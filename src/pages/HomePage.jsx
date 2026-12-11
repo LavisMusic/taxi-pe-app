@@ -472,6 +472,11 @@ export default function HomePage() {
   const conductoresDeChats = useConductoresDeMisChats(esPasajero, idsChats);
   const conductorPorId = (id) => conductores.find((c) => c.id === id) ?? conductoresDeChats[id] ?? null;
   const chatConductor = chatConductorId ? conductorPorId(chatConductorId) : null;
+  // Con un viaje en curso, solo sigue abierto el chat de ese conductor.
+  const motivoChatCerrado =
+    conductorAcordadoId && chatConductorId && conductorAcordadoId !== chatConductorId
+      ? "Tienes un viaje en curso con otro conductor: este chat se abre de nuevo cuando termine."
+      : null;
   // Mensajes del pasajero: todos sus chats de las últimas 24 h, el más
   // reciente arriba, con el último mensaje, la hora y los no leídos.
   const chatsMensajes = Object.keys(ultimaActividad)
@@ -676,6 +681,7 @@ export default function HomePage() {
                         categorias={categorias}
                         destino={destinoSeleccionado}
                         autoContactar={chatAuto}
+                        chatCerradoMotivo={motivoChatCerrado}
                         onLimpiarDestino={() => {
                           setDestinoSeleccionado(null);
                           setSeleccionados({});
@@ -966,6 +972,7 @@ export default function HomePage() {
           // contextual "...hasta {destino.nombre}?").
           destino={destinoSeleccionado}
           autoContactar={chatAuto}
+          chatCerradoMotivo={motivoChatCerrado}
           // Limpieza de memoria (anti-reciclaje): al cancelar o
           // finalizar un viaje, ChatWindow.jsx llama esto para que el
           // próximo viaje NO herede un destino de la carrera anterior.

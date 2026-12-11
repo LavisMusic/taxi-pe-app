@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car } from "lucide-react";
+import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car, Route } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useLocalidades } from "../hooks/useLocalidades";
@@ -55,6 +55,7 @@ import GestorDescripcionesModal from "../components/admin/GestorDescripcionesMod
 import AdminLocalidadesModal from "../components/admin/AdminLocalidadesModal";
 import UsuariosModal from "../components/admin/UsuariosModal";
 import CategoriasModal from "../components/admin/CategoriasModal";
+import TarifasModal from "../components/admin/TarifasModal";
 import PeticionesModal from "../components/admin/PeticionesModal";
 import PanelVentaRegistrada from "../components/PanelVentaRegistrada";
 import { ventaParaPanel } from "../lib/ventaBoleta";
@@ -290,6 +291,7 @@ export default function AdminDashboardPage() {
   const [descripcionesOpen, setDescripcionesOpen] = useState(false);
   const gestorDescripciones = useDescripciones();
   const [localidadesOpen, setLocalidadesOpen] = useState(false);
+  const [tarifasOpen, setTarifasOpen] = useState(false);
   const {
     localidades,
     loading: localidadesLoading,
@@ -665,6 +667,11 @@ export default function AdminDashboardPage() {
           <MapPin size={18} />
           Localidades
         </button>
+        {/* Viaje con precio fijo: tarifa mínima y precio por km. */}
+        <button className="tz-footer-btn tz-footer-btn-localidades tz-pie-admin is-alt2" onClick={() => setTarifasOpen(true)}>
+          <Route size={18} />
+          Tarifas
+        </button>
         <button className="tz-footer-btn tz-footer-btn-ajustes tz-pie-admin is-alt" onClick={() => setAjustesOpen(true)}>
           <SlidersHorizontal size={18} />
           Ajustes
@@ -854,6 +861,7 @@ export default function AdminDashboardPage() {
           onClose={() => setLocalidadesOpen(false)}
         />
       )}
+      {tarifasOpen && <TarifasModal categorias={categoriasCRUD} onClose={() => setTarifasOpen(false)} />}
       {categoriasOpen && (
         <CategoriasModal
           categorias={categoriasCRUD}

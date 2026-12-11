@@ -62,6 +62,8 @@ function HiloConversacion({ conductorId, pasajeroId, nivelServicio, iconoCategor
     marcarFinDeViaje,
     notificarEscribiendo,
     marcarLeidoPorConductor,
+    responderSolicitud,
+    vencerSolicitudes,
   } = useChatMensajes(conductorId, pasajeroId);
 
   // Al abrir este hilo, todo lo que mandó el pasajero queda "leído" —
@@ -97,6 +99,8 @@ function HiloConversacion({ conductorId, pasajeroId, nivelServicio, iconoCategor
       iconoCategoriaUrl={iconoCategoriaUrl}
       otroEscribiendo={otroEscribiendo}
       onEscribiendo={notificarEscribiendo}
+      onResponderSolicitud={responderSolicitud}
+      onVencerSolicitudes={vencerSolicitudes}
     />
   );
 }

@@ -153,7 +153,7 @@ export function useChatMensajes(conductorId, pasajeroId) {
       const { data, error: fetchError } = await supabase
         .from("chat_mensajes")
         .select(
-          "id, conductor_id, pasajero_id, remitente, mensaje, tipo, estado_oferta, destino_lat, destino_lng, origen_lat, origen_lng, leido, created_at, viaje_fin_at, gema_usada, gema_estado, gema_valor, gemas_cantidad"
+          "id, conductor_id, pasajero_id, remitente, mensaje, tipo, estado_oferta, destino_lat, destino_lng, origen_lat, origen_lng, leido, created_at, viaje_fin_at, gema_usada, gema_estado, gema_valor, gemas_cantidad, viaje_km, destino_nombre, cierre"
         )
         .eq("conductor_id", conductorId)
         .eq("pasajero_id", pasajeroId)
@@ -535,6 +535,37 @@ export function useChatMensajes(conductorId, pasajeroId) {
     }
   }, [conductorId, pasajeroId]);
 
+  // Viaje con precio fijo (20270106100000): el conductor acepta o rechaza
+  // la solicitud del pasajero; el pasajero la retira; al terminar la cuenta
+  // atrás cualquiera de los dos la cierra como vencida (decide la base).
+  // Devuelven { status } o { error }.
+  const rpcSolicitud = async (fn, args) => {
+    try {
+      const { data, error: e } = await supabase.rpc(fn, args);
+      if (e) {
+        console.error(fn + ":", e);
+        return { error: e };
+      }
+      return { status: data?.status ?? "ok", ...(data || {}) };
+    } catch (err) {
+      return { error: err };
+    }
+  };
+  const responderSolicitud = useCallback(
+    async (mensajeId, aceptar) => {
+      const r = await rpcSolicitud("taxi_responder_solicitud", { p_mensaje_id: mensajeId, p_aceptar: !!aceptar });
+      if (!r.error) window.dispatchEvent(new Event("tz-gemas-cambio"));
+      return r;
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const cancelarSolicitud = useCallback((mensajeId) => rpcSolicitud("taxi_cancelar_solicitud", { p_mensaje_id: mensajeId }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const vencerSolicitudes = useCallback(async () => {
+    const r = await rpcSolicitud("taxi_vencer_solicitudes", {});
+    refresh();
+    return r;
+  }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
     mensajes,
     loading,
@@ -542,6 +573,9 @@ export function useChatMensajes(conductorId, pasajeroId) {
     otroEscribiendo,
     enviarMensaje,
     responderOferta,
+    responderSolicitud,
+    cancelarSolicitud,
+    vencerSolicitudes,
     marcarPasajeroRecogido,
     cancelarViaje,
     finalizarViaje,
@@ -685,6 +719,10 @@ export function useHilosChatConductor(conductorId) {
         (payload) => {
           if (payload?.eventType === "INSERT" && payload?.new?.tipo === TIPO_MENSAJE_SENAS) {
             setAlertaSenas({ pasajeroId: payload.new.pasajero_id, mensajeId: payload.new.id });
+          }
+          // Solicitud de viaje con precio fijo: el mismo aviso a pantalla completa.
+          if (payload?.eventType === "INSERT" && payload?.new?.tipo === TIPO_MENSAJE_OFERTA && payload?.new?.remitente === REMITENTE_PASAJERO) {
+            setAlertaSenas({ pasajeroId: payload.new.pasajero_id, mensajeId: payload.new.id, precio: payload.new.mensaje, destino: payload.new.destino_nombre });
           }
           refresh();
         }
