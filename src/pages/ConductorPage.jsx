@@ -899,7 +899,7 @@ export default function ConductorPage() {
             <div className="tz-method-history" style={{ marginTop: 18 }}>
               <span className="tz-method-history-label">Mi perfil de chat</span>
               <p className="tz-camera-note" style={{ margin: "0 0 8px" }}>
-                Esto es lo que ve un pasajero al abrir el chat contigo.
+                Tu tarjeta, como la ve un pasajero. Tu descripción se muestra solo en tu perfil.
               </p>
 
               {editandoDescripcion ? (

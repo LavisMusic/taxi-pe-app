@@ -749,28 +749,52 @@ export default function HomePage() {
            centrados (ver .tz-radar-bar en Styles.jsx) — antes vivía
            suelto más abajo, entre las pestañas y la lista. */}
         <div className="tz-radar-bar">
-          {/* Pasajero con sesión: el filtro de ubicación a la izquierda y
-             sus gemas a la derecha (centradas en su mitad). El filtro
-             siempre ocupa su lugar: sin él, las gemas se iban al centro. */}
-          <div className={esPasajero && misGemas != null ? "tz-fila-saldo-localidad" : "tz-fila-localidad"}>
-            <div className="tz-localidad-filtro-wrap">
-              {/* Departamento › Provincia › Distrito: solo lugares con
-                 conductores (o localidades del admin). */}
-              <SelectorUbigeo
-                valor={ubigeoFiltro}
-                onCambiar={setUbigeoFiltro}
-                disponibles={disponiblesFiltro}
-                client={supabase}
-                ariaLabel="Filtrar por ubicación"
-              />
+          {/* Como la barra de Caja Tonazo: RADAR (sin recuadro) donde allá va
+             el botón de Taxi PE, «Localidad» centrado y las gemas donde
+             allá van las gemas. En celular: el filtro arriba y RADAR +
+             gemas en la fila de abajo, cada uno en su mitad. */}
+          <div className={`tz-barra-radar-grid${esPasajero && misGemas != null ? " con-gemas" : ""}`}>
+            <div className="tz-barra-radar-lado tz-barra-radar-izq">
+              <button
+                type="button"
+                className="tz-radar-btn tz-radar-btn-libre"
+                onClick={handleAbrirRadar}
+                aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
+              >
+                <span className="tz-radar-btn-anim" aria-hidden="true">
+                  <span className="tz-radar-mini">
+                    <span className="tz-radar-mini-barrido" />
+                    <span className="tz-radar-mini-punto" />
+                  </span>
+                  <span className="tz-radar-btn-texto" data-texto="RADAR">
+                    RADAR
+                  </span>
+                </span>
+              </button>
             </div>
-            {esPasajero && misGemas != null && (
-              <div className="tz-fila-saldo">
-                {/* Gemas cruzadas: verdes (comprando en tiendas) y
-                   celestes (viajando). Al subir, aparece la gema ganada. */}
-                <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
+            <div className="tz-barra-radar-centro">
+              <label className="tz-barra-radar-etiqueta">Localidad</label>
+              <div className="tz-localidad-filtro-wrap">
+                {/* Departamento › Provincia › Distrito: solo lugares con
+                   conductores (o localidades del admin). */}
+                <SelectorUbigeo
+                  valor={ubigeoFiltro}
+                  onCambiar={setUbigeoFiltro}
+                  disponibles={disponiblesFiltro}
+                  client={supabase}
+                  ariaLabel="Filtrar por ubicación"
+                />
               </div>
-            )}
+            </div>
+            <div className="tz-barra-radar-lado tz-barra-radar-der">
+              {esPasajero && misGemas != null && (
+                <div className="tz-fila-saldo">
+                  {/* Gemas cruzadas: verdes (comprando en tiendas) y
+                     celestes (viajando). Al subir, aparece la gema ganada. */}
+                  <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
+                </div>
+              )}
+            </div>
           </div>
           {/* El Buscador Inteligente se mudó adentro de <RadarGlobal/> —
              acá solo queda mostrar el destino YA elegido (si hay) y el
@@ -797,22 +821,6 @@ export default function HomePage() {
               )}
             </div>
           )}
-          <button
-            type="button"
-            className="tz-radar-btn"
-            onClick={handleAbrirRadar}
-            aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
-          >
-            <span className="tz-radar-btn-anim" aria-hidden="true">
-              <span className="tz-radar-mini">
-                <span className="tz-radar-mini-barrido" />
-                <span className="tz-radar-mini-punto" />
-              </span>
-              <span className="tz-radar-btn-texto" data-texto="RADAR">
-                RADAR
-              </span>
-            </span>
-          </button>
         </div>
 
         {loading ? (

@@ -3334,6 +3334,23 @@ export default function Styles() {
         height: 100%;
         z-index: 0;
       }
+      /* Radar a pantalla completa (móvil y escritorio). En escritorio el
+         buscador y los chips van arriba a la izquierda. */
+      .tz-modal-backdrop.tz-radar-full { padding: 0; background: #05080f; backdrop-filter: none; }
+      .tz-radar-full .tz-radar-modal {
+        max-width: none; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; border: 0; box-shadow: none;
+        animation: tz-radar-full-in 0.45s cubic-bezier(.34,1.3,.64,1) both;
+      }
+      @keyframes tz-radar-full-in { from { opacity: 0; transform: scale(0.92); border-radius: 24px; } to { opacity: 1; transform: none; border-radius: 0; } }
+      .tz-radar-full .tz-anuncio-close { top: calc(16px + env(safe-area-inset-top, 0px)); }
+      .tz-radar-full .tz-radar-buscador-wrap,
+      .tz-radar-full .tz-radar-cambiar-btn,
+      .tz-radar-full .tz-radar-loading { top: calc(16px + env(safe-area-inset-top, 0px)); }
+      .tz-radar-full .tz-radar-confirmar-btn { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+      .tz-radar-full .tz-radar-empty { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+      @media (min-width: 768px) {
+        .tz-radar-full .tz-radar-buscador-wrap { width: 440px; }
+      }
       .tz-radar-cambiar-btn {
         position: absolute;
         top: 16px;
@@ -3482,13 +3499,39 @@ export default function Styles() {
       .tz-radar-map-g ~ .tz-radar-mi-ubicacion { bottom: 118px; }
       .tz-buscador-item-sec { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; opacity: 0.65; }
       /* Chips: Casa, Trabajo y destinos frecuentes, bajo el buscador. */
+      /* Una línea; la flechita despliega hasta 3 (más: se desplaza). El
+         relleno de 10px deja entera la luz de cada chip (antes se cortaba
+         arriba y abajo por el overflow). */
+      .tz-radar-chips-caja { position: relative; margin-top: 2px; }
       .tz-radar-chips {
-        display: flex; gap: 7px; margin-top: 8px; overflow-x: auto; padding: 2px 2px 6px;
-        scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        display: flex; flex-wrap: wrap; column-gap: 7px; row-gap: 8px; box-sizing: border-box;
+        margin: 0 -10px; padding: 10px; max-height: 52px; overflow: hidden;
+        transition: max-height 0.45s cubic-bezier(.34,1.3,.64,1);
+        scrollbar-width: none;
       }
       .tz-radar-chips::-webkit-scrollbar { display: none; }
+      .tz-radar-chips-caja.con-flecha .tz-radar-chips { padding-right: 52px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips { max-height: 132px; overflow-y: auto; }
+      .tz-radar-chip.is-fuera { visibility: hidden; opacity: 0; }
+      /* Desplegada: la dirección se lee entera (hasta 2 líneas por chip). */
+      .tz-radar-chips-caja.is-abierta .tz-radar-chip { height: auto; min-height: 32px; border-radius: 16px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chip-main { white-space: normal; text-align: left; line-height: 1.15; padding: 6px 11px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chip-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips { max-height: 156px; }
+      .tz-radar-chips-flecha {
+        position: absolute; top: 10px; right: 0; z-index: 2; width: 32px; height: 32px; padding: 0;
+        display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+        background: rgba(10,7,22,0.94); border: 1px solid rgba(43,232,255,0.6); color: var(--cyan);
+        box-shadow: 0 0 12px rgba(43,232,255,0.35), 0 4px 12px rgba(0,0,0,0.45);
+        animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .tz-radar-chips-flecha svg { transition: transform 0.45s cubic-bezier(.34,1.56,.64,1); }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips-flecha svg { transform: rotate(180deg); }
+      .tz-radar-chips-flecha:active { transform: scale(0.86); }
       .tz-radar-chip {
-        flex-shrink: 0; display: inline-flex; align-items: center; max-width: 190px;
+        flex-shrink: 0; display: inline-flex; align-items: center; height: 32px; box-sizing: border-box; max-width: 100%;
+        transition: opacity 0.3s ease;
         border-radius: 999px; background: rgba(10,7,22,0.92); border: 1px solid rgba(43,232,255,0.45);
         box-shadow: 0 0 12px rgba(43,232,255,0.22), 0 4px 12px rgba(0,0,0,0.45);
         animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
@@ -3634,7 +3677,7 @@ export default function Styles() {
          solo flota al lado, no es clickeable (pointer-events:none, el
          click sigue siendo sobre el punto). */
       /* Radar: el vehículo con su luz (RutaNeon.jsx), sin círculo. */
-      .tz-vehiculo-luz { width: 38px; height: 38px; flex-shrink: 0; }
+      .tz-vehiculo-luz { width: 30px; height: 30px; flex-shrink: 0; }
       .tz-vehiculo-marker-group {
         display: flex;
         align-items: center;
@@ -3861,6 +3904,10 @@ export default function Styles() {
          (Home/ConductorPage/ChatModal): sea cual sea la vista, una
          descripción larga nunca deforma la tarjeta ni se sale del
          marco, se corta con "…" a la 4ª línea. */
+      /* Tarjeta del conductor sin descripción (va en su perfil): estado
+         y placa en una sola fila, la tarjeta queda más baja. */
+      .tz-card-bottom.tz-card-bottom-fila { flex-direction: row; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+      .tz-card-bottom-fila .tz-card-priceqty { margin-left: auto; }
       .tz-card-desc-clamp {
         margin: 4px 0 0;
         color: var(--text-dim);
@@ -9234,6 +9281,55 @@ export default function Styles() {
         box-shadow: 0 0 20px rgba(43,232,255,0.4);
       }
       .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:active { transform: scale(0.98); }
+
+      /* Barra de la Home como la de Caja Tonazo (tz-filtrobar-grid):
+         celular → el filtro arriba, RADAR y gemas abajo cada uno en su
+         mitad (sin sesión, RADAR solo y centrado); desde 768 px → RADAR a
+         la izquierda, «Localidad» perfectamente centrado y las gemas a la
+         derecha, cada costado centrado en su columna. */
+      .tz-barra-radar-grid {
+        display: grid; width: 100%; align-items: center;
+        grid-template-columns: 1fr 1fr; grid-template-areas: "centro centro" "izq der";
+        row-gap: 12px; column-gap: 40px;
+      }
+      .tz-barra-radar-grid:not(.con-gemas) { grid-template-areas: "centro centro" "izq izq"; }
+      .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: none; }
+      .tz-barra-radar-lado { display: flex; align-items: center; justify-content: center; min-width: 0; }
+      .tz-barra-radar-izq { grid-area: izq; justify-content: flex-end; }
+      .tz-barra-radar-der { grid-area: der; justify-content: flex-start; }
+      .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-izq { justify-content: center; }
+      .tz-barra-radar-centro { grid-area: centro; justify-self: center; width: 100%; max-width: 360px;
+        display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+      .tz-barra-radar-etiqueta {
+        text-align: center; font-family: 'Orbitron', sans-serif; font-size: 9.5px; font-weight: 700;
+        letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan);
+        text-shadow: 0 0 10px rgba(43,232,255,0.5); margin-right: -0.12em;
+      }
+      .tz-barra-radar-grid .tz-localidad-filtro-wrap { max-width: none; width: 100%; }
+      .tz-barra-radar-grid .tz-fila-saldo { height: auto; top: 0; }
+      @media (min-width: 768px) {
+        .tz-barra-radar-grid, .tz-barra-radar-grid:not(.con-gemas) {
+          grid-template-columns: 1fr auto 1fr; grid-template-areas: "izq centro der"; column-gap: 12px;
+        }
+        .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: flex; }
+        .tz-barra-radar-izq, .tz-barra-radar-der, .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-izq { justify-content: center; }
+        .tz-barra-radar-centro { width: 260px; }
+        /* Las gemas, con su palabra encima, alineadas al desplegable. */
+        .tz-barra-radar-der { align-self: end; }
+      }
+      /* RADAR sin recuadro: solo el texto (glitch) y el mini radar, con el
+         mismo zoom al pasar el cursor que el logo de Taxi PE en Caja. */
+      .tz-radar-btn.tz-radar-btn-libre {
+        width: auto; padding: 10px 8px; border-radius: 12px; background: none; box-shadow: none; overflow: visible;
+        transition: transform 0.25s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-radar-btn.tz-radar-btn-libre:hover { transform: scale(1.15); box-shadow: none; }
+      .tz-radar-btn.tz-radar-btn-libre:active { transform: scale(0.94); }
+      .tz-radar-btn-libre .tz-radar-btn-anim { height: 30px; }
+      .tz-radar-btn-libre .tz-radar-btn-texto { font-size: 19px; letter-spacing: 3.5px;
+        text-shadow: 0 0 10px rgba(43,232,255,0.75), 0 0 22px rgba(255,47,158,0.45); }
+      .tz-radar-btn-libre .tz-radar-mini { width: 30px; height: 30px; margin: -15px 0 0 -15px;
+        box-shadow: 0 0 12px rgba(43,232,255,0.7), 0 0 22px rgba(255,47,158,0.4); }
 
       /* ---- Pie de página por utilidad — MISMO bloque en Taxi-PE y Caja.
          Rojo solo para cerrar la caja (primero) y cerrar sesión (último).

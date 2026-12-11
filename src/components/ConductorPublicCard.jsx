@@ -67,13 +67,14 @@ export default function ConductorPublicCard({ conductor, isLoggedIn = false, chi
             </div>
           </div>
 
-          <div className="tz-card-bottom">
+          {/* Compacta: el estado y la placa en la misma fila. */}
+          <div className="tz-card-bottom tz-card-bottom-fila">
             <div className="tz-card-stockrow">
               <span className={`tz-tag ${activo ? "tz-tag-ok" : "tz-tag-warn"}`}>
                 {activo ? "Libre" : "En carrera"}
               </span>
             </div>
-            {isLoggedIn && conductor.descripcion && <p className="tz-card-desc-clamp">{conductor.descripcion}</p>}
+            {/* La descripción va solo en su perfil (no en la tarjeta). */}
             <div className="tz-card-priceqty">
               <div className="tz-price-block">
                 <span className="tz-price-label">Placa</span>

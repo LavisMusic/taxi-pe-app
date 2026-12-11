@@ -3,13 +3,13 @@ import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } fr
 import L from "leaflet";
 import { divIconLuz, htmlLuz, marcadorGoogle } from "./RutaNeon";
 import MapaGoogle from "./MapaGoogle";
-import { useGoogleMapas } from "../lib/googleMapas";
+import { metros, useGoogleMapas } from "../lib/googleMapas";
 import { direccionDe, textoCorto } from "../lib/direccionGoogle";
 import { supabase } from "../supabaseClient";
 import { useBuscadorGoogle } from "../hooks/useBuscadorGoogle";
 import { useDestinosPasajero } from "../hooks/useDestinosPasajero";
 import "leaflet/dist/leaflet.css";
-import { X, Loader2, MapPin, LocateFixed, Plus, Minus, History } from "lucide-react";
+import { X, Loader2, MapPin, LocateFixed, Plus, Minus, History, ChevronDown } from "lucide-react";
 import { useRadarPublico } from "../hooks/useRadarPublico";
 import { useBuscadorDireccion } from "../hooks/useBuscadorDireccion";
 import { coordsDeLocalidad } from "../hooks/useLocalidades";
@@ -55,8 +55,8 @@ function specVehiculo(conductor, color, iconoCategoriaUrl) {
     // Círculo del vehículo a 48x48 (w-12 h-12) — más grande que el pin
     // genérico de 26px que sigue usando MapaViaje.jsx (ese vive en un
     // mapa mucho más chico, 48px ahí se comería medio panel).
-    iconSize: [166, 38],
-    iconAnchor: [19, 19],
+    iconSize: [160, 30],
+    iconAnchor: [15, 15],
   };
 }
 function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
@@ -183,10 +183,18 @@ export default function RadarGlobal({
   const buscando = conGoogle ? buscadorGoogle.buscando : buscadorOsm.buscando;
   const [eligiendo, setEligiendo] = useState(false);
 
-  const elegirDestino = (d) => {
+  // Lo elegido en el buscador o en un chip NO queda como destino de una
+  // vez: el mapa va hasta ahí y el pasajero toca CONFIRMAR (antes el botón
+  // desaparecía y no había cómo confirmar). Si no movió el mapa, se usa el
+  // nombre de Google/del chip tal cual.
+  const [pendiente, setPendiente] = useState(null);
+  const [zoomVista, setZoomVista] = useState(zoomInicial);
+  const irA = (d) => {
+    setPendiente(d);
+    setZoomVista(17);
     setCentro([d.lat, d.lon]);
     setMostrarSugerencias(false);
-    onDestinoElegido?.(d);
+    setErrorManual("");
   };
 
   const seleccionarDestinoBuscado = async (item) => {
@@ -207,7 +215,7 @@ export default function RadarGlobal({
     }
     if (!d) return;
     setTextoBusqueda(d.nombre ?? "");
-    elegirDestino(d);
+    irA(d);
   };
 
   // Casa, Trabajo y frecuentes (en la cuenta del pasajero).
@@ -216,9 +224,35 @@ export default function RadarGlobal({
   const [guardarFijo, setGuardarFijo] = useState(null);
   const elegirGuardado = (p) => {
     setGuardarFijo(null);
-    setTextoBusqueda("");
-    elegirDestino({ lat: p.lat, lon: p.lng, nombre: p.nombre });
+    setTextoBusqueda(p.nombre || "");
+    irA({ lat: p.lat, lon: p.lng, nombre: p.nombre });
   };
+  // Frecuentes: una línea; la flechita despliega hasta 3.
+  const [chipsAbiertos, setChipsAbiertos] = useState(false);
+  const chipsRef = useRef(null);
+  const [chipsDesbordan, setChipsDesbordan] = useState(false);
+  useEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return undefined;
+    // Cerrada: los chips que caen en la 2.ª línea se esconden (sin
+    // moverse, así la medida no salta) y aparece la flechita.
+    const medir = () => {
+      const chips = [...el.children];
+      if (!chips.length) return;
+      const arriba = chips[0].offsetTop;
+      let desborda = false;
+      chips.forEach((c) => {
+        const abajo = c.offsetTop > arriba + 4;
+        if (abajo) desborda = true;
+        c.classList.toggle("is-fuera", abajo && !chipsAbiertos);
+      });
+      setChipsDesbordan(desborda);
+    };
+    medir();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
 
   // Modo de Selección Manual: activo exactamente cuando el pasajero NO
   // escribió ni eligió nada en el Buscador Inteligente (destino vacío).
@@ -256,8 +290,8 @@ export default function RadarGlobal({
     const m = mapaG.current;
     if (!m) return;
     m.setCenter({ lat: centro[0], lng: centro[1] });
-    m.setZoom(zoomInicial);
-  }, [centro, zoomInicial]);
+    m.setZoom(zoomVista);
+  }, [centro, zoomVista]);
   const zoomarG = (d) => {
     const m = mapaG.current;
     if (m) m.setZoom(Math.max(3, Math.min(21, Math.round(m.getZoom() || 15) + d)));
@@ -322,10 +356,13 @@ export default function RadarGlobal({
     setErrorManual("");
     const [lat, lon] = centroManual;
     const tipoFijo = guardarFijo;
+    // Lo buscado / el chip, sin mover el mapa: su nombre tal cual.
+    const nombreElegido =
+      pendiente?.nombre && metros({ lat, lng: lon }, { lat: pendiente.lat, lng: pendiente.lon }) < 40 ? pendiente.nombre : null;
     debounceGeocodeRef.current = setTimeout(async () => {
       try {
-        let nombre = null;
-        if (conGoogle) nombre = textoCorto(await direccionDe(supabase, lat, lon)) || null;
+        let nombre = nombreElegido;
+        if (!nombre && conGoogle) nombre = textoCorto(await direccionDe(supabase, lat, lon)) || null;
         if (!nombre) nombre = await reverseGeocode(lat, lon);
         if (tipoFijo) {
           const error = await destinosGuardados.fijar(tipoFijo, { lat, lon, nombre });
@@ -333,6 +370,7 @@ export default function RadarGlobal({
           avisarMapa(error ? "No se pudo guardar. Intenta de nuevo." : tipoFijo === "casa" ? "🏠 Casa guardada" : "💼 Trabajo guardado");
           return;
         }
+        setPendiente(null);
         onDestinoElegido?.({ lat, lon, nombre });
       } catch (err) {
         console.error("No se pudo resolver el nombre del destino manual:", err);
@@ -340,7 +378,7 @@ export default function RadarGlobal({
       } finally {
         setGeocodificando(false);
       }
-    }, 800);
+    }, nombreElegido ? 0 : 800);
   };
 
   useEffect(() => {
@@ -424,7 +462,7 @@ export default function RadarGlobal({
     : [];
 
   return (
-    <div className="tz-modal-backdrop">
+    <div className="tz-modal-backdrop tz-radar-full">
       <div className="tz-radar-modal" onClick={(e) => e.stopPropagation()}>
         <button className="tz-anuncio-close" onClick={onClose} aria-label="Cerrar radar">
           <X size={18} />
@@ -497,7 +535,8 @@ export default function RadarGlobal({
             )}
             {/* Casa, Trabajo y los destinos frecuentes (hasta 5). */}
             {pasajero && !(mostrarSugerencias && textoBusqueda.trim().length >= 2) && (
-              <div className="tz-radar-chips">
+              <div className={`tz-radar-chips-caja${chipsAbiertos ? " is-abierta" : ""}${chipsDesbordan ? " con-flecha" : ""}`}>
+              <div className="tz-radar-chips" ref={chipsRef}>
                 {[
                   ["casa", "🏠", "Casa", destinosGuardados.casa],
                   ["trabajo", "💼", "Trabajo", destinosGuardados.trabajo],
@@ -535,6 +574,18 @@ export default function RadarGlobal({
                   </span>
                 ))}
               </div>
+              {chipsDesbordan && (
+                <button
+                  type="button"
+                  className="tz-radar-chips-flecha"
+                  onClick={() => setChipsAbiertos((v) => !v)}
+                  aria-label={chipsAbiertos ? "Ver menos lugares" : "Ver más lugares"}
+                  title={chipsAbiertos ? "Ver menos" : "Ver más"}
+                >
+                  <ChevronDown size={16} />
+                </button>
+              )}
+              </div>
             )}
           </div>
         )}
@@ -568,7 +619,7 @@ export default function RadarGlobal({
           </div>
         ) : (
           <MapContainer center={centro} zoom={zoomInicial} className="tz-radar-map" scrollWheelZoom zoomControl={false}>
-            <Recentrador centro={centro} zoom={zoomInicial} />
+            <Recentrador centro={centro} zoom={zoomVista} />
             <RastreadorCentroManual activo={modoManual} onMover={setCentroManual} />
             {/* Fix UI: el control de zoom por default de Leaflet vive
                arriba a la izquierda — justo donde cae la barra de

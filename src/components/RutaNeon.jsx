@@ -73,22 +73,38 @@ function colorDeLuz(color) {
 // un pin, o con el mapa ya en su zoom máximo) acababa ampliando la página
 // entera. Dentro de un mapa el pellizco es solo del mapa (todos los mapas
 // importan este archivo; se instala una vez).
-const SELECTOR_MAPA = ".gm-style, .leaflet-container, .tz-gm, .tz-gm-full";
+// Los escuchas van en fase de CAPTURA: Google Maps corta la propagación de
+// sus toques, así que en burbuja el documento nunca los veía (por eso el
+// pellizco seguía ampliando la página, también en pantalla completa).
+const SELECTOR_MAPA = ".gm-style, .leaflet-container, .tz-gm, .tz-gm-full, .tz-radar-map, .tz-radar-full";
 function bloquearZoomPagina() {
   if (typeof document === "undefined" || window.__tzZoomMapa) return;
   window.__tzZoomMapa = true;
-  const enMapa = (e) => e.target && typeof e.target.closest === "function" && e.target.closest(SELECTOR_MAPA);
+  const dentro = (t) => t && typeof t.closest === "function" && t.closest(SELECTOR_MAPA);
+  const enMapa = (e) => {
+    if (dentro(e.target)) return true;
+    const ts = e.touches;
+    if (ts) for (let i = 0; i < ts.length; i++) if (dentro(ts[i].target)) return true;
+    return false;
+  };
+  const op = { passive: false, capture: true };
   const no = (e) => {
     if (enMapa(e)) e.preventDefault();
   };
-  document.addEventListener("gesturestart", no, { passive: false });
-  document.addEventListener("gesturechange", no, { passive: false });
+  document.addEventListener("gesturestart", no, op);
+  document.addEventListener("gesturechange", no, op);
+  document.addEventListener("gestureend", no, op);
+  const dosDedos = (e) => {
+    if (e.touches && e.touches.length > 1 && enMapa(e)) e.preventDefault();
+  };
+  document.addEventListener("touchmove", dosDedos, op);
+  // Mientras haya un mapa en pantalla completa, ningún pellizco amplía la página.
   document.addEventListener(
     "touchmove",
     (e) => {
-      if (e.touches && e.touches.length > 1 && enMapa(e)) e.preventDefault();
+      if (e.touches && e.touches.length > 1 && document.querySelector(".tz-gm-full, .tz-radar-full")) e.preventDefault();
     },
-    { passive: false }
+    op
   );
 }
 bloquearZoomPagina();
@@ -323,15 +339,15 @@ function ponerEstilosRuta() {
       .tz-luz .tz-radar-marker, .tz-luz .tz-dlv-destino, .tz-luz .tz-dlv-veh {
         width: auto; height: auto; font-size: 25px !important; line-height: 1; animation: none; }
       .tz-luz .tz-radar-marker-mini-img, .tz-luz .tz-dlv-veh-img {
-        flex-shrink: 0; width: 23px !important; height: 23px !important; object-fit: contain !important; }
+        flex-shrink: 0; width: 30px !important; height: 30px !important; object-fit: contain !important; }
       .tz-luz .tz-mt { width: calc(var(--tam) + 5px); height: calc(var(--tam) + 5px); }
       .tz-luz .tz-mt-cara img { object-fit: contain; border-radius: 7px; }
       /* Fotos del vehículo con fondo propio (p. ej. negro): sin el círculo
          se veía un cuadrado; se funden suave en la luz, sin bordes duros. */
       .tz-luz .tz-radar-marker-vehiculo, .tz-luz .tz-radar-marker-vehiculo-img {
         background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
-      .tz-luz .tz-radar-marker-vehiculo { font-size: 26px !important; }
-      .tz-luz .tz-radar-marker-vehiculo-img { width: 40px !important; height: 40px !important; object-fit: contain !important; }
+      .tz-luz .tz-radar-marker-vehiculo, .tz-luz .tz-dlv-veh { font-size: 22px !important; }
+      .tz-luz .tz-radar-marker-vehiculo-img { width: 30px !important; height: 30px !important; object-fit: contain !important; }
       /* Íconos de vehículo: la imagen tal cual la subió el admin (PNG con
          transparencia), con la luz detrás. */
       .tz-luz .tz-mt-emoji { font-size: calc(var(--tam) * .78); }
