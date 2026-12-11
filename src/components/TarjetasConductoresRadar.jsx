@@ -1,15 +1,16 @@
 import { Car, Send } from "lucide-react";
-import ReputacionDe from "./ReputacionDe";
+import TarjetaConductor from "./TarjetaConductor";
 import { useEstilosTarjetasMapa } from "./RutasConductor";
 import { ESTADO_CONDUCTOR_ACTIVO } from "../lib/taxiEnums";
 import { MAPA_NIVEL_COLOR } from "../lib/nivelServicio";
 import { metros } from "../lib/googleMapas";
 
-// Tarjetas de los conductores disponibles en el Radar del pasajero, con el
-// mismo diseño y la misma mecánica que las de los repartidores en el mapa
-// de la Caja: tocar la tarjeta lo enfoca en el mapa (las demás se pliegan;
-// tocarla otra vez las trae de vuelta) y «Pedir viaje» le manda la
-// solicitud (el mismo camino que tocar su vehículo en el mapa).
+// Tarjetas de los conductores disponibles en el Radar del pasajero, con la
+// misma estructura y mecánica que las de los repartidores en el mapa de la
+// Caja: foto, nombre (abre su ficha) con su reputación («Aún sin
+// reputación» si no tiene), placa y distancia, las etiquetas centradas y
+// «Pedir viaje». Tocar la tarjeta lo enfoca en el mapa (las demás se
+// pliegan; tocarla otra vez las trae de vuelta).
 const NOMBRE_NIVEL = { economico: "Económico", ejecutivo: "Ejecutivo", premium: "Premium", vip: "VIP" };
 
 const colorDe = (c) => {
@@ -22,7 +23,7 @@ export default function TarjetasConductoresRadar({ conductores, posiciones, cate
   if (!conductores.length) {
     return (
       <div className="tz-rutas-card is-aviso" style={{ "--c": "#9fb3c8" }}>
-        <p className="tz-rutas-vacio">No hay conductores disponibles cerca ahora. La lista se actualiza sola.</p>
+        <p className="tz-rutas-vacio">No hay conductores disponibles cerca de ti ahora. La lista se actualiza sola.</p>
       </div>
     );
   }
@@ -43,11 +44,11 @@ export default function TarjetasConductoresRadar({ conductores, posiciones, cate
           title={esVisto ? "Ver a los demás" : "Ver dónde está"}
         >
           <div className="tz-rep-card-cab">
-            <span className="tz-dlv-rep-foto is-redonda">{c.foto_url ? <img src={c.foto_url} alt="" /> : <Car size={18} />}</span>
+            <span className="tz-dlv-rep-foto">{c.foto_url ? <img src={c.foto_url} alt="" /> : <Car size={18} />}</span>
             <span className="tz-rep-card-info">
-              <span className="tz-rep-card-nombre">{c.nombre || "Conductor"}</span>
+              {/* El nombre y las estrellas abren su ficha (sin salir del radar). */}
               <span onClick={(e) => e.stopPropagation()}>
-                <ReputacionDe tipo="conductor" id={c.id} tamano="chico" />
+                <TarjetaConductor conductorId={c.id} nombre={c.nombre || "Conductor"} />
               </span>
               <small>
                 {c.placa ? `Placa ${c.placa}` : "Sin placa"}
@@ -55,9 +56,11 @@ export default function TarjetasConductoresRadar({ conductores, posiciones, cate
               </small>
             </span>
           </div>
-          {c.descripcion && <p className="tz-rep-card-desc">{c.descripcion}</p>}
           <div className="tz-radar-card-chips">
-            <span className="tz-radar-card-chip">{NOMBRE_NIVEL[c.nivel_servicio] || "Económico"}{categoria ? ` · ${categoria}` : ""}</span>
+            <span className="tz-radar-card-chip">
+              {NOMBRE_NIVEL[c.nivel_servicio] || "Económico"}
+              {categoria ? ` · ${categoria}` : ""}
+            </span>
             <span className={`tz-radar-card-chip ${libre ? "is-libre" : "is-carrera"}`}>
               {libre ? "Libre" : "En carrera"} · {libres} asiento{libres === 1 ? "" : "s"}
             </span>

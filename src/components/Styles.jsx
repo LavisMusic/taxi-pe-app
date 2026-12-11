@@ -570,6 +570,9 @@ export default function Styles() {
         padding-bottom: calc(var(--tz-footer-h, 0px) + 24px);
         overflow-x: hidden;
       }
+      /* Con el pie de página en el flujo (conductor, recolector): sin el
+         hueco reservado para una barra fija que acá no existe. */
+      .tz-root:has(.tz-page-footer) .tz-main { padding-bottom: 12px !important; }
 
       /* ---------- STATS ---------- */
       /* 6 medidores en 2 filas x 3 columnas, en todo tamaño de pantalla.
@@ -1132,7 +1135,7 @@ export default function Styles() {
       /* Bandera de meta animada (lib/banderaMeta.js): violeta eléctrico. */
       .tz-radar-marker-destino.tz-meta-bandera { --tz-marker-color: #c77dff; padding: 0; border-width: 1.5px;
         box-shadow: 0 0 10px #c77dff, 0 0 18px rgba(199,125,255,.55); animation: tz-meta-brillo 2.2s ease-in-out infinite; }
-      .tz-meta-bandera-svg { width: 16px; height: 16px; display: block; overflow: visible; filter: drop-shadow(0 0 2px rgba(199,125,255,.9)); }
+      .tz-meta-bandera-svg { width: 20px; height: 20px; display: block; overflow: visible; filter: drop-shadow(0 0 2px rgba(199,125,255,.9)); }
       @keyframes tz-meta-brillo { 0%, 100% { box-shadow: 0 0 8px #c77dff, 0 0 14px rgba(199,125,255,.45); } 50% { box-shadow: 0 0 14px #d9a6ff, 0 0 26px rgba(199,125,255,.8); } }
       /* El cliente compartiendo su ubicación en vivo (en vez de la banderita). */
       .tz-radar-marker-destino.tz-entrega-cliente-vivo {
@@ -3608,7 +3611,7 @@ export default function Styles() {
       .tz-radar-full .tz-rutas-cards.tz-radar-cards.con-buscador { top: calc(96px + env(safe-area-inset-top, 0px));
         max-height: calc(100% - 246px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
       @media (max-width: 640px) { .tz-radar-full .tz-rutas-cards.tz-radar-cards { width: min(326px, calc(100vw - 40px)); } }
-      .tz-radar-card-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+      .tz-radar-card-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
       .tz-radar-card-chip { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: var(--c);
         background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
       .tz-radar-card-chip.is-libre { --c: #39ffb0; }
@@ -9318,6 +9321,8 @@ export default function Styles() {
       .tz-modal h2.tz-dlv-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 0 36px; }
       .tz-dlv-rep-foto.is-redonda { border-radius: 50%; }
       /* Logo del negocio: solo el logo, sin el cuadro de fondo. */
+      /* Con foto: solo la foto (sin marco, fondo ni brillo), con sus esquinas redondas. */
+      .tz-dlv-rep-foto:has(> img) { background: none !important; border: 0 !important; box-shadow: none !important; }
       .tz-dlv-rep-foto.is-logo { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; overflow: visible; }
       .tz-dlv-rep-foto.is-logo img { object-fit: contain; filter: drop-shadow(0 0 6px rgba(43,232,255,.35)); }
       /* Contador propio de asientos (ContadorAsientos.jsx): mismo alto que los campos. */
@@ -9433,6 +9438,8 @@ export default function Styles() {
       /* En el celular sin el aire de 40 px sobre el logo (que quepan las
          tarjetas de abajo); el notch lo sigue sumando gestosPagina.js. */
       .tz-header.tz-header-cliente { padding: 0 14px 22px; }
+      /* Admin y superadmin: el mismo recorte arriba en el celular. */
+      @media (max-width: 767px) { .tz-header.tz-header-recorte { padding-top: 0; } }
       .tz-header-cliente .tz-header-row { min-height: 126px; }
       .tz-header-cliente .tz-header-center { top: 0; transform: translateX(-50%); }
       .tz-header-cliente .tz-header-side { gap: 6px; }

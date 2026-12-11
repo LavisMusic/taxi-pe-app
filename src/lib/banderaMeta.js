@@ -28,6 +28,6 @@ export const COLOR_META = "#b26bff";
 export const ICONO_META = {
   className: "tz-radar-marker-wrap",
   html: `<span class="tz-radar-marker tz-radar-marker-destino tz-meta-bandera">${SVG_META}</span>`,
-  iconSize: [21, 21],
-  iconAnchor: [10.5, 10.5], // al centro: la línea de la ruta empieza/termina en el medio
+  iconSize: [25, 25],
+  iconAnchor: [12.5, 12.5], // al centro: la línea de la ruta empieza/termina en el medio
 };

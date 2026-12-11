@@ -8,6 +8,7 @@ import { direccionDe, textoCorto } from "../lib/direccionGoogle";
 import { supabase } from "../supabaseClient";
 import { useBuscadorGoogle } from "../hooks/useBuscadorGoogle";
 import { useDestinosPasajero } from "../hooks/useDestinosPasajero";
+import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import "leaflet/dist/leaflet.css";
 import { X, Loader2, MapPin, LocateFixed, Plus, Minus, History, ChevronDown, Users } from "lucide-react";
 import TarjetasConductoresRadar from "./TarjetasConductoresRadar";
@@ -389,16 +390,17 @@ export default function RadarGlobal({
   };
 
   useEffect(() => {
-    // Ya sabemos exactamente dónde centrar — pedir el GPS acá encima
-    // solo movería el mapa lejos del destino que el pasajero eligió.
-    if (destino) return;
     if (!navigator.geolocation) {
       setResolviendoGps(false);
       return;
     }
+    // Con destino ya elegido el mapa NO se mueve (se queda mirando el
+    // destino); el GPS solo dice dónde está el pasajero: desde ahí se
+    // buscan los conductores (radio de búsqueda) y se mide la distancia.
+    const conDestino = !!destino;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCentro([pos.coords.latitude, pos.coords.longitude]);
+        if (!conDestino) setCentro([pos.coords.latitude, pos.coords.longitude]);
         setMiPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setResolviendoGps(false);
       },
@@ -434,15 +436,29 @@ export default function RadarGlobal({
   // localidad, no solo la que el pasajero ya había elegido en la Home.
   // Mismo criterio que esa misma lista (!localidadFiltro muestra todos,
   // sin filtro elegido).
+  // Radio de búsqueda (Ajustes del superadmin, 12 km por defecto) desde el
+  // punto de recojo: donde está el pasajero (GPS); sin GPS, el centro de su
+  // distrito o localidad (nunca el destino, que es a donde va).
+  const ajustesPlat = useAjustesPlataforma();
+  const recojo =
+    miPos ||
+    (centroFiltro
+      ? { lat: centroFiltro.lat, lng: centroFiltro.lon }
+      : (() => {
+          const [lat, lng] = coordsDeLocalidad(localidades, localidadFiltro);
+          return { lat, lng };
+        })());
+  const radioM = ajustesPlat.radio_busqueda_activo === false ? Infinity : (Number(ajustesPlat.radio_busqueda_km) || 12) * 1000;
   const vehiculosEnRadar = useMemo(
     () =>
       (conductores ?? []).filter(
         (c) =>
           posiciones[c.id] &&
           (c.asientos_ocupados ?? 0) < (c.asientos_totales ?? 4) &&
-          (filtroConductor ? filtroConductor(c) : !localidadFiltro || c.localidad === localidadFiltro)
+          (filtroConductor ? filtroConductor(c) : !localidadFiltro || c.localidad === localidadFiltro) &&
+          metros(recojo, posiciones[c.id]) <= radioM
       ),
-    [conductores, posiciones, localidadFiltro, filtroConductor]
+    [conductores, posiciones, localidadFiltro, filtroConductor, recojo.lat, recojo.lng, radioM] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // La tarjeta elegida enfoca su vehículo: los demás se esconden del mapa y,

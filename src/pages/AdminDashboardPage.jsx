@@ -454,7 +454,7 @@ export default function AdminDashboardPage() {
           onTerminar={marcarBienvenidaVista}
         />
       )}
-      <header className="tz-header">
+      <header className="tz-header tz-header-recorte">
         <div className="tz-header-row">
           <div className="tz-header-side tz-header-side-left">
             <button className="tz-header-btn" onClick={() => setLibretaOpen(true)} aria-label="Fiados">
