@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X, UserRound, ArrowLeft } from "lucide-react";
 import {
   useChatMensajes,
@@ -13,6 +13,7 @@ import ChatWindow from "./ChatWindow";
 import { ComponerSolicitud } from "./SolicitudViaje";
 import ReputacionDe from "./ReputacionDe";
 import ChatErrorBoundary from "./ChatErrorBoundary";
+import TarjetaPersona from "./amigos/TarjetaPersona";
 
 // El hook (y todo lo que puede fallar) vive DENTRO de este componente
 // interno a propósito — es el que ChatErrorBoundary envuelve más
@@ -86,6 +87,8 @@ export function ChatModalContenido({ conductor, pasajeroId, destino, autoContact
   const cupoLleno = (conductor.asientos_ocupados ?? 0) >= (conductor.asientos_totales ?? 4);
   const mostrarBorrador = autoContactar && !!destino && !loading && !solicitudViva && !ofertaVieja && !chatCerradoMotivo && !cupoLleno;
   const colorNivel = MAPA_NIVEL_COLOR[conductor.nivel_servicio] || MAPA_NIVEL_COLOR.economico;
+  // Tocar su foto o su nombre: su tarjeta (estrellas, solicitud de amistad).
+  const [verTarjeta, setVerTarjeta] = useState(false);
 
   return (
     <>
@@ -97,16 +100,20 @@ export function ChatModalContenido({ conductor, pasajeroId, destino, autoContact
             <ArrowLeft size={16} />
           </button>
         )}
-        {conductor.foto_url ? (
-          <img src={conductor.foto_url} alt="" className="tz-chat-cara" />
-        ) : (
-          <span className="tz-chat-sticker">
-            <UserRound size={26} />
-          </span>
-        )}
+        <button type="button" className="tz-chat-cab-persona" onClick={() => setVerTarjeta(true)} aria-label={`Ver la tarjeta de ${conductor.nombre}`}>
+          {conductor.foto_url ? (
+            <img src={conductor.foto_url} alt="" className="tz-chat-cara" />
+          ) : (
+            <span className="tz-chat-sticker">
+              <UserRound size={26} />
+            </span>
+          )}
+        </button>
         {/* Nombre | estrellas; abajo: placa | etiqueta (centrada bajo las estrellas). */}
         <span className="tz-chat-cab-datos">
-          <strong>{conductor.nombre}</strong>
+          <strong className="tz-chat-cab-nombre-btn" role="button" tabIndex={0} onClick={() => setVerTarjeta(true)}>
+            {conductor.nombre}
+          </strong>
           <span className="tz-chat-cab-estrellas">
             <ReputacionDe tipo="conductor" id={conductor.id} tamano="chico" mostrar="estrellas" />
           </span>
@@ -116,6 +123,18 @@ export function ChatModalContenido({ conductor, pasajeroId, destino, autoContact
           </span>
         </span>
       </div>
+      {verTarjeta && (
+        <TarjetaPersona
+          tipo="conductor"
+          id={conductor.id}
+          nombre={conductor.nombre}
+          foto={conductor.foto_url}
+          detalle={conductor.placa ? `Placa ${conductor.placa}` : null}
+          enLinea={conductor.estado === "activo"}
+          usuarioId={pasajeroId}
+          onClose={() => setVerTarjeta(false)}
+        />
+      )}
 
       {cupoLleno && autoContactar && !solicitudViva && (
         <p className="tz-error" style={{ marginTop: 0 }}>

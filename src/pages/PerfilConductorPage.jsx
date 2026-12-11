@@ -11,6 +11,7 @@ import BotonReportar from "../components/BotonReportar";
 import { reportarServicio, servicioParaReportar } from "../lib/reportar";
 import { NIVELES_SERVICIO } from "../lib/taxiEnums";
 import PortadaConductor from "../components/PortadaConductor";
+import BotonAmistad from "../components/amigos/BotonAmistad";
 
 /* /conductores/<usuario> (fase 2 de Reportes y reputación): la página
    pública del conductor — portada, foto, datos, reputación y comentarios
@@ -115,6 +116,8 @@ export default function PerfilConductorPage() {
             <h1 className="tz-pc-nombre">{perfil.nombre}</h1>
             {perfil.nombre_usuario && <p className="tz-pc-usuario">@{perfil.nombre_usuario}</p>}
             <InsigniaReputacion rep={perfil.reputacion} etiquetas={perfil.etiquetas} tipo="conductor" id={perfil.id} />
+            {/* Amigos: el pasajero que ya lo calificó le manda la solicitud. */}
+            {usuario?.rol === "pasajero" && !perfil.es_mio && <BotonAmistad usuarioId={usuario.id} otroId={perfil.id} />}
             {/* Reportes, fase B: el pasajero que viajó con él (30 días). */}
             {usuario?.rol === "pasajero" && !perfil.es_mio && (
               <BotonReportar

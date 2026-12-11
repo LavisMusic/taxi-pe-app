@@ -6,6 +6,8 @@ import { RUTA_ESTRELLA } from "./Estrellas";
 import { avisarCambioReputacion } from "../lib/reputacion";
 import { reportarServicio } from "../lib/reportar";
 import { itemDeReporte } from "./MiReputacionModal";
+import { useTaxiAuth } from "../contexts/TaxiAuthContext";
+import BotonAmistad from "./amigos/BotonAmistad";
 
 /* Viajes y entregas por calificar (fases 1a y 1b de Reportes y
    reputación). Va en la pantalla del pasajero y en la del conductor
@@ -48,6 +50,7 @@ const fechaCorta = (f) =>
   new Date(f).toLocaleDateString("es-PE", { day: "numeric", month: "short" });
 
 export default function CalificacionesViaje({ bloqueado = false }) {
+  const { usuario } = useTaxiAuth();
   const [pendientes, setPendientes] = useState([]);
   const [abierta, setAbierta] = useState(null);
   const bloqueadoRef = useRef(bloqueado);
@@ -118,6 +121,12 @@ export default function CalificacionesViaje({ bloqueado = false }) {
       {abierta && (
         <CalificarModal
           key={claveDe(abierta)}
+          // Viaje calificado: ya puede mandarle una solicitud de amistad.
+          extraListo={
+            abierta.servicio !== "entrega" && abierta.calificado_id && usuario?.id ? (
+              <BotonAmistad usuarioId={usuario.id} otroId={abierta.calificado_id} />
+            ) : null
+          }
           nombre={abierta.nombre}
           foto={abierta.foto_url}
           titulo={TITULOS[abierta.calificado_tipo] || "¿Cómo te fue?"}

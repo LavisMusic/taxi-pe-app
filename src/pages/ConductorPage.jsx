@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   LogOut,
-  Pencil,
   UserRound,
   Zap,
   Car,
@@ -10,7 +9,6 @@ import {
   Bike,
   CalendarClock,
   MessageCircle,
-  Save,
   Loader2,
   X,
   Receipt,
@@ -44,8 +42,9 @@ import {
 import { formatDate, formatSoles } from "../utils/format";
 import Styles from "../components/Styles";
 import PerfilConductorModal from "../components/PerfilConductorModal";
-import ConductorPublicCard from "../components/ConductorPublicCard";
 import ConductorChatInboxModal from "../components/ConductorChatInboxModal";
+import ViajesYFrecuentes from "../components/amigos/ViajesYFrecuentes";
+import { useAmigos } from "../lib/amigos";
 import { useMensajesPlataforma } from "../hooks/useMensajesPlataforma";
 import { useAbrirMensajesDesdeAviso } from "../hooks/useAbrirMensajesDesdeAviso";
 import AnimacionNeonBienvenida from "../components/AnimacionNeonBienvenida";
@@ -105,7 +104,10 @@ export default function ConductorPage() {
   // "Conectado ahora" para el visor del Admin (por el id de su cuenta).
   useConductorPresenciaTrack(usuario?.id);
   const [mostrandoVerificacion, setMostrandoVerificacion] = useState(false);
-  const { unreadCount, alertaSenas, descartarAlertaSenas, pasajerosEnCarrera } = useHilosChatConductor(conductor?.id);
+  const { hilos: hilosChat, unreadCount, alertaSenas, descartarAlertaSenas, pasajerosEnCarrera } = useHilosChatConductor(conductor?.id);
+  // Amigos (clientes frecuentes) y sus solicitudes (cuentan en Mensajes).
+  const amigos = useAmigos(usuario?.id);
+  const solicitudesAmistad = amigos.filter((a) => a.estado === "pendiente" && !a.yo_envie).length;
   // Texto bajo el logo: el nombre y después las descripciones del Admin
   // para conductores; y los anuncios para conductores (o para ambos).
   const descripcionesConductor = useDescripcionesPublico("conductores");
@@ -282,9 +284,6 @@ export default function ConductorPage() {
   // lista de hilos); si el conductor tocó "Ver Chat" desde la alerta de
   // "Hacer Señas", entra directo a esa conversación.
   const [pasajeroDesdeAlerta, setPasajeroDesdeAlerta] = useState(null);
-  const [descripcion, setDescripcion] = useState("");
-  const [editandoDescripcion, setEditandoDescripcion] = useState(false);
-  const [savingDescripcion, setSavingDescripcion] = useState(false);
 
   const estadoActivo = conductor?.estado === ESTADO_CONDUCTOR_ACTIVO;
 
@@ -607,6 +606,7 @@ export default function ConductorPage() {
                     // no leídos, un punto encendido mientras haya un reparto.
                     const total =
                       unreadCount +
+                      solicitudesAmistad +
                       plataforma.totalNoLeidos +
                       Object.values(repartos.noLeidos || {}).reduce((s, x) => s + (x.total || 0), 0);
                     if (total > 0) return <span className="tz-header-btn-badge">{total > 9 ? "+9" : total}</span>;
@@ -896,68 +896,18 @@ export default function ConductorPage() {
             {toggleError && <p className="tz-error" style={{ textAlign: "center" }}>{toggleError}</p>}
             <AvisoSancion sancion={sancionConductor} rol="conductor" apelar={apelarSancion} />
 
-            <div className="tz-method-history" style={{ marginTop: 18 }}>
-              <span className="tz-method-history-label">Mi perfil de chat</span>
-              <p className="tz-camera-note" style={{ margin: "0 0 8px" }}>
-                Tu tarjeta, como la ve un pasajero. Tu descripción se muestra solo en tu perfil.
-              </p>
-
-              {editandoDescripcion ? (
-                <div className="tz-add-entry" style={{ marginTop: 8 }}>
-                  <textarea
-                    className="tz-text-input"
-                    rows={3}
-                    maxLength={100}
-                    placeholder="Ej. Mototaxi disponible en San Ramón, atiendo de 6am a 9pm."
-                    value={descripcion}
-                    onChange={(e) => setDescripcion(e.target.value)}
-                  />
-                  <p className="tz-camera-note" style={{ margin: "2px 0 0", textAlign: "right" }}>
-                    {descripcion.length}/100
-                  </p>
-                  <div className="tz-add-entry-actions">
-                    <button className="tz-camera-cancel" onClick={() => setEditandoDescripcion(false)} disabled={savingDescripcion}>
-                      Cancelar
-                    </button>
-                    <button
-                      className="tz-pw-submit tz-payment-save"
-                      disabled={savingDescripcion}
-                      onClick={async () => {
-                        setSavingDescripcion(true);
-                        await actualizar(conductor.id, { descripcion: descripcion.trim() || null });
-                        setSavingDescripcion(false);
-                        setEditandoDescripcion(false);
-                      }}
-                    >
-                      {savingDescripcion ? <Loader2 size={16} className="tz-spin" /> : <Save size={16} />}
-                      Guardar
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="tz-camera-cancel tz-image-manager-btn"
-                  style={{ marginTop: 8 }}
-                  onClick={() => {
-                    setDescripcion(conductor.descripcion || "");
-                    setEditandoDescripcion(true);
-                  }}
-                >
-                  <Pencil size={14} /> {conductor.descripcion ? "Editar descripción" : "Agregar descripción"}
-                </button>
-              )}
-
-              {/* Vista previa en vivo — EXACTAMENTE la misma tarjeta
-                 (glow por nivel_servicio incluido) que ve un pasajero
-                 en la Home o al abrir el chat, para que el conductor
-                 sepa qué está mostrando sin tener que pedirle a nadie
-                 que le mande captura. */}
-              <p className="tz-field-label" style={{ marginTop: 14 }}>
-                Vista previa
-              </p>
-              <ConductorPublicCard conductor={conductor} isLoggedIn />
-            </div>
+            {/* Bajo el botón de estado, como los pedidos del repartidor: sus
+                viajes y sus clientes frecuentes (amigos). La descripción se
+                edita en «Editar perfil». */}
+            <ViajesYFrecuentes
+              hilos={hilosChat}
+              pasajerosEnCarrera={pasajerosEnCarrera}
+              amigos={amigos}
+              onAbrir={(pid) => {
+                setPasajeroDesdeAlerta(pid);
+                setMensajesOpen(true);
+              }}
+            />
           </>
             }
           />

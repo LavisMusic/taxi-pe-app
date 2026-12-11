@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Loader2, Save, Check } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import PerfilModal from "./PerfilModal";
@@ -12,6 +13,43 @@ const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 const mas7 = (iso) => (iso ? new Date(iso).getTime() + SEMANA_MS : null);
 const mensaje = (e) =>
   e.code === "23505" ? "Ya lo usa otra persona." : e.code === "42501" ? e.message : "No se pudo guardar. Intenta de nuevo.";
+
+// Descripción de su perfil público (antes en la pantalla principal, en
+// «Mi perfil de chat»).
+function EditarDescripcion({ conductor, actualizar }) {
+  const [texto, setTexto] = useState(conductor.descripcion || "");
+  const [estado, setEstado] = useState(null); // null | 'guardando' | 'listo' | 'error'
+  const cambiado = (texto.trim() || null) !== (conductor.descripcion || null);
+  const guardar = async () => {
+    setEstado("guardando");
+    const r = await actualizar(conductor.id, { descripcion: texto.trim() || null });
+    setEstado(r?.error ? "error" : "listo");
+  };
+  return (
+    <div className="tz-perfil-descripcion">
+      <p className="tz-field-label" style={{ margin: "0 0 6px" }}>Descripción de tu perfil</p>
+      <textarea
+        className="tz-text-input"
+        rows={2}
+        maxLength={100}
+        placeholder="Ej. Mototaxi disponible en San Ramón, atiendo de 6am a 9pm."
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          setEstado(null);
+        }}
+      />
+      <div className="tz-perfil-descripcion-pie">
+        <small>{texto.length}/100 · se ve en tu perfil público</small>
+        <button type="button" className="tz-pw-submit tz-payment-save" disabled={!cambiado || estado === "guardando"} onClick={guardar}>
+          {estado === "guardando" ? <Loader2 size={15} className="tz-spin" /> : estado === "listo" && !cambiado ? <Check size={15} /> : <Save size={15} />}
+          {estado === "listo" && !cambiado ? "Guardada" : "Guardar"}
+        </button>
+      </div>
+      {estado === "error" && <p className="tz-error" style={{ margin: "4px 0 0" }}>No se pudo guardar. Intenta de nuevo.</p>}
+    </div>
+  );
+}
 
 export default function PerfilConductorModal({ conductor, actualizar, onClose }) {
   const { usuario, updateUsuario } = useTaxiAuth();
@@ -57,6 +95,7 @@ export default function PerfilConductorModal({ conductor, actualizar, onClose })
       }}
       onClose={onClose}
     >
+      <EditarDescripcion conductor={conductor} actualizar={actualizar} />
       <TarjetaMiReputacion rol="conductor" conductorId={conductor.id} />
     </PerfilModal>
   );

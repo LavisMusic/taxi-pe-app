@@ -11,6 +11,8 @@ import { UserRound } from "lucide-react";
 //   `estado`: { texto, enLinea } — etiqueta junto al nombre.
 //   `children`: lo que va debajo de la fila (ej. el chat del repartidor de
 //               un pedido).
+//   `puntoVerde`: punto verde en la foto (amigo activo ahora).
+//   `accion`: botón chico al costado (ej. eliminar un amigo).
 const FilaChat = forwardRef(function FilaChat(
   {
     foto = null,
@@ -28,6 +30,8 @@ const FilaChat = forwardRef(function FilaChat(
     className = "",
     onClick,
     children = null,
+    puntoVerde = false,
+    accion = null,
   },
   ref
 ) {
@@ -38,13 +42,16 @@ const FilaChat = forwardRef(function FilaChat(
     >
       {pulso && <span className="tz-chatped-pulso" aria-hidden="true" />}
       <button type="button" className="tz-chatfijo-btn" onClick={onClick}>
-        {foto ? (
-          <img src={foto} alt="" className="tz-chat-cara" />
-        ) : (
-          <span className="tz-chat-sticker">
-            <Icono size={26} />
-          </span>
-        )}
+        <span className="tz-fila-chat-foto">
+          {foto ? (
+            <img src={foto} alt="" className="tz-chat-cara" />
+          ) : (
+            <span className="tz-chat-sticker">
+              <Icono size={26} />
+            </span>
+          )}
+          {puntoVerde && <i className="tz-punto-activo" aria-label="Activo ahora" />}
+        </span>
         <span className="tz-chatfijo-texto">
           <span className="tz-chatfijo-nombre">
             <span className="tz-fila-chat-nombre">{nombre}</span>
@@ -59,6 +66,7 @@ const FilaChat = forwardRef(function FilaChat(
           {noLeidos > 0 && <span className="tz-chatfijo-badge">{noLeidos > 9 ? "+9" : noLeidos}</span>}
         </span>
       </button>
+      {accion}
       {children}
     </li>
   );

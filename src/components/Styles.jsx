@@ -8372,6 +8372,112 @@ export default function Styles() {
       /* Fotos de perfil en Mensajes: marco de bordes redondos e invisible
          (sin borde ni fondo); la foto llena el marco y se recorta en sus esquinas. */
       .tz-chat-cara { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border: none; border-radius: 12px; background: none; overflow: hidden; }
+      /* Foto de una fila de chat (FilaChat, mismo en Taxi PE y Caja) y su
+         punto verde de «activo ahora». */
+      .tz-fila-chat-foto { position: relative; display: inline-flex; flex-shrink: 0; }
+      .tz-punto-activo { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%;
+        background: #39ffb0; border: 2px solid #0e0a1c; box-shadow: 0 0 8px rgba(57,255,176,.85);
+        animation: tz-punto-activo-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-punto-activo-late 2.2s .5s ease-in-out infinite; }
+      @keyframes tz-punto-activo-in { from { transform: scale(0); } to { transform: scale(1); } }
+      @keyframes tz-punto-activo-late { 0%, 100% { box-shadow: 0 0 6px rgba(57,255,176,.7); } 50% { box-shadow: 0 0 14px rgba(57,255,176,1); } }
+
+      /* ---- Amigos (pasajero ↔ conductor) ---- */
+      .tz-amistad { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 2px; }
+      .tz-amistad-fila { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+      .tz-amistad-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+        font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; border: 1px solid transparent;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, filter .2s ease;
+        animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-amistad-btn:active { transform: scale(.92); }
+      .tz-amistad-btn:disabled { opacity: .6; cursor: default; }
+      .tz-amistad-btn.is-enviar { color: #04131a; background: linear-gradient(110deg, #2be8ff, #39ffb0); box-shadow: 0 0 16px rgba(43,232,255,.45); }
+      .tz-amistad-btn.is-enviar:hover { box-shadow: 0 0 24px rgba(43,232,255,.7); }
+      .tz-amistad-btn.is-sutil { color: var(--text-dim); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); padding: 6px 11px; font-size: 12px; }
+      .tz-amistad-btn.is-peligro { color: #fff; background: linear-gradient(110deg, #ff4d6d, #ff2e93); box-shadow: 0 0 14px rgba(255,46,147,.4); padding: 6px 12px; font-size: 12px; }
+      .tz-amistad-btn.is-icono { padding: 6px; width: 30px; height: 30px; }
+      .tz-amistad-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        color: var(--orange, #ff9d3d); background: rgba(255,157,61,.1); border: 1px solid rgba(255,157,61,.35); animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-amistad-chip.is-amigos { color: #39ffb0; background: rgba(57,255,176,.1); border-color: rgba(57,255,176,.4); box-shadow: 0 0 12px rgba(57,255,176,.25); }
+      .tz-amistad-aviso { margin: 0; font-size: 12px; color: var(--danger, #ff4d6d); text-align: center; animation: tz-amistad-in .4s ease both; }
+      .tz-amistad-aviso.is-ok { color: #39ffb0; }
+      @keyframes tz-amistad-in { from { opacity: 0; transform: translateY(5px) scale(.94); filter: drop-shadow(0 0 10px rgba(43,232,255,.6)); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-amistad-solicitud { display: flex; align-items: center; gap: 10px; padding: 8px 10px; animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-amistad-solicitud .tz-chatfijo-texto { flex: 1; min-width: 0; }
+      .tz-amistad-quitar { flex-shrink: 0; align-self: center; margin-right: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 999px;
+        border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: var(--text-dim); cursor: pointer;
+        transition: color .2s ease, transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-amistad-quitar:hover { color: #ff4d6d; box-shadow: 0 0 10px rgba(255,77,109,.4); }
+      .tz-amistad-quitar:active { transform: scale(.88); }
+      .tz-fila-chat:has(> .tz-amistad-quitar), .tz-fila-chat:has(> .tz-amistad-borrar-confirmar) { display: flex; align-items: center; }
+      .tz-fila-chat > .tz-chatfijo-btn { flex: 1; min-width: 0; }
+      .tz-amistad-borrar-confirmar { margin-right: 8px; flex-shrink: 0; }
+
+      /* Tarjeta de la otra persona (al tocar su nombre en el chat). */
+      .tz-tarjeta-persona-fondo { z-index: 1200; }
+      .tz-tarjeta-persona { position: relative; width: min(320px, calc(100vw - 32px)); padding: 26px 20px 20px; box-sizing: border-box; border-radius: 22px;
+        display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+        background: rgba(14,10,28,0.98); border: 1px solid rgba(43,232,255,.3); box-shadow: 0 0 30px rgba(43,232,255,.18), 0 18px 40px rgba(0,0,0,.5);
+        animation: tz-tarjeta-persona-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-tarjeta-persona-in { from { opacity: 0; transform: translateY(18px) scale(.9); box-shadow: 0 0 50px rgba(43,232,255,.6); } to { opacity: 1; transform: none; } }
+      .tz-tarjeta-persona-foto { position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px;
+        background: rgba(255,255,255,.06); color: var(--text-dim); border: 2px solid rgba(43,232,255,.45); }
+      .tz-tarjeta-persona-foto img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+      .tz-tarjeta-persona-foto.is-en-linea { border-color: #39ffb0; box-shadow: 0 0 16px rgba(57,255,176,.45); }
+      .tz-tarjeta-persona-foto .tz-punto-activo { width: 16px; height: 16px; right: 2px; bottom: 2px; }
+      .tz-tarjeta-persona-nombre { font-size: 17px; }
+      .tz-tarjeta-persona-usuario, .tz-tarjeta-persona-detalle { color: var(--text-dim); font-size: 12px; }
+      .tz-tarjeta-persona-rep { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
+      .tz-tarjeta-persona-perfil { margin-top: 6px; }
+      .tz-chat-cab-persona { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; display: inline-flex; flex-shrink: 0;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-chat-cab-persona:active { transform: scale(.9); }
+      .tz-chat-cab-nombre-btn { cursor: pointer; }
+      .tz-chat-cab-nombre-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+      /* Botón «avisar a mis amigos» (izquierda del título de Mensajes). */
+      .tz-mensajes-titulo { position: relative; z-index: 40; }
+      .tz-avisar-amigos { position: relative; display: inline-flex; }
+      .tz-avisar-amigos-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+        color: #04131a; border: 0; background: linear-gradient(120deg, #39ffb0, #2be8ff); box-shadow: 0 0 14px rgba(57,255,176,.5);
+        animation: tz-amistad-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-avisar-late 2.6s 1s ease-in-out infinite;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-avisar-amigos-btn:active, .tz-avisar-amigos-btn.is-abierto { transform: scale(.9) rotate(-12deg); }
+      @keyframes tz-avisar-late { 0%, 100% { box-shadow: 0 0 10px rgba(57,255,176,.45); } 50% { box-shadow: 0 0 22px rgba(57,255,176,.9); } }
+      .tz-avisar-amigos-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: max-content; max-width: min(270px, 80vw);
+        display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; text-align: left;
+        font-size: 13px; font-weight: 700; line-height: 1.3; background: rgba(14,10,28,0.97); backdrop-filter: blur(8px); border: 1px solid rgba(57,255,176,.4);
+        box-shadow: 0 0 20px rgba(57,255,176,.2), 0 10px 26px rgba(0,0,0,.45); transform-origin: top left;
+        animation: tz-avisar-pop .42s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-avisar-amigos-pop small { font-weight: 500; color: var(--text-dim); font-size: 11.5px; }
+      .tz-avisar-amigos-pop .tz-amistad-fila { justify-content: flex-end; }
+      .tz-avisar-amigos-pop.is-aviso { color: var(--orange, #ff9d3d); font-size: 12.5px; }
+      .tz-avisar-amigos-pop.is-aviso.is-ok { color: #39ffb0; }
+      @keyframes tz-avisar-pop { from { opacity: 0; transform: scale(.8) translateY(-6px); } to { opacity: 1; transform: none; } }
+
+      /* Mensajes del conductor: pestañas Carreras | Pedidos. */
+      .tz-mensajes-pestanas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 4px; padding: 4px; border-radius: 14px;
+        background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+      .tz-mensajes-pestana { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 10px;
+        font: inherit; font-size: 13.5px; font-weight: 800; color: var(--text-dim); background: transparent; border: 0; cursor: pointer;
+        transition: color .25s ease, background .35s cubic-bezier(.34,1.56,.64,1), box-shadow .35s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-mensajes-pestana:active { transform: scale(.95); }
+      .tz-mensajes-pestana.is-activa { color: #04131a; background: linear-gradient(110deg, #2be8ff, #39ffb0); box-shadow: 0 0 14px rgba(43,232,255,.45); }
+      .tz-mensajes-pestana .tz-chatfijo-badge { position: static; }
+
+      /* Pantalla del conductor: clientes frecuentes. */
+      .tz-frecuentes { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; margin-top: 8px; }
+      .tz-frecuente { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px; border-radius: 14px; cursor: pointer;
+        font: inherit; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+        animation: tz-amistad-in .45s var(--d, 0ms) cubic-bezier(.34,1.56,.64,1) both; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-frecuente:hover { box-shadow: 0 0 14px rgba(43,232,255,.3); }
+      .tz-frecuente:active { transform: scale(.93); }
+      .tz-frecuente-nombre { font-size: 11.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      /* Editar perfil del conductor: su descripción. */
+      .tz-perfil-descripcion { width: 100%; margin: 4px 0 12px; text-align: left; }
+      .tz-perfil-descripcion-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+      .tz-perfil-descripcion-pie small { color: var(--text-dim); font-size: 11.5px; }
+      .tz-perfil-descripcion-pie .tz-payment-save { width: auto; padding: 7px 14px; }
       .tz-chatfijo-logo, .tz-chatped-foto { border-radius: 12px !important; border: none; overflow: hidden; }
       .tz-chat-sticker {
         width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;

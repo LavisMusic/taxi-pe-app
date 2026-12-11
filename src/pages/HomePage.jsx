@@ -35,6 +35,7 @@ import NivelAccordionGroup from "../components/NivelAccordionGroup";
 import AccesoConductorModal from "../components/AccesoConductorModal";
 import ChatModal, { ChatModalContenido } from "../components/ChatModal";
 import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
+import { useAmigos } from "../lib/amigos";
 import ChatErrorBoundary from "../components/ChatErrorBoundary";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import TextoMaquina from "../components/TextoMaquina";
@@ -488,7 +489,11 @@ export default function HomePage() {
   });
   // Conductores de sus chats (24 h) con nombre y foto aunque ya no estén
   // conectados (la lista pública solo trae a los activos).
-  const idsChats = Object.keys(ultimaActividad).sort().join(",");
+  // Y los de sus amigos (siempre en Mensajes, aunque no haya chat reciente).
+  const amigos = useAmigos(esPasajero ? usuario?.id : null);
+  const idsChats = [...new Set([...Object.keys(ultimaActividad), ...amigos.filter((a) => a.estado === "aceptada").map((a) => String(a.otro_id))])]
+    .sort()
+    .join(",");
   const conductoresDeChats = useConductoresDeMisChats(esPasajero, idsChats);
   const conductorPorId = (id) => conductores.find((c) => c.id === id) ?? conductoresDeChats[id] ?? null;
   const chatConductor = chatConductorId ? conductorPorId(chatConductorId) : null;
@@ -699,6 +704,7 @@ export default function HomePage() {
                 <BotonMensajes
                   usuarioId={usuario.id}
                   conductores={chatsMensajes}
+                  amigos={amigos}
                   onAbrirConductor={verChat}
                   chatConductorId={chatEnMensajes && chatConductor ? chatConductorId : null}
                   onCerrarChatConductor={() => setChatConductorId(null)}
