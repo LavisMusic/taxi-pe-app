@@ -69,6 +69,7 @@ import { usePasajeroPresenciaTrack } from "../hooks/usePasajeroPresenciaTrack";
 // persistencia real, contra la base, ver el efecto de recuperación de
 // sesión).
 const UBIGEO_STORAGE_KEY = "tz_ubigeo_filtro";
+const DESTINO_STORAGE_KEY = "tz_destino_fijado";
 
 // Ruta "/" — directorio público de solo lectura. Misma organización
 // que el Directorio del Admin (ConductoresDirectorio.jsx): pestañas por
@@ -190,7 +191,25 @@ export default function HomePage() {
   // en el Radar). Acá solo queda el destino YA elegido, sea cual sea su
   // origen (buscador, pin manual, o restaurado por la persistencia de
   // sesión) — siempre con la forma { lat, lon, nombre }.
-  const [destinoSeleccionado, setDestinoSeleccionado] = useState(null);
+  // El destino se queda FIJO: nada lo quita solo (ni abrir un chat, ni
+  // cancelar o terminar un viaje); solo la X (o elegir otro en el Radar).
+  // Sobrevive a recargar la página y se va al cerrar la app (sessionStorage).
+  const [destinoSeleccionado, setDestinoSeleccionado] = useState(() => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DESTINO_STORAGE_KEY) || "null");
+      return d && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lon)) ? d : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (destinoSeleccionado) sessionStorage.setItem(DESTINO_STORAGE_KEY, JSON.stringify(destinoSeleccionado));
+      else sessionStorage.removeItem(DESTINO_STORAGE_KEY);
+    } catch {
+      /* sin almacenamiento: solo en memoria */
+    }
+  }, [destinoSeleccionado]);
   const [radarOpen, setRadarOpen] = useState(false);
   // Don Peje: el destino que dijo (se escribe en el buscador del radar) y
   // las tarjetas de conductores que muestra para elegir.
@@ -693,10 +712,7 @@ export default function HomePage() {
                         destino={destinoSeleccionado}
                         autoContactar={chatAuto}
                         chatCerradoMotivo={motivoChatCerrado}
-                        onLimpiarDestino={() => {
-                          setDestinoSeleccionado(null);
-                          setSeleccionados({});
-                        }}
+                        onLimpiarDestino={() => setSeleccionados({})}
                         onClose={() => setChatConductorId(null)}
                         onVolver={() => setChatConductorId(null)}
                       />
@@ -995,10 +1011,8 @@ export default function HomePage() {
           // casos exactos (cancelado Y finalizado, ver los dos efectos
           // que llaman a `onLimpiarDestino` en ChatWindow.jsx), así que
           // no hace falta un callback aparte para esto.
-          onLimpiarDestino={() => {
-            setDestinoSeleccionado(null);
-            setSeleccionados({});
-          }}
+          // El destino ya NO se borra solo (se queda fijo hasta la X).
+          onLimpiarDestino={() => setSeleccionados({})}
           onClose={() => setChatConductorId(null)}
         />
       )}

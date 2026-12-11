@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marcadorGoogle, useConexionRuta } from "./RutaNeon";
 import MapaGoogle from "./MapaGoogle";
+import MapaNoDisponible from "./MapaNoDisponible";
 import RutasConductor from "./RutasConductor";
 import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../lib/googleMapas";
 import { ChevronDown, ChevronUp, Loader2, Maximize2, Radio } from "lucide-react";
@@ -509,15 +510,13 @@ export default function MapaViaje({
               {capasGoogle(false)}
             </>
           ) : (
-            <div className="tz-mapa-viaje tz-viaje-mapa-espera">
-              {google === "cargando" ? (
-                <>
-                  <Loader2 size={16} className="tz-spin" /> Cargando el mapa…
-                </>
-              ) : (
-                "El mapa no está disponible ahora."
-              )}
-            </div>
+            google === "cargando" ? (
+              <div className="tz-mapa-viaje tz-viaje-mapa-espera">
+                <Loader2 size={16} className="tz-spin" /> Cargando el mapa…
+              </div>
+            ) : (
+              <MapaNoDisponible className="tz-mapa-viaje" />
+            )
           )}
         </div>
       )}

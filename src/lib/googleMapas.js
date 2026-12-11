@@ -54,6 +54,15 @@ export function cargarGoogle() {
   return promesa;
 }
 
+// Por qué no hay Google: 'sin_clave' (no se configuró), 'rechazada' (la
+// clave no acepta esta dirección: p. ej. la IP de la WiFi al probar desde el
+// celular) o null (sí hay).
+export function motivoSinGoogle() {
+  if (!GOOGLE_ACTIVO) return "sin_clave";
+  if (rechazada) return "rechazada";
+  return null;
+}
+
 // 'no' (usar Leaflet) | 'cargando' | 'ok'
 export function useGoogleMapas() {
   const [estado, setEstado] = useState(() => (!GOOGLE_ACTIVO || rechazada ? "no" : window.google?.maps?.Map ? "ok" : "cargando"));

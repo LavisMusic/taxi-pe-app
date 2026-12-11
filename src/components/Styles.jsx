@@ -9113,6 +9113,10 @@ export default function Styles() {
       @keyframes tz-viaje-mapa-in { from { opacity: 0; transform: scaleY(.85); filter: drop-shadow(0 0 14px rgba(43,232,255,.55)); } to { opacity: 1; transform: none; filter: none; } }
       .tz-viaje-mapa-espera { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-dim); font-size: 12.5px;
         background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+      .tz-mapa-no-disponible { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; box-sizing: border-box; min-height: 90px;
+        border-radius: 10px; text-align: center; font-size: 12.5px; color: var(--orange, #ff9d3d);
+        background: rgba(255,157,61,0.07); border: 1px dashed rgba(255,157,61,0.4); animation: tz-viaje-tarjeta-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-mapa-no-disponible svg { flex-shrink: 0; }
       /* Tarjeta del conductor bajo el mapa (como la del repartidor). */
       .tz-viaje-tarjeta { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 12px;
         border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(43,232,255,0.22);

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Loader2, MapPin, Route, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import MapaGoogle from "./MapaGoogle";
+import MapaNoDisponible from "./MapaNoDisponible";
 import MapaFijarPunto from "./MapaFijarPunto";
 import InterruptorGema, { gemasEfectivas } from "./InterruptorGema";
 import IconoGema from "./IconoGema";
@@ -123,7 +124,7 @@ export function MapaRutaViaje({ conductor = null, origen, destino, tramos = [], 
   const encuadre = useMemo(() => [conductor, origen, destino].filter(Boolean), [conductor, origen, destino]);
   if (google !== "ok") {
     if (google === "cargando") return <div className="tz-solicitud-mapa tz-solicitud-mapa-cargando"><Loader2 size={16} className="tz-spin" /></div>;
-    return <div className="tz-solicitud-mapa tz-solicitud-mapa-cargando">El mapa no está disponible ahora.</div>;
+    return <MapaNoDisponible className="tz-solicitud-mapa" />;
   }
   const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(color, iconoCategoriaUrl) : iconoPunto(color, "🚖");
   const marcadores = [
