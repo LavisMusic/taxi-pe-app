@@ -21,7 +21,8 @@ import { useActividadChatsPasajero, useConductoresDeMisChats } from "../hooks/us
 // contacto: se le quita el botón "Contactar" y vuelve a su lugar en la lista.
 const MAX_CHATS_SIMULTANEOS = 3;
 const INACTIVIDAD_CHAT_MS = 5 * 60 * 1000;
-import { agruparPorNivel } from "../lib/nivelServicio";
+import { agruparPorNivel, NIVEL_COLOR } from "../lib/nivelServicio";
+import ScrollSpySidebar from "../components/ScrollSpySidebar";
 import { reverseGeocode } from "../lib/reverseGeocode";
 import { distanciaMetros } from "../lib/haversine";
 import Styles from "../components/Styles";
@@ -441,6 +442,8 @@ export default function HomePage() {
   };
 
   const [loginOpen, setLoginOpen] = useState(false);
+  const nivelRefs = useRef({});
+  const [abrirNivel, setAbrirNivel] = useState({});
   const [accesoConductorOpen, setAccesoConductorOpen] = useState(false);
   const [perfilOpen, setPerfilOpen] = useState(false);
   const pendientesReputacion = usePendientesReputacion(usuario && esPasajero ? "pasajero" : null);
@@ -591,6 +594,12 @@ export default function HomePage() {
       return da === db ? 0 : da - db;
     });
   const grupos = agruparPorNivel(conductoresDeLaTab).map((g) => ({ ...g, conductores: ordenarConductores(g.conductores) }));
+  // Barra lateral de niveles (como la de subgrupos de Caja): un punto por
+  // nivel con conductores, de su color. Tocar uno salta a su grupo y lo
+  // abre si estaba cerrado (contador por key del acordeón: al cambiar de
+  // pestaña o localidad la key cambia y no se fuerza nada).
+  const claveNivel = (nivel) => `${nivel}-${activeTab}-${localidad}`;
+  const itemsNiveles = grupos.map((g) => ({ id: g.nivel, label: g.label, color: NIVEL_COLOR[g.nivel] }));
 
   return (
     <div className="tz-root">
@@ -736,6 +745,57 @@ export default function HomePage() {
          (igual que la barra de filtros de Caja Tonazo): solo fondo. */}
       <div className="tz-banda-filtros" aria-hidden="true" />
 
+      {/* Como la barra de Caja Tonazo (tz-admin-filterbar): a todo el
+         ancho y pegada a la cabecera, con su mismo relleno, para que RADAR
+         quede donde allá va el botón de Taxi PE, «Localidad» centrado y
+         las gemas donde allá van las gemas. En celular: el filtro arriba y
+         RADAR + gemas en la fila de abajo, cada uno en su mitad. */}
+      <div className="tz-barra-radar-franja">
+        <div className={`tz-barra-radar-grid${esPasajero && misGemas != null ? " con-gemas" : ""}`}>
+          <div className="tz-barra-radar-lado tz-barra-radar-izq">
+            <button
+              type="button"
+              className="tz-radar-btn tz-radar-btn-libre"
+              onClick={handleAbrirRadar}
+              aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
+            >
+              <span className="tz-radar-btn-anim" aria-hidden="true">
+                <span className="tz-radar-mini">
+                  <span className="tz-radar-mini-barrido" />
+                  <span className="tz-radar-mini-punto" />
+                </span>
+                <span className="tz-radar-btn-texto" data-texto="RADAR">
+                  RADAR
+                </span>
+              </span>
+            </button>
+          </div>
+          <div className="tz-barra-radar-centro">
+            <label className="tz-barra-radar-etiqueta">Localidad</label>
+            <div className="tz-localidad-filtro-wrap">
+              {/* Departamento › Provincia › Distrito: solo lugares con
+                 conductores (o localidades del admin). */}
+              <SelectorUbigeo
+                valor={ubigeoFiltro}
+                onCambiar={setUbigeoFiltro}
+                disponibles={disponiblesFiltro}
+                client={supabase}
+                ariaLabel="Filtrar por ubicación"
+              />
+            </div>
+          </div>
+          <div className="tz-barra-radar-lado tz-barra-radar-der">
+            {esPasajero && misGemas != null && (
+              <div className="tz-fila-saldo">
+                {/* Gemas cruzadas: verdes (comprando en tiendas) y
+                   celestes (viajando). Al subir, aparece la gema ganada. */}
+                <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       <main className="tz-main">
         {/* Reportes (fase 4a): cuenta suspendida o bloqueada. */}
         <AvisoSancion sancion={sancionPasajero} rol="pasajero" apelar={apelarSancion} />
@@ -744,53 +804,6 @@ export default function HomePage() {
            centrados (ver .tz-radar-bar en Styles.jsx) — antes vivía
            suelto más abajo, entre las pestañas y la lista. */}
         <div className="tz-radar-bar">
-          {/* Como la barra de Caja Tonazo: RADAR (sin recuadro) donde allá va
-             el botón de Taxi PE, «Localidad» centrado y las gemas donde
-             allá van las gemas. En celular: el filtro arriba y RADAR +
-             gemas en la fila de abajo, cada uno en su mitad. */}
-          <div className={`tz-barra-radar-grid${esPasajero && misGemas != null ? " con-gemas" : ""}`}>
-            <div className="tz-barra-radar-lado tz-barra-radar-izq">
-              <button
-                type="button"
-                className="tz-radar-btn tz-radar-btn-libre"
-                onClick={handleAbrirRadar}
-                aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
-              >
-                <span className="tz-radar-btn-anim" aria-hidden="true">
-                  <span className="tz-radar-mini">
-                    <span className="tz-radar-mini-barrido" />
-                    <span className="tz-radar-mini-punto" />
-                  </span>
-                  <span className="tz-radar-btn-texto" data-texto="RADAR">
-                    RADAR
-                  </span>
-                </span>
-              </button>
-            </div>
-            <div className="tz-barra-radar-centro">
-              <label className="tz-barra-radar-etiqueta">Localidad</label>
-              <div className="tz-localidad-filtro-wrap">
-                {/* Departamento › Provincia › Distrito: solo lugares con
-                   conductores (o localidades del admin). */}
-                <SelectorUbigeo
-                  valor={ubigeoFiltro}
-                  onCambiar={setUbigeoFiltro}
-                  disponibles={disponiblesFiltro}
-                  client={supabase}
-                  ariaLabel="Filtrar por ubicación"
-                />
-              </div>
-            </div>
-            <div className="tz-barra-radar-lado tz-barra-radar-der">
-              {esPasajero && misGemas != null && (
-                <div className="tz-fila-saldo">
-                  {/* Gemas cruzadas: verdes (comprando en tiendas) y
-                     celestes (viajando). Al subir, aparece la gema ganada. */}
-                  <SaldoGemas usuarioId={usuario.id} verdes={misGemas.verdes} celestes={misGemas.celestes} devueltasVerdes={misGemas.devueltas} devueltasCelestes={misGemas.devueltasCelestes} />
-                </div>
-              )}
-            </div>
-          </div>
           {/* El Buscador Inteligente se mudó adentro de <RadarGlobal/> —
              acá solo queda mostrar el destino YA elegido (si hay) y el
              botón que abre el Radar, donde vive el buscador/pin. */}
@@ -861,9 +874,19 @@ export default function HomePage() {
                    cambia el filtro, para que ese `defaultOpen` se
                    reevalúe de cero en vez de quedar pegado al estado
                    manual que el usuario haya tocado antes. */}
+                <ScrollSpySidebar
+                  items={itemsNiveles}
+                  getSectionEl={(id) => nivelRefs.current[id]}
+                  onIr={(id) => setAbrirNivel((p) => ({ ...p, [claveNivel(id)]: (p[claveNivel(id)] || 0) + 1 }))}
+                  ariaLabel="Niveles de servicio"
+                />
                 {grupos.map((g, i) => (
                   <NivelAccordionGroup
-                    key={`${g.nivel}-${activeTab}-${localidad}`}
+                    key={claveNivel(g.nivel)}
+                    seccionRef={(el) => {
+                      nivelRefs.current[g.nivel] = el;
+                    }}
+                    abrir={abrirNivel[claveNivel(g.nivel)] || 0}
                     nivel={g.nivel}
                     label={g.label}
                     count={g.conductores.length}

@@ -9287,11 +9287,22 @@ export default function Styles() {
          mitad (sin sesión, RADAR solo y centrado); desde 768 px → RADAR a
          la izquierda, «Localidad» perfectamente centrado y las gemas a la
          derecha, cada costado centrado en su columna. */
+      /* Franja a todo el ancho, fuera de .tz-main, con el mismo relleno que
+         .tz-admin-filterbar de Caja (14 px arriba, 16 px a los costados):
+         así la grilla mide lo mismo que allá y cada botón cae en el mismo
+         pixel. */
+      .tz-barra-radar-franja { position: relative; width: 100%; box-sizing: border-box; padding: 14px 16px 12px; }
+      .tz-radar-bar:empty { display: none; }
       .tz-barra-radar-grid {
         display: grid; width: 100%; align-items: center;
         grid-template-columns: 1fr 1fr; grid-template-areas: "centro centro" "izq der";
         row-gap: 12px; column-gap: 40px;
       }
+      /* Como en Caja con saldo: Taxi PE 30 px a la izquierda y las gemas
+         28 px a la derecha (13 + 15 allá). */
+      .tz-barra-radar-izq .tz-radar-btn-libre { translate: 0 0; transition: transform 0.25s cubic-bezier(.34,1.56,.64,1), translate .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-barra-radar-grid.con-gemas .tz-barra-radar-izq .tz-radar-btn-libre { translate: -30px 0; }
+      .tz-barra-radar-grid.con-gemas .tz-barra-radar-der .tz-fila-saldo { position: relative; left: 28px; }
       .tz-barra-radar-grid:not(.con-gemas) { grid-template-areas: "centro centro" "izq izq"; }
       .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: none; }
       .tz-barra-radar-lado { display: flex; align-items: center; justify-content: center; min-width: 0; }
@@ -9309,14 +9320,65 @@ export default function Styles() {
       .tz-barra-radar-grid .tz-fila-saldo { height: auto; top: 0; }
       @media (min-width: 768px) {
         .tz-barra-radar-grid, .tz-barra-radar-grid:not(.con-gemas) {
-          grid-template-columns: 1fr auto 1fr; grid-template-areas: "izq centro der"; column-gap: 12px;
+          /* La columna del medio mide lo que la pareja Localidad + Sucursal
+             de Caja (409 px): los costados quedan del mismo ancho que allá. */
+          grid-template-columns: 1fr 409px 1fr; grid-template-areas: "izq centro der"; column-gap: 12px;
         }
         .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: flex; }
         .tz-barra-radar-izq, .tz-barra-radar-der, .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-izq { justify-content: center; }
         .tz-barra-radar-centro { width: 260px; }
-        /* Las gemas, con su palabra encima, alineadas al desplegable. */
-        .tz-barra-radar-der { align-self: end; }
+        /* Mismo alto que los desplegables de Caja en escritorio. */
+        .tz-barra-radar-grid .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger { height: 46px; min-height: 46px; }
       }
+      /* Barra lateral de niveles de servicio (ScrollSpySidebar), la misma
+         de Caja: carril fijo a la derecha, visible también en celular;
+         cada punto del color de su nivel, el activo crece con brillo y
+         al pasar el mouse se despliegan los nombres. */
+      .tz-scrollspy {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        position: fixed; top: 50%; transform: translateY(-50%); z-index: 40;
+        padding: 16px 12px; border-radius: 16px;
+        background: rgba(10,7,22,0.55); border: 1px solid var(--border-soft); backdrop-filter: blur(6px);
+        transition: background 0.2s ease, border-color 0.2s ease, padding 0.3s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s ease;
+        animation: tz-scrollspy-in .5s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      @keyframes tz-scrollspy-in { from { opacity: 0; translate: 24px 0; } to { opacity: 1; translate: 0 0; } }
+      .tz-scrollspy-right { right: 10px; }
+      .tz-scrollspy-left { left: 10px; }
+      .tz-scrollspy-expanded {
+        background: var(--panel-solid); border-color: rgba(43,232,255,0.3);
+        padding: 18px 16px; box-shadow: 0 0 30px rgba(43,232,255,0.15);
+      }
+      .tz-scrollspy-item {
+        --tz-spy-color: var(--yellow);
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        background: transparent; border: none; padding: 0; cursor: pointer; color: var(--text-dim);
+      }
+      .tz-scrollspy-right .tz-scrollspy-item { flex-direction: row-reverse; }
+      .tz-scrollspy-dot {
+        flex-shrink: 0; width: 11px; height: 11px; border-radius: 50%;
+        background: color-mix(in srgb, var(--tz-spy-color) 35%, transparent);
+        transition: background 0.2s ease, box-shadow 0.25s ease, transform 0.35s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-scrollspy-item-active .tz-scrollspy-dot {
+        background: var(--tz-spy-color);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--tz-spy-color) 90%, transparent), 0 0 4px color-mix(in srgb, var(--tz-spy-color) 90%, transparent);
+        transform: scale(1.3);
+      }
+      .tz-scrollspy-label {
+        max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+        font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 14px;
+        transition: max-width 0.3s cubic-bezier(.34,1.56,.64,1), opacity 0.2s ease, color 0.15s ease, text-shadow 0.15s ease;
+      }
+      .tz-scrollspy-expanded .tz-scrollspy-label { max-width: 180px; opacity: 1; }
+      .tz-scrollspy-item-active .tz-scrollspy-label,
+      .tz-scrollspy-item:hover .tz-scrollspy-label {
+        color: var(--tz-spy-color);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--tz-spy-color) 55%, transparent);
+      }
+      .tz-scrollspy-item:hover .tz-scrollspy-dot { background: color-mix(in srgb, var(--tz-spy-color) 70%, transparent); }
+      .tz-scrollspy-item-active:hover .tz-scrollspy-dot { background: var(--tz-spy-color); }
+
       /* RADAR sin recuadro: solo el texto (glitch) y el mini radar, con el
          mismo zoom al pasar el cursor que el logo de Taxi PE en Caja. */
       .tz-radar-btn.tz-radar-btn-libre {
