@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, LocateFixed, MapPin, Route, Clock } from "lucide-react";
+import { Loader2, MapPin, Route, Clock } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import MapaGoogle from "./MapaGoogle";
 import MiniMapaSenas from "./MiniMapaSenas";
@@ -43,10 +43,17 @@ function iconoPuntoImagen(color, url) {
     iconAnchor: [13, 13],
   };
 }
-const ICONO_PASAJERO = iconoPunto(COLOR_PASAJERO_MAPA, "🧍");
+// Recojo fijado = bandera; llegada = bandera de cuadros. (La persona solo
+// aparece en el viaje aceptado, con «Tiempo real».)
+const ICONO_RECOJO = {
+  className: "tz-radar-marker-wrap",
+  html: `<span class="tz-radar-marker tz-radar-marker-destino" style="--tz-marker-color:${COLOR_PASAJERO_MAPA}">🚩</span>`,
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+};
 const ICONO_DESTINO = {
   className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+  html: '<span class="tz-radar-marker tz-radar-marker-destino">🏁</span>',
   iconSize: [28, 28],
   iconAnchor: [14, 14],
 };
@@ -122,7 +129,7 @@ export function MapaRutaViaje({ conductor = null, origen, destino, tramos = [], 
   const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(color, iconoCategoriaUrl) : iconoPunto(color, "🚖");
   const marcadores = [
     destino && marcadorGoogle("destino", destino, ICONO_DESTINO, color, true, 1),
-    origen && marcadorGoogle("pasajero", origen, ICONO_PASAJERO, color, true, 2),
+    origen && marcadorGoogle("recojo", origen, ICONO_RECOJO, color, true, 2),
     conductor && marcadorGoogle("conductor", conductor, specConductor, color, true, 3),
   ].filter(Boolean);
   // Con conductor: la ruta hacia el pasajero y, después, la del viaje.
@@ -320,9 +327,11 @@ export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8
           </button>
         </div>
       )}
-      {resultado && <p className={`tz-solicitud-resultado ${resultado.c}`}>{resultado.t}</p>}
       {error && <p className="tz-error tz-solicitud-error">{error}</p>}
-      <span className="tz-chat-bubble-time">{mensaje?.created_at ? formatTime(mensaje.created_at) : ""}</span>
+      <div className={`tz-solicitud-pie ${resultado ? "con-resultado" : ""}`}>
+        {resultado && <p className={`tz-solicitud-resultado ${resultado.c}`}>{resultado.t}</p>}
+        <span className="tz-chat-bubble-time">{mensaje?.created_at ? formatTime(mensaje.created_at) : ""}</span>
+      </div>
     </div>
   );
 }
@@ -429,8 +438,8 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
       : origen
         ? origenManual
           ? "Punto marcado en el mapa"
-          : "Tu ubicación actual"
-        : "No pudimos leer tu ubicación";
+          : "Donde estás ahora"
+        : "Marca tu punto de recojo en el mapa";
 
   return (
     <div className="tz-solicitud-card tz-solicitud-borrador" style={{ "--tz-sol-color": color }}>
@@ -439,20 +448,18 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
       </div>
       <div className="tz-solicitud-puntos">
         <div className={`tz-solicitud-punto is-recojo ${origen ? "" : "is-falta"}`}>
-          <span className="tz-solicitud-punto-ico">🧍</span>
+          <span className="tz-solicitud-punto-ico">🚩</span>
           <span className="tz-solicitud-punto-texto">
             <small>Recojo</small>
             {textoRecojo}
           </span>
-          <button type="button" className="tz-solicitud-mini-btn" onClick={leerGps} disabled={gps === "buscando"} aria-label="Usar mi ubicación actual" title="Usar mi ubicación actual">
-            {gps === "buscando" ? <Loader2 size={14} className="tz-spin" /> : <LocateFixed size={14} />}
-          </button>
+          {gps === "buscando" && !origen && <Loader2 size={14} className="tz-spin" />}
           <button type="button" className="tz-solicitud-mini-btn" onClick={() => setFijarOpen(true)} aria-label="Marcar en el mapa" title="Marcar en el mapa">
             <MapPin size={14} />
           </button>
         </div>
         <div className="tz-solicitud-punto is-destino">
-          <span className="tz-solicitud-punto-ico">🚩</span>
+          <span className="tz-solicitud-punto-ico">🏁</span>
           <span className="tz-solicitud-punto-texto">
             <small>Destino</small>
             {destino?.nombre || "Tu destino"}

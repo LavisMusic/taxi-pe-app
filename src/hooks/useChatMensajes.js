@@ -391,6 +391,16 @@ export function useChatMensajes(conductorId, pasajeroId) {
   const cancelarViaje = useCallback(
     async (mensajeOfertaId, remitentePropio) => {
       try {
+        // Estado + aviso en el chat en UNA sola llamada (20270108100000).
+        // Sin esa migración todavía, sigue el camino de siempre.
+        if (mensajeOfertaId) {
+          const { data, error: rpcError } = await supabase.rpc("taxi_cancelar_viaje", { p_mensaje_id: mensajeOfertaId });
+          if (!rpcError) {
+            if (data?.status === "ok" || data?.status === "ya_resuelta") return { error: null };
+            return { error: new Error(data?.status || "no_cancelado") };
+          }
+          if (!/taxi_cancelar_viaje|PGRST202|function/i.test(rpcError.message || rpcError.code || "")) return { error: rpcError };
+        }
         if (mensajeOfertaId) {
           const { error: updateError } = await supabase
             .from("chat_mensajes")

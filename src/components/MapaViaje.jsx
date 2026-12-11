@@ -45,13 +45,23 @@ function iconoPuntoImagen(color, url) {
 // (esos son colores de CATEGORÍA del vehículo; este es "esto es una
 // persona, no un auto"). Desaparece del todo al ser recogido
 // (ocultarPasajero, ver más abajo).
+// La persona solo aparece con «Tiempo real» (su GPS en vivo); el punto de
+// recojo fijado es la bandera, y la llegada del viaje, la de cuadros.
 const ICONO_PASAJERO = iconoPunto(COLOR_PASAJERO_MAPA, "🧍");
+const ICONO_RECOJO = {
+  className: "tz-radar-marker-wrap",
+  html: `<span class="tz-radar-marker tz-radar-marker-destino" style="--tz-marker-color:${COLOR_PASAJERO_MAPA}">🚩</span>`,
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+};
 const ICONO_DESTINO = {
   className: "tz-radar-marker-wrap",
-  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+  html: '<span class="tz-radar-marker tz-radar-marker-destino">🏁</span>',
   iconSize: [28, 28],
   iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
 };
+// Sin un punto en vivo del pasajero por este tiempo: «señal perdida».
+const VIVO_PERDIDO_MS = 20000;
 
 // Encuadra el mapa para que los pines que haya siempre queden a la
 // vista — MapContainer solo usa `center`/`zoom` al montar, no
@@ -118,13 +128,21 @@ export default function MapaViaje({
   ocultarPasajero = false,
   destino = null,
   origenPasajero = null,
+  // Pasajero: su propia posición en vivo (solo con «Tiempo real»).
+  posicionVivaPropia = null,
+  // Conductor: estado del «Tiempo real» del pasajero (null = apagado,
+  // 'buscando' | 'ok' | 'perdido').
+  onEstadoPasajeroVivo,
   colorCategoria = "#00ffff",
   iconoCategoriaUrl = null,
   onCercaDeDestino,
   onDistanciaPasajero,
   onConductorLocalizado,
 }) {
-  const [posicionPasajero, setPosicionPasajero] = useState(null);
+  // Posición EN VIVO del pasajero (solo si activó «Tiempo real»).
+  const [vivoRemoto, setVivoRemoto] = useState(null);
+  const [estadoVivo, setEstadoVivo] = useState(null);
+  const ultimoVivoRef = useRef(0);
   const [posicionConductor, setPosicionConductor] = useState(null);
   const soyPasajero = remitentePropio === REMITENTE_PASAJERO;
   const canalRef = useRef(null);
@@ -179,35 +197,48 @@ export default function MapaViaje({
       if (typeof payload?.lat !== "number" || typeof payload?.lng !== "number") return;
       const punto = { lat: payload.lat, lng: payload.lng };
       if (payload.role === "pasajero") {
-        if (!soyPasajero) setPosicionPasajero(punto);
+        if (!soyPasajero) {
+          ultimoVivoRef.current = Date.now();
+          setVivoRemoto(punto);
+          setEstadoVivo("ok");
+        }
       } else if (soyPasajero) {
         setPosicionConductor(punto);
+      }
+    });
+    // «Tiempo real» del pasajero: prendido (todavía sin punto) y apagado.
+    channel.on("broadcast", { event: "pasajero_vivo" }, ({ payload }) => {
+      if (soyPasajero) return;
+      if (payload?.activo) {
+        setEstadoVivo((e) => (e === "ok" ? e : "buscando"));
+      } else {
+        setEstadoVivo(null);
+        setVivoRemoto(null);
       }
     });
     channel.subscribe((estado) => {
       if (estado === "SUBSCRIBED" && soyPasajero) channel.send({ type: "broadcast", event: "pedir_ruta", payload: {} });
     });
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (soyPasajero) {
-          setPosicionPasajero(punto);
-          channel.send({ type: "broadcast", event: "gps_update", payload: { ...punto, role: "pasajero" } });
-        } else {
-          setPosicionConductor(punto);
-          channel.send({ type: "broadcast", event: "gps_update", payload: punto });
-        }
-      },
-      () => {},
-      // Fix Precisión GPS: `maximumAge: 0` — sin caché, cada punto que
-      // se transmite en el mapa del viaje EN CURSO es una lectura
-      // fresca del chip GPS real, no una posición de red guardada.
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    // El GPS del pasajero ya NO se transmite solo: únicamente con
+    // «Tiempo real» (ChatWindow.jsx). Acá transmite el conductor.
+    const watchId = soyPasajero
+      ? null
+      : navigator.geolocation.watchPosition(
+          (pos) => {
+            const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            setPosicionConductor(punto);
+            channel.send({ type: "broadcast", event: "gps_update", payload: punto });
+          },
+          () => {},
+          // Fix Precisión GPS: `maximumAge: 0` — sin caché, cada punto que
+          // se transmite en el mapa del viaje EN CURSO es una lectura
+          // fresca del chip GPS real, no una posición de red guardada.
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
 
     return () => {
-      navigator.geolocation.clearWatch(watchId);
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
       if (canalRef.current === channel) canalRef.current = null;
       supabase.removeChannel(channel);
     };
@@ -251,15 +282,34 @@ export default function MapaViaje({
   // cargado. Solo importa del lado del Conductor (`!soyPasajero`): el
   // Pasajero ya conoce su propia posición en vivo por su propio GPS,
   // no necesita este respaldo.
+  // Señal perdida: si el pasajero tiene «Tiempo real» prendido y no llega
+  // un punto nuevo en VIVO_PERDIDO_MS, se avisa (y vuelve sola al llegar).
   useEffect(() => {
-    if (soyPasajero || !origenPasajero) return;
-    setPosicionPasajero((prev) => prev ?? { lat: origenPasajero.lat, lng: origenPasajero.lon });
-  }, [soyPasajero, origenPasajero]);
+    if (soyPasajero || estadoVivo !== "ok") return undefined;
+    const t = setInterval(() => {
+      if (Date.now() - ultimoVivoRef.current > VIVO_PERDIDO_MS) setEstadoVivo("perdido");
+    }, 3000);
+    return () => clearInterval(t);
+  }, [soyPasajero, estadoVivo]);
+  useEffect(() => {
+    onEstadoPasajeroVivo?.(ocultarPasajero ? null : estadoVivo);
+  }, [estadoVivo, ocultarPasajero, onEstadoPasajeroVivo]);
 
-  // Ya a bordo: el pin del pasajero deja de existir para el mapa (ni se
-  // renderiza ni cuenta para encuadrar la vista) — de acá en más solo
+  // El recojo fijado (bandera) y, si hay, el pasajero en vivo (persona).
+  const recojo = useMemo(
+    () => (origenPasajero ? { lat: origenPasajero.lat, lng: origenPasajero.lon } : null),
+    [origenPasajero?.lat, origenPasajero?.lon] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const vivo = soyPasajero ? posicionVivaPropia : estadoVivo === "perdido" ? null : vivoRemoto;
+  // A dónde va el conductor: al pasajero en vivo si lo comparte; si no, a
+  // la bandera.
+  const posicionPasajero = vivo || recojo;
+
+  // Ya a bordo: los pines del pasajero dejan de existir para el mapa (ni se
+  // renderizan ni cuentan para encuadrar la vista) — de acá en más solo
   // importa el movimiento del vehículo.
-  const pasajeroVisible = ocultarPasajero ? null : posicionPasajero;
+  const pasajeroVisible = ocultarPasajero ? null : vivo;
+  const recojoVisible = ocultarPasajero ? null : recojo;
 
   // Le avisa a ChatWindow.jsx cuándo el pin del conductor YA tiene
   // datos (Fase 2) — ahí decide si sigue mostrando "Buscando..." con
@@ -295,14 +345,14 @@ export default function MapaViaje({
     onDistanciaPasajero(distanciaMetros(posicionConductor.lat, posicionConductor.lng, posicionPasajero.lat, posicionPasajero.lng));
   }, [posicionConductor, posicionPasajero, onDistanciaPasajero]);
 
-  const puntosParaEncuadre = [pasajeroVisible, posicionConductor, destino ? { lat: destino.lat, lng: destino.lon } : null].filter(
+  const puntosParaEncuadre = [pasajeroVisible, recojoVisible, posicionConductor, destino ? { lat: destino.lat, lng: destino.lon } : null].filter(
     Boolean
   );
-  const centro = posicionConductor || pasajeroVisible || (destino ? { lat: destino.lat, lng: destino.lon } : null) || {
+  const centro = posicionConductor || pasajeroVisible || recojoVisible || (destino ? { lat: destino.lat, lng: destino.lon } : null) || {
     lat: COORD_DEFAULT[0],
     lng: COORD_DEFAULT[1],
   };
-  const ubicando = !posicionConductor && !pasajeroVisible;
+  const ubicando = !posicionConductor && !pasajeroVisible && !recojoVisible;
 
   // Línea neón (este mapa solo se monta con el viaje ya aceptado): antes
   // de recoger, conductor → pasajero con la previa pasajero → destino; ya
@@ -319,6 +369,7 @@ export default function MapaViaje({
     [specConductor.html, colorCategoria, luces >= 1]
   );
   const iconoPasajero = useMemo(() => divIconLuz(ICONO_PASAJERO, colorCategoria, luces >= 2), [colorCategoria, luces >= 2]); // eslint-disable-line react-hooks/exhaustive-deps
+  const iconoRecojo = useMemo(() => divIconLuz(ICONO_RECOJO, colorCategoria, luces >= 2), [colorCategoria, luces >= 2]); // eslint-disable-line react-hooks/exhaustive-deps
   const iconoDestino = useMemo(() => divIconLuz(ICONO_DESTINO, colorCategoria, luzDestino), [colorCategoria, luzDestino]);
 
   // Google Maps: ruta por las calles + llegada estimada (sin clave, Leaflet
@@ -353,8 +404,9 @@ export default function MapaViaje({
   const marcadoresGoogle = usarGoogle
     ? [
         destino && marcadorGoogle("destino", destinoLL, ICONO_DESTINO, colorCategoria, luzDestino, 1),
-        pasajeroVisible && marcadorGoogle("pasajero", pasajeroVisible, ICONO_PASAJERO, colorCategoria, luces >= 2, 2),
-        posicionConductor && marcadorGoogle("conductor", posicionConductor, specConductor, colorCategoria, luces >= 1, 3),
+        recojoVisible && marcadorGoogle("recojo", recojoVisible, ICONO_RECOJO, colorCategoria, luces >= 2, 2),
+        pasajeroVisible && marcadorGoogle("pasajero", pasajeroVisible, ICONO_PASAJERO, colorCategoria, luces >= 2, 3),
+        posicionConductor && marcadorGoogle("conductor", posicionConductor, specConductor, colorCategoria, luces >= 1, 4),
       ].filter(Boolean)
     : [];
   // Mientras llega la de Google, ninguna línea (no la recta un instante).
@@ -437,6 +489,7 @@ export default function MapaViaje({
         <TileLayer attribution={MAPBOX_ATTRIBUTION} url={MAPBOX_TILE_URL} />
         <RutaNeon desde={posicionConductor} hasta={hastaRuta} previa={previaRuta} color={colorCategoria} dibujoKey={dibujoKey} />
         {destino && <Marker position={[destino.lat, destino.lon]} icon={iconoDestino} />}
+        {recojoVisible && <Marker position={[recojoVisible.lat, recojoVisible.lng]} icon={iconoRecojo} />}
         {pasajeroVisible && <Marker position={[pasajeroVisible.lat, pasajeroVisible.lng]} icon={iconoPasajero} />}
         {posicionConductor && <Marker position={[posicionConductor.lat, posicionConductor.lng]} icon={iconoConductor} />}
       </MapContainer>

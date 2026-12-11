@@ -758,37 +758,41 @@ export default function HomePage() {
          RADAR + gemas en la fila de abajo, cada uno en su mitad. */}
       <div className="tz-barra-radar-franja">
         <div className={`tz-barra-radar-grid${esPasajero && misGemas != null ? " con-gemas" : ""}`}>
-          <div className="tz-barra-radar-lado tz-barra-radar-izq">
+          {/* El desplegable de Localidad queda centrado en su lugar y se
+             corta por la derecha: en ese hueco va el radar (gira y, cada
+             tanto, aparecen puntos rojos). «Localidad» va centrado sobre
+             el desplegable. */}
+          <div className="tz-barra-radar-centro">
+            <div className="tz-barra-radar-localidad">
+              <label className="tz-barra-radar-etiqueta">Localidad</label>
+              <div className="tz-localidad-filtro-wrap">
+                {/* Departamento › Provincia › Distrito: solo lugares con
+                   conductores (o localidades del admin). */}
+                <SelectorUbigeo
+                  valor={ubigeoFiltro}
+                  onCambiar={setUbigeoFiltro}
+                  disponibles={disponiblesFiltro}
+                  client={supabase}
+                  ariaLabel="Filtrar por ubicación"
+                />
+              </div>
+            </div>
             <button
               type="button"
-              className="tz-radar-btn tz-radar-btn-libre"
+              className="tz-radar-circulo"
               onClick={handleAbrirRadar}
               aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
+              title="Radar"
             >
-              <span className="tz-radar-btn-anim" aria-hidden="true">
-                <span className="tz-radar-mini">
-                  <span className="tz-radar-mini-barrido" />
-                  <span className="tz-radar-mini-punto" />
-                </span>
-                <span className="tz-radar-btn-texto" data-texto="RADAR">
-                  RADAR
-                </span>
+              <span className="tz-radar-circulo-pantalla" aria-hidden="true">
+                <span className="tz-radar-circulo-barrido" />
+                <span className="tz-radar-circulo-blip is-1" />
+                <span className="tz-radar-circulo-blip is-2" />
+                <span className="tz-radar-circulo-blip is-3" />
+                <span className="tz-radar-circulo-blip is-4" />
+                <span className="tz-radar-circulo-blip is-5" />
               </span>
             </button>
-          </div>
-          <div className="tz-barra-radar-centro">
-            <label className="tz-barra-radar-etiqueta">Localidad</label>
-            <div className="tz-localidad-filtro-wrap">
-              {/* Departamento › Provincia › Distrito: solo lugares con
-                 conductores (o localidades del admin). */}
-              <SelectorUbigeo
-                valor={ubigeoFiltro}
-                onCambiar={setUbigeoFiltro}
-                disponibles={disponiblesFiltro}
-                client={supabase}
-                ariaLabel="Filtrar por ubicación"
-              />
-            </div>
           </div>
           <div className="tz-barra-radar-lado tz-barra-radar-der">
             {esPasajero && misGemas != null && (

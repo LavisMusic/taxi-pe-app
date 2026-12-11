@@ -9295,22 +9295,65 @@ export default function Styles() {
       .tz-radar-bar:empty { display: none; }
       .tz-barra-radar-grid {
         display: grid; width: 100%; align-items: center;
-        grid-template-columns: 1fr 1fr; grid-template-areas: "centro centro" "izq der";
-        row-gap: 12px; column-gap: 40px;
+        grid-template-columns: 1fr; grid-template-areas: "centro" "der";
+        row-gap: 12px;
       }
-      /* Como en Caja con saldo: Taxi PE 30 px a la izquierda y las gemas
-         28 px a la derecha (13 + 15 allá). */
-      .tz-barra-radar-izq .tz-radar-btn-libre { translate: 0 0; transition: transform 0.25s cubic-bezier(.34,1.56,.64,1), translate .35s cubic-bezier(.34,1.56,.64,1); }
-      .tz-barra-radar-grid.con-gemas .tz-barra-radar-izq .tz-radar-btn-libre { translate: -30px 0; }
-      .tz-barra-radar-grid.con-gemas .tz-barra-radar-der .tz-fila-saldo { position: relative; left: 28px; }
-      .tz-barra-radar-grid:not(.con-gemas) { grid-template-areas: "centro centro" "izq izq"; }
+      .tz-barra-radar-grid:not(.con-gemas) { grid-template-areas: "centro"; }
       .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: none; }
       .tz-barra-radar-lado { display: flex; align-items: center; justify-content: center; min-width: 0; }
-      .tz-barra-radar-izq { grid-area: izq; justify-content: flex-end; }
-      .tz-barra-radar-der { grid-area: der; justify-content: flex-start; }
-      .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-izq { justify-content: center; }
+      /* Celular: las gemas solas y centradas debajo. */
+      .tz-barra-radar-der { grid-area: der; justify-content: center; }
+      /* Desplegable + radar en la misma fila; «Localidad» centrado sobre
+         el desplegable (no sobre la fila). */
       .tz-barra-radar-centro { grid-area: centro; justify-self: center; width: 100%; max-width: 360px;
-        display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+        display: flex; flex-direction: row; align-items: flex-end; gap: 8px; }
+      .tz-barra-radar-localidad { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+
+      /* Radar redondo: la pantalla gira sin parar y, cada tanto, se
+         prenden puntos rojos en distintos lugares (duraciones distintas
+         para que no se note la repetición). */
+      .tz-radar-circulo {
+        --tz-radar-lado: 44px;
+        flex: 0 0 auto; width: var(--tz-radar-lado); height: var(--tz-radar-lado); padding: 0; border: none; background: none;
+        border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .3s ease;
+        animation: tz-radar-circulo-in .6s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-radar-circulo:hover { transform: scale(1.12); filter: brightness(1.15); }
+      .tz-radar-circulo:active { transform: scale(.92); }
+      @keyframes tz-radar-circulo-in { from { opacity: 0; transform: scale(.3) rotate(-90deg); } to { opacity: 1; transform: none; } }
+      .tz-radar-circulo-pantalla {
+        position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; box-sizing: border-box;
+        border: 1.5px solid rgba(43,232,255,0.9);
+        background:
+          radial-gradient(circle, transparent 0 31%, rgba(43,232,255,0.35) 32% 34%, transparent 35% 64%, rgba(43,232,255,0.35) 65% 67%, transparent 68%),
+          linear-gradient(rgba(43,232,255,0.28), rgba(43,232,255,0.28)) center / 1px 100% no-repeat,
+          linear-gradient(rgba(43,232,255,0.28), rgba(43,232,255,0.28)) center / 100% 1px no-repeat,
+          radial-gradient(circle, #0c1a2c, #05030c);
+        box-shadow: 0 0 14px rgba(43,232,255,0.55), inset 0 0 10px rgba(43,232,255,0.25);
+      }
+      .tz-radar-circulo-barrido {
+        position: absolute; inset: 0; border-radius: 50%;
+        background: conic-gradient(from 0deg, rgba(43,246,255,0.85), rgba(43,246,255,0.25) 16%, transparent 28%);
+        animation: tz-radar-mini-gira 2.2s linear infinite;
+      }
+      .tz-radar-circulo-blip {
+        position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%;
+        background: #ff3b4e; box-shadow: 0 0 6px #ff3b4e, 0 0 12px rgba(255,59,78,0.7);
+        opacity: 0; transform: scale(.2);
+        animation: tz-radar-circulo-blip 3.4s ease-out infinite;
+      }
+      .tz-radar-circulo-blip.is-1 { top: 28%; left: 66%; animation-duration: 3.4s; animation-delay: .3s; }
+      .tz-radar-circulo-blip.is-2 { top: 70%; left: 34%; animation-duration: 4.6s; animation-delay: 1.5s; }
+      .tz-radar-circulo-blip.is-3 { top: 40%; left: 24%; animation-duration: 5.3s; animation-delay: 2.7s; }
+      .tz-radar-circulo-blip.is-4 { top: 74%; left: 70%; animation-duration: 3.9s; animation-delay: 3.6s; }
+      .tz-radar-circulo-blip.is-5 { top: 20%; left: 42%; animation-duration: 6.1s; animation-delay: 4.4s; }
+      @keyframes tz-radar-circulo-blip {
+        0%, 62% { opacity: 0; transform: scale(.2); }
+        66% { opacity: 1; transform: scale(1.5); }
+        72% { opacity: 1; transform: scale(1); }
+        92%, 100% { opacity: 0; transform: scale(.6); }
+      }
       .tz-barra-radar-etiqueta {
         text-align: center; font-family: 'Orbitron', sans-serif; font-size: 9.5px; font-weight: 700;
         letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan);
@@ -9322,11 +9365,14 @@ export default function Styles() {
         .tz-barra-radar-grid, .tz-barra-radar-grid:not(.con-gemas) {
           /* La columna del medio mide lo que la pareja Localidad + Sucursal
              de Caja (409 px): los costados quedan del mismo ancho que allá. */
-          grid-template-columns: 1fr 409px 1fr; grid-template-areas: "izq centro der"; column-gap: 12px;
+          grid-template-columns: 1fr 409px 1fr; grid-template-areas: ". centro der"; column-gap: 12px;
         }
         .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: flex; }
-        .tz-barra-radar-izq, .tz-barra-radar-der, .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-izq { justify-content: center; }
+        .tz-barra-radar-der { justify-content: center; }
+        /* Las gemas, en el mismo lugar de antes (como el saldo de Caja). */
+        .tz-barra-radar-grid.con-gemas .tz-barra-radar-der .tz-fila-saldo { position: relative; left: 28px; }
         .tz-barra-radar-centro { width: 260px; }
+        .tz-radar-circulo { --tz-radar-lado: 46px; }
         /* Mismo alto que los desplegables de Caja en escritorio. */
         .tz-barra-radar-grid .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger { height: 46px; min-height: 46px; }
       }
@@ -9367,7 +9413,7 @@ export default function Styles() {
       .tz-solicitud-mapa .tz-gm, .tz-solicitud-mapa-google { width: 100%; height: 100%; }
       .tz-solicitud-mapa-cargando { display: flex; align-items: center; justify-content: center; background: #10141c; color: var(--text-dim); }
       .tz-solicitud-card .tz-chat-minimapa { width: 100%; margin: 0; }
-      .tz-solicitud-datos { display: flex; align-items: center; gap: 12px; }
+      .tz-solicitud-datos { display: flex; align-items: center; justify-content: center; gap: 14px; }
       .tz-solicitud-precio {
         flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
         min-width: 96px; padding: 8px 10px; border-radius: 12px;
@@ -9376,7 +9422,7 @@ export default function Styles() {
       }
       .tz-solicitud-precio small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
       .tz-solicitud-precio strong { font-family: 'Orbitron', sans-serif; font-size: 20px; color: var(--yellow); text-shadow: 0 0 12px rgba(215,255,59,0.55); white-space: nowrap; }
-      .tz-solicitud-filas { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+      .tz-solicitud-filas { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
       .tz-solicitud-filas p { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--text); line-height: 1.3; overflow: visible; }
       .tz-solicitud-filas p svg { flex: 0 0 auto; margin-top: 2px; color: var(--tz-sol-color); }
       .tz-solicitud-filas p span { min-width: 0; overflow-wrap: anywhere; }
@@ -9399,7 +9445,11 @@ export default function Styles() {
       .tz-solicitud-resultado { margin: 0; text-align: center; font-weight: 700; font-size: 14px; color: var(--text-dim); animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-solicitud-resultado.is-ok { color: var(--green); text-shadow: 0 0 10px rgba(57,255,176,0.45); }
       .tz-solicitud-error { margin: 0; font-size: 12.5px; }
-      .tz-solicitud-card .tz-chat-bubble-time { align-self: flex-end; }
+      /* Resultado centrado y la hora en la misma franja, a la derecha. */
+      .tz-solicitud-pie { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 16px; margin-top: -4px; }
+      .tz-solicitud-pie.con-resultado { justify-content: center; padding: 0 44px; }
+      .tz-solicitud-pie .tz-chat-bubble-time { margin: 0; }
+      .tz-solicitud-pie.con-resultado .tz-chat-bubble-time { position: absolute; right: 0; bottom: 0; }
       .tz-solicitud-puntos { display: flex; flex-direction: column; gap: 6px; }
       .tz-solicitud-punto { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft); transition: border-color .3s ease, box-shadow .3s ease; }
       .tz-solicitud-punto.is-falta { border-color: rgba(255,149,0,0.55); box-shadow: 0 0 12px rgba(255,149,0,0.2); }
@@ -9426,6 +9476,17 @@ export default function Styles() {
       .tz-solicitud-nota { font-size: 11.5px; color: var(--text-dim); text-align: center; }
       .tz-senas-alert-detalle { margin: 0 0 12px; font-size: 15px; color: var(--text); }
       .tz-senas-alert-detalle strong { font-family: 'Orbitron', sans-serif; color: var(--yellow); text-shadow: 0 0 10px rgba(215,255,59,0.5); }
+
+      /* «Tiempo real» del pasajero en el viaje aceptado (como en Caja). */
+      .tz-viaje-vivo { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+        font-size: 12px; font-weight: 700; color: #b9b4d6; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18);
+        transition: color .25s ease, background .3s ease, border-color .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-viaje-vivo:hover { transform: scale(1.05); }
+      .tz-viaje-vivo:active { transform: scale(.92); }
+      .tz-viaje-vivo.is-on { color: #39ffac; background: rgba(57,255,172,0.12); border-color: rgba(57,255,172,0.55);
+        box-shadow: 0 0 14px rgba(57,255,172,0.35); animation: tz-viaje-vivo-late 1.8s ease-in-out infinite; }
+      .tz-viaje-vivo.is-error { color: #ff9d3d; background: rgba(255,157,61,0.12); border-color: rgba(255,157,61,0.5); box-shadow: none; animation: none; }
+      @keyframes tz-viaje-vivo-late { 0%, 100% { box-shadow: 0 0 8px rgba(57,255,172,0.25); } 50% { box-shadow: 0 0 18px rgba(57,255,172,0.6); } }
 
       /* Tarifas por km (admin, TarifasModal.jsx). */
       .tz-tarifas-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

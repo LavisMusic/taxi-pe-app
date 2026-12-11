@@ -5,7 +5,7 @@ import EntradaChat from "./chat/EntradaChat";
 import AdjuntoMensaje from "./chat/AdjuntoMensaje";
 import { claseNota } from "../lib/adjuntosChat";
 import { createPortal } from "react-dom";
-import { Send, ShieldAlert, Loader2, ChevronUp, ChevronDown } from "lucide-react";
+import { Send, ShieldAlert, Loader2, ChevronUp, ChevronDown, Radio } from "lucide-react";
 import { formatTime, formatDate } from "../utils/format";
 import { supabase } from "../supabaseClient";
 import { canalViaje, CANAL_VIAJE_PRIVADO } from "../hooks/useGpsBroadcaster";
@@ -892,6 +892,76 @@ export default function ChatWindow({
   // Botón de hacer señas (Pasajero): flota encima del final del chat.
   const mostrarBotonTonazo = !loading && remitentePropio === REMITENTE_PASAJERO && !ofertaVigente && !borrador;
 
+  // «Tiempo real» (como el cliente en Caja): con el viaje aceptado y el
+  // conductor yendo a recogerlo, el pasajero puede compartir su GPS en
+  // vivo — el conductor lo ve como la persona moviéndose (la bandera es el
+  // punto fijado). Se recuerda por viaje.
+  const puedeVivo = remitentePropio === REMITENTE_PASAJERO && viajeAceptado && !pasajeroABordo && !viajeCerrado && !!ofertaVigente;
+  const claveVivo = ofertaVigente ? `tz-viaje-en-vivo-${ofertaVigente.id}` : null;
+  const [enVivo, setEnVivo] = useState(false);
+  useEffect(() => {
+    try {
+      setEnVivo(!!claveVivo && localStorage.getItem(claveVivo) === "1");
+    } catch {
+      setEnVivo(false);
+    }
+  }, [claveVivo]);
+  const [miPosicionViva, setMiPosicionViva] = useState(null);
+  const [estadoGeoVivo, setEstadoGeoVivo] = useState(null); // null | 'buscando' | 'ok' | 'error'
+  useEffect(() => {
+    if (!puedeVivo || !enVivo || !navigator.geolocation) return undefined;
+    const emitir = (event, payload) => canalViajeRef.current?.send({ type: "broadcast", event, payload });
+    setEstadoGeoVivo("buscando");
+    emitir("pasajero_vivo", { activo: true });
+    let ultimoEnvio = 0;
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        setMiPosicionViva(pos);
+        setEstadoGeoVivo("ok");
+        if (Date.now() - ultimoEnvio < 3000) return;
+        ultimoEnvio = Date.now();
+        emitir("gps_update", { ...pos, role: "pasajero" });
+      },
+      () => setEstadoGeoVivo("error"),
+      { enableHighAccuracy: true, maximumAge: 4000, timeout: 15000 }
+    );
+    // Aunque esté quieto, cada 8 s repite el último punto (el conductor
+    // distingue «quieto» de «sin señal»).
+    const latido = setInterval(() => {
+      setMiPosicionViva((pos) => {
+        if (pos && Date.now() - ultimoEnvio >= 8000) {
+          ultimoEnvio = Date.now();
+          emitir("gps_update", { ...pos, role: "pasajero" });
+        }
+        return pos;
+      });
+    }, 4000);
+    return () => {
+      navigator.geolocation.clearWatch(id);
+      clearInterval(latido);
+      emitir("pasajero_vivo", { activo: false });
+      setMiPosicionViva(null);
+      setEstadoGeoVivo(null);
+    };
+  }, [puedeVivo, enVivo]);
+  const alternarVivo = () => {
+    setEnVivo((v) => {
+      const nuevo = !v;
+      try {
+        if (claveVivo) {
+          if (nuevo) localStorage.setItem(claveVivo, "1");
+          else localStorage.removeItem(claveVivo);
+        }
+      } catch {
+        /* sin almacenamiento: solo esta vez */
+      }
+      return nuevo;
+    });
+  };
+  // Conductor: estado del «Tiempo real» del pasajero (lo informa MapaViaje).
+  const [estadoPasajeroVivo, setEstadoPasajeroVivo] = useState(null);
+
   // Ocultamiento estricto del mapa — `<MapaViaje/>` NO se monta en
   // absoluto durante Fase 0 (contacto) ni Fase 1 (negociación): recién
   // aparece cuando el pasajero acepta una tarifa (Fase 2) hasta que el
@@ -1207,8 +1277,9 @@ export default function ChatWindow({
           });
         }
       }
+      // El chat se queda a la vista con el aviso «⚠️ … ha cancelado el
+      // viaje» y el candado (ya no se cierra solo).
       onLimpiarDestino?.();
-      onCerrarPorCancelacion?.();
     } else {
       propiaCancelacionRef.current = false;
     }
@@ -1388,6 +1459,7 @@ export default function ChatWindow({
               ocultarPasajero={pasajeroABordo}
               destino={destinoViaje}
               origenPasajero={origenConocido}
+              posicionVivaPropia={miPosicionViva}
               colorCategoria={colorCategoria}
               iconoCategoriaUrl={iconoCategoriaUrl}
               onConductorLocalizado={setConductorLocalizado}
@@ -1409,6 +1481,17 @@ export default function ChatWindow({
                 ? "Conductor en camino"
                 : "Buscando ubicación del conductor…"}
             </span>
+            {puedeVivo && (
+              <button
+                type="button"
+                className={`tz-viaje-vivo ${enVivo ? "is-on" : ""} ${estadoGeoVivo === "error" ? "is-error" : ""}`}
+                onClick={alternarVivo}
+                title={enVivo ? "Dejar de compartir tu ubicación" : "Compartir tu ubicación en tiempo real con el conductor"}
+              >
+                {enVivo && estadoGeoVivo === "buscando" ? <Loader2 size={13} className="tz-spin" /> : <Radio size={13} />}
+                {enVivo ? (estadoGeoVivo === "error" ? "Sin GPS" : "En vivo") : "Tiempo real"}
+              </button>
+            )}
             <button type="button" className="tz-chat-cancelar-btn" onClick={() => setConfirmarCancelarOpen(true)}>
               Cancelar Viaje
             </button>
@@ -1455,18 +1538,25 @@ export default function ChatWindow({
               iconoCategoriaUrl={iconoCategoriaUrl}
               onCercaDeDestino={setDistanciaDestino}
               onDistanciaPasajero={setDistanciaAlPasajero}
+              onEstadoPasajeroVivo={setEstadoPasajeroVivo}
             />
           </div>
           <div className="tz-chat-viaje-panel-info">
             {/* En tránsito: sin spinner, texto fijo — mismo criterio
                y mismo texto exacto que del lado del Pasajero. */}
-            {!pasajeroABordo && <Loader2 size={15} className="tz-spin" />}
+            {!pasajeroABordo && (estadoPasajeroVivo === "buscando" || estadoPasajeroVivo === "perdido") && (
+              <Loader2 size={15} className="tz-spin" />
+            )}
             <span>
               {pasajeroABordo
                 ? "✅ Pasajero a bordo - En ruta"
-                : enNegociacion
-                ? "Negociando tarifa…"
-                : "Viaje Confirmado — Geolocalizando pasajero…"}
+                : estadoPasajeroVivo === "buscando"
+                ? "Geolocalizando al pasajero…"
+                : estadoPasajeroVivo === "perdido"
+                ? "Se perdió la señal del pasajero — reconectando…"
+                : estadoPasajeroVivo === "ok"
+                ? "📡 Pasajero en vivo — ve a recogerlo"
+                : "Viaje confirmado — ve al punto de recojo 🚩"}
             </span>
             {/* Sin Waze / Google Maps: la ruta por las calles, la llegada
                y «Rutas» ya están en el mapa del viaje (MapaViaje). */}
