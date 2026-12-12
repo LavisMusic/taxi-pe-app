@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { ChevronUp } from "lucide-react";
 
 // Pie de página plegable (todos los roles): oculto por defecto, una flecha
@@ -6,19 +6,31 @@ import { ChevronUp } from "lucide-react";
 // un botón de adentro (evento «tz-pie-abrir», ver GuiaDonPeje.jsx).
 const PiePagina = forwardRef(function PiePagina({ className = "", children }, ref) {
   const [abierto, setAbierto] = useState(false);
+  const caja = useRef(null);
   useEffect(() => {
     const abrir = () => setAbierto(true);
     window.addEventListener("tz-pie-abrir", abrir);
     return () => window.removeEventListener("tz-pie-abrir", abrir);
   }, []);
-  // Al abrir, baja hasta el pie para que se vea entero.
+  // Al abrir, la página acompaña al pie mientras se despliega (cuadro a
+  // cuadro, porque su alto crece con el resorte) hasta que se ve entero.
   useEffect(() => {
     if (!abierto) return undefined;
-    const t = setTimeout(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" }), 120);
-    return () => clearTimeout(t);
+    let raf = 0;
+    const fin = performance.now() + 900;
+    const seguir = () => {
+      const el = caja.current;
+      if (el) {
+        const sobra = el.getBoundingClientRect().bottom - window.innerHeight;
+        if (sobra > 1) window.scrollBy(0, Math.max(1, sobra * 0.35));
+      }
+      if (performance.now() < fin) raf = requestAnimationFrame(seguir);
+    };
+    raf = requestAnimationFrame(seguir);
+    return () => cancelAnimationFrame(raf);
   }, [abierto]);
   return (
-    <div className={`tz-pie-plegable${abierto ? " is-abierto" : ""}`}>
+    <div ref={caja} className={`tz-pie-plegable${abierto ? " is-abierto" : ""}`}>
       <style>{CSS_PIE_PAGINA}</style>
       <button
         type="button"

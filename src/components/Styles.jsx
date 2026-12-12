@@ -8010,8 +8010,15 @@ export default function Styles() {
       .tz-mensajes-modal .tz-payment-modal > .tz-chatfijo-abierto { flex: 1 1 auto; min-height: 0; }
       .tz-mensajes-modal .tz-payment-modal > h2 {
         font-family: inherit; font-size: 20px; text-transform: none; letter-spacing: -0.012em;
-        justify-content: flex-start; text-align: left; margin: 0 0 8px;
+        justify-content: center; text-align: center; margin: 0 0 8px; animation: none;
       }
+      /* Medidas iguales a Mensajes de Caja (medido lado a lado): sin el
+         espacio extra entre bloques de .tz-payment-modal y, con un chat
+         abierto, el mismo margen de arriba (26px) y 18px entre la cabecera
+         y la caja de mensajes. */
+      .tz-mensajes-modal > .tz-payment-modal { gap: 0; }
+      .tz-modal.tz-mensajes-modal.tz-chat-modal-shell { padding-top: 26px; }
+      .tz-mensajes-modal.tz-chat-modal-shell .tz-payment-modal > .tz-chat-window { margin-top: 8px; }
       .tz-mensajes-modal > .tz-chatfijo-abierto { flex: 1 1 auto; min-height: 0; }
       .tz-mensajes-modal .tz-chatfijo-abierto .tz-chatfijo-mensajes { flex: 1 1 auto; min-height: 0; max-height: none; }
       /* Bandeja del conductor con el estilo de Mensajes. */

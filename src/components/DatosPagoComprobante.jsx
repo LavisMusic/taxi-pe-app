@@ -74,15 +74,16 @@ export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null 
 
 const ESPERA_MS = 8000;
 
-// En la PC se suele pagar con el celular sin salir de la página: ahí el
-// cronómetro sigue arrancando al copiar.
-function esCelular() {
-  return typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+// ¿El cliente está fuera de la página? (en su app de pago, otra pestaña u
+// otra ventana). La barra solo avanza mientras está fuera.
+function estaFuera() {
+  return document.visibilityState === "hidden" || !document.hasFocus();
 }
 
 // Línea de carga pegada al borde inferior del modal (fixed, medida sobre
 // el modal: el modal hace scroll y una línea "absolute" se iría con él).
-function LineaEspera({ ancla }) {
+// `progreso` 0..1: avanza solo mientras el cliente está fuera.
+function LineaEspera({ ancla, progreso }) {
   const [caja, setCaja] = useState(null);
   useEffect(() => {
     const modal = ancla?.closest(".tz-modal");
@@ -99,7 +100,10 @@ function LineaEspera({ ancla }) {
   if (!caja) return null;
   return createPortal(
     <span className="tz-pagoc-espera" style={{ left: caja.left, width: caja.width, top: caja.top }} aria-hidden="true">
-      <span className="tz-pagoc-espera-fill" style={{ animationDuration: `${ESPERA_MS}ms` }} />
+      <span
+        className="tz-pagoc-espera-fill"
+        style={{ animation: "none", transform: `scaleX(${Math.min(1, progreso)})`, transition: "transform .25s linear" }}
+      />
     </span>,
     document.body
   );
@@ -130,9 +134,11 @@ export default function DatosPagoComprobante({
   const tipo = tipoDePago(metodo);
   const valor = tipo === "cuenta" ? datos?.cuenta : datos?.yape_plin;
   const raiz = useRef(null);
-  // "copiar" → (copia) → [celular: "salir" hasta que vaya a su app de pago
-  // y vuelva] → "contando" 8 s → "listo": recién ahí los botones.
+  // "copiar" → (copia) → "contando": la barra avanza solo mientras el
+  // cliente está fuera pagando (8 s acumulados) y se pausa mientras se queda
+  // en la página → "listo": recién ahí los botones.
   const [espera, setEspera] = useState("copiar");
+  const [progreso, setProgreso] = useState(0);
   useEffect(() => {
     setEspera(archivo || !valor ? "listo" : "copiar");
     // Al cambiar de método o de datos vuelve a empezar.
@@ -141,22 +147,37 @@ export default function DatosPagoComprobante({
   useEffect(() => {
     if (archivo) setEspera("listo");
   }, [archivo]);
-  // En el celular el cronómetro no corre si no salió de la app (Page
-  // Visibility): arranca al volver de Yape/Plin/el banco.
-  useEffect(() => {
-    if (espera !== "salir") return undefined;
-    let salio = document.visibilityState === "hidden";
-    const cambio = () => {
-      if (document.visibilityState === "hidden") salio = true;
-      else if (salio) setEspera("contando");
-    };
-    document.addEventListener("visibilitychange", cambio);
-    return () => document.removeEventListener("visibilitychange", cambio);
-  }, [espera]);
+  // Tiempo fuera acumulado con marcas de tiempo (el celular congela los
+  // timers mientras la página está oculta: al volver se suma lo que pasó).
   useEffect(() => {
     if (espera !== "contando") return undefined;
-    const t = setTimeout(() => setEspera("listo"), ESPERA_MS);
-    return () => clearTimeout(t);
+    let acumulado = 0;
+    let desde = estaFuera() ? Date.now() : null;
+    const total = () => acumulado + (desde != null ? Date.now() - desde : 0);
+    const revisar = () => {
+      const fuera = estaFuera();
+      if (fuera && desde == null) desde = Date.now();
+      else if (!fuera && desde != null) {
+        acumulado += Date.now() - desde;
+        desde = null;
+      }
+      const t = total();
+      setProgreso(t / ESPERA_MS);
+      if (t >= ESPERA_MS) setEspera("listo");
+    };
+    setProgreso(0);
+    const id = setInterval(revisar, 200);
+    document.addEventListener("visibilitychange", revisar);
+    window.addEventListener("blur", revisar);
+    window.addEventListener("focus", revisar);
+    window.addEventListener("pageshow", revisar);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", revisar);
+      window.removeEventListener("blur", revisar);
+      window.removeEventListener("focus", revisar);
+      window.removeEventListener("pageshow", revisar);
+    };
   }, [espera]);
   useEffect(() => {
     onListoComprobante?.(espera === "listo");
@@ -181,16 +202,16 @@ export default function DatosPagoComprobante({
             etiqueta={etiqueta}
             valor={valor}
             titular={datos?.titular || null}
-            onCopiado={() => setEspera((e) => (e === "copiar" ? (esCelular() ? "salir" : "contando") : e))}
+            onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))}
           />
           {espera === "copiar" && <p className="tz-pagoc-pista">Copia el número, paga y vuelve: aquí adjuntas tu comprobante.</p>}
-          {espera === "salir" && <p className="tz-pagoc-pista">Abre tu app de pago y paga; al volver aquí adjuntas tu comprobante.</p>}
+          {espera === "contando" && <p className="tz-pagoc-pista">Abre tu app de pago y paga; al volver aquí adjuntas tu comprobante.</p>}
         </div>
       ) : (
         <p className="tz-stock-editor-sub tz-pagoc-sin-datos">{sinDatosTexto}</p>
       )}
 
-      {espera === "contando" && <LineaEspera ancla={raiz.current} />}
+      {espera === "contando" && <LineaEspera ancla={raiz.current} progreso={progreso} />}
 
       {pedirComprobante && espera === "listo" && (
         <div className="tz-pagoc-comprobante">

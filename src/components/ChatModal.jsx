@@ -14,6 +14,7 @@ import { ComponerSolicitud } from "./SolicitudViaje";
 import ReputacionDe from "./ReputacionDe";
 import ChatErrorBoundary from "./ChatErrorBoundary";
 import TarjetaPersona from "./amigos/TarjetaPersona";
+import TarjetaConductor from "./TarjetaConductor";
 
 // El hook (y todo lo que puede fallar) vive DENTRO de este componente
 // interno a propósito — es el que ChatErrorBoundary envuelve más
@@ -111,8 +112,9 @@ export function ChatModalContenido({ conductor, pasajeroId, destino, autoContact
         </button>
         {/* Nombre | estrellas; abajo: placa | etiqueta (centrada bajo las estrellas). */}
         <span className="tz-chat-cab-datos">
-          <strong className="tz-chat-cab-nombre-btn" role="button" tabIndex={0} onClick={() => setVerTarjeta(true)}>
-            {conductor.nombre}
+          {/* El nombre despliega su ficha (como el del repartidor en Caja). */}
+          <strong className="tz-chat-cab-nombre-btn">
+            <TarjetaConductor conductorId={conductor.id} nombre={conductor.nombre} soloNombre como="span" />
           </strong>
           <span className="tz-chat-cab-estrellas">
             <ReputacionDe tipo="conductor" id={conductor.id} tamano="chico" mostrar="estrellas" />

@@ -12,6 +12,7 @@ import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
 import { supabase } from "../../supabaseClient";
 import EntregaActivaModal from "./EntregaActivaModal";
 import ReputacionEntrega from "./ReputacionEntrega";
+import NombreEntrega from "./NombreEntrega";
 import { formatSoles } from "../../utils/format";
 
 // Bandeja de reparto en la pantalla del conductor (ver DELIVERY.md §7).
@@ -276,6 +277,22 @@ export default function EntregasRepartidorPanel({
     });
   }, [ahora, ofertas, expirarOferta]);
 
+  // (Todos los hooks van ANTES de los return de abajo: si no, al llegar la
+  // primera solicitud React veía más hooks y tumbaba la app → pantalla negra.)
+  // Barras de solicitud: cuál está desplegada y cuáles salen por la
+  // izquierda al rechazarlas (las demás vuelven a su lugar con resorte).
+  const [ofertaAbierta, setOfertaAbierta] = useState(null);
+  const [rechazando, setRechazando] = useState(() => new Set());
+  useEffect(() => {
+    if (!ofertaAbierta) return undefined;
+    // Al desplegarla, la pantalla baja hasta ver los botones.
+    const t = setTimeout(
+      () => document.querySelector(`[data-oferta="${ofertaAbierta}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+      380
+    );
+    return () => clearTimeout(t);
+  }, [ofertaAbierta]);
+
   // `mensajeVacio`: en el panel Delivery del conductor el espacio queda
   // reservado con ese aviso en vez de desaparecer.
   const vacio = mensajeVacio ? <p className="tz-reparto-vacio">{mensajeVacio}</p> : null;
@@ -321,19 +338,6 @@ export default function EntregasRepartidorPanel({
     } else if (r.status && r.status !== "ok") setAviso(`No se pudo aceptar (${r.status}).`);
   };
 
-  // Barras de solicitud: cuál está desplegada y cuáles salen por la
-  // izquierda al rechazarlas (las demás vuelven a su lugar con resorte).
-  const [ofertaAbierta, setOfertaAbierta] = useState(null);
-  const [rechazando, setRechazando] = useState(() => new Set());
-  useEffect(() => {
-    if (!ofertaAbierta) return undefined;
-    // Al desplegarla, la pantalla baja hasta ver los botones.
-    const t = setTimeout(
-      () => document.querySelector(`[data-oferta="${ofertaAbierta}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
-      380
-    );
-    return () => clearTimeout(t);
-  }, [ofertaAbierta]);
   const rechazarConSalida = (oferta) => {
     // Su alto actual: desde ahí se pliega (las de abajo suben con resorte).
     const el = document.querySelector(`[data-oferta="${oferta.oferta_id}"]`);
@@ -439,7 +443,7 @@ export default function EntregasRepartidorPanel({
                   <div className="tz-add-entry tz-oferta-card">
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "0 0 4px" }}>
                       <p className="tz-nombre-rep" style={{ margin: 0, fontWeight: 600 }}>
-                        {o.cliente_nombre || "Cliente"}
+                        <NombreEntrega entregaId={o.entrega_id} tipo="cliente" nombre={o.cliente_nombre || "Cliente"} detalle={o.direccion_entrega || null} />
                         <ReputacionEntrega entregaId={o.entrega_id} tipo="cliente" />
                       </p>
                       {tieneRuta && (
@@ -458,7 +462,8 @@ export default function EntregasRepartidorPanel({
                       <MapPin size={13} /> {o.direccion_entrega || "Sin dirección"}
                     </p>
                     <p className="tz-camera-note" style={{ margin: "0 0 3px", display: "flex", gap: 6 }}>
-                      <Store size={13} /> {o.caja_sucursal || "Sucursal"}
+                      <Store size={13} />{" "}
+                      <NombreEntrega entregaId={o.entrega_id} tipo="negocio" nombre={o.caja_sucursal || "Sucursal"} foto={o.caja_logo_url || null} />
                       <ReputacionEntrega entregaId={o.entrega_id} tipo="negocio" />
                     </p>
                     {o.total != null && (

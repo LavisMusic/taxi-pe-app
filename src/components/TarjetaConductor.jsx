@@ -26,7 +26,10 @@ export function leerPerfil(id) {
   return cache.get(id);
 }
 
-export default function TarjetaConductor({ conductorId, nombre = null }) {
+// `soloNombre`: solo el nombre subrayado (cabeceras de chat, avisos de
+// asignación), sin estrellas debajo. `como="span"`: dentro de otro botón
+// (filas de chats), para no anidar botones.
+export default function TarjetaConductor({ conductorId, nombre = null, soloNombre = false, como = "button" }) {
   const navigate = useNavigate();
   const { rep } = useReputacion("conductor", conductorId);
   const sinEstrellas = Number(rep?.total || 0) < 3;
@@ -70,22 +73,25 @@ export default function TarjetaConductor({ conductorId, nombre = null }) {
     };
   }, [abierta]);
 
-  if (!conductorId) return null;
+  if (!conductorId) return nombre ? <>{nombre}</> : null;
+  const Ancla = como;
 
   return (
     <>
       <style>{ESTILO}</style>
-      <button
-        type="button"
+      <Ancla
+        {...(como === "button" ? { type: "button" } : { role: "button", tabIndex: 0 })}
         ref={ancla}
-        className={`tz-trep-ancla ${nombre ? "is-con-nombre" : ""}`}
+        className={`tz-trep-ancla ${nombre ? "is-con-nombre" : ""} ${soloNombre ? "is-solo-nombre" : ""}`}
         onMouseEnter={() => { clearTimeout(tCerrar.current); tAbrir.current = setTimeout(abrir, 180); }}
         onMouseLeave={cerrarLuego}
-        onClick={(e) => { e.stopPropagation(); abierta ? setAbierta(false) : abrir(); }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); abierta ? setAbierta(false) : abrir(); }}
+        onKeyDown={(e) => { if (como !== "button" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); abierta ? setAbierta(false) : abrir(); } }}
         title={nombre ? "Ver su ficha" : "Ver reputación del conductor"}
       >
         {nombre && <span className="tz-trep-nombre">{nombre}</span>}
-        {nombre && sinEstrellas ? (
+        {soloNombre && nombre ? null : nombre && sinEstrellas ? (
           <span className="tz-trep-fila">
             <ReputacionDe tipo="conductor" id={conductorId} tamano="chico" mostrar="etiquetas" />
             <em className="tz-trep-sin">Aún sin reputación</em>
@@ -93,7 +99,7 @@ export default function TarjetaConductor({ conductorId, nombre = null }) {
         ) : (
           <ReputacionDe tipo="conductor" id={conductorId} tamano="chico" />
         )}
-      </button>
+      </Ancla>
       {abierta && pos &&
         createPortal(
           <div
@@ -143,6 +149,8 @@ const ESTILO = `
 .tz-trep-ancla:hover { transform: scale(1.06); filter: brightness(1.15); }
 .tz-trep-ancla.is-con-nombre { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; color: inherit; font-family: inherit; }
 .tz-trep-ancla.is-con-nombre:hover { transform: translateX(2px); }
+.tz-trep-ancla.is-solo-nombre { display: inline-flex; vertical-align: baseline; font-size: inherit; }
+.tz-trep-ancla.is-solo-nombre .tz-trep-nombre { font-size: inherit; font-weight: inherit; color: inherit; }
 .tz-trep-nombre { font-size: 14px; font-weight: 800; color: #fff; text-decoration: underline dotted color-mix(in srgb, var(--c, #2be8ff) 70%, transparent);
   text-underline-offset: 3px; }
 .tz-trep-fila { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; }
@@ -170,3 +178,4 @@ const ESTILO = `
 .tz-trep-vacio { margin: 0; font-size: 12.5px; color: var(--text-dim, #9c93c2); }
 @keyframes tz-trep-in { from { opacity: 0; transform: scale(.85) translateY(-6px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
 `;
+export const ESTILO_TARJETA = ESTILO;

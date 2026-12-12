@@ -17,6 +17,7 @@ import SeccionAmigos from "./amigos/SeccionAmigos";
 import BotonAvisarAmigos from "./amigos/BotonAvisarAmigos";
 import TarjetaPersona from "./amigos/TarjetaPersona";
 import NombrePasajero from "./FichaPasajero";
+import NombreEntrega from "./repartidor/NombreEntrega";
 
 // Bandeja de mensajes del lado Conductor (/conductor, botón
 // "Mensajes") — sin esto el chat sería de un solo sentido (el pasajero
@@ -244,7 +245,17 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
           </button>
           {conTienda ? <LogoTienda url={caras[e?.id]?.caja_logo_url} /> : <Avatar foto={caras[e?.id]?.cliente_foto_url} nombre={nombreCliente(e)} />}
           <span>
-            <strong>{conTienda ? e?.caja_sucursal || "Sucursal" : nombreCliente(e)}</strong>
+            <strong>
+              <NombreEntrega
+                key={`${entregaChat.id}-${entregaChat.hilo}`}
+                entregaId={entregaChat.id}
+                tipo={conTienda ? "negocio" : "cliente"}
+                nombre={conTienda ? e?.caja_sucursal || "Sucursal" : nombreCliente(e)}
+                foto={conTienda ? caras[e?.id]?.caja_logo_url || null : caras[e?.id]?.cliente_foto_url || null}
+                detalle={conTienda ? null : e?.direccion_entrega || null}
+                como="span"
+              />
+            </strong>
             <small>
               {conTienda ? "Tienda del pedido" : "Cliente del pedido"}
               {e ? ` · ${ESTADO_ENTREGA[e.estado] || e.estado}` : ""}

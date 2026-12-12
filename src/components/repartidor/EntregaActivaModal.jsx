@@ -12,6 +12,7 @@ import EntradaChat from "../chat/EntradaChat";
 import AdjuntoMensaje from "../chat/AdjuntoMensaje";
 import { claseNota } from "../../lib/adjuntosChat";
 import MapaEntrega from "./MapaEntrega";
+import NombreEntrega from "./NombreEntrega";
 
 // Pantalla de la entrega en curso para el repartidor. Ver DELIVERY.md §7.
 //   aceptado → (la tienda paga el envío + "Recibí el pago") → en_ruta → entregado
@@ -311,7 +312,15 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
             </span>
             <span className="tz-dlv-rep-info">
               <small className="tz-dlv-rep-rol">Llevas el pedido a</small>
-              <strong>{entrega.cliente_nombre || caraCliente?.usuario || "Cliente"}</strong>
+              <strong>
+                <NombreEntrega
+                  entregaId={entrega.id}
+                  tipo="cliente"
+                  nombre={entrega.cliente_nombre || caraCliente?.usuario || "Cliente"}
+                  foto={caraCliente?.foto || null}
+                  detalle={entrega.direccion_entrega || null}
+                />
+              </strong>
               <span className="tz-dlv-rep-placa">
                 <MapPin size={12} />
                 {direccionMeta ? (
@@ -335,7 +344,9 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
             </span>
             <span className="tz-dlv-rep-info">
               <small className="tz-dlv-rep-rol">Recoges el pedido en</small>
-              <strong>{entrega.caja_sucursal || "La tienda"}</strong>
+              <strong>
+                <NombreEntrega entregaId={entrega.id} tipo="negocio" nombre={entrega.caja_sucursal || "La tienda"} foto={entrega.caja_logo_url || null} />
+              </strong>
               <span className="tz-dlv-rep-placa">
                 <MapPin size={12} />
                 {direccionMeta ? (
