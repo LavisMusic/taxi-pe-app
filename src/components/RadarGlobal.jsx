@@ -312,6 +312,13 @@ export default function RadarGlobal({
   const [verTarjetas, setVerTarjetas] = useState(false);
   const [vistoId, setVistoId] = useState(null);
   const [avisoGps, setAvisoGps] = useState("");
+  // Al confirmar la ubicación (o elegirla en el buscador) se abren solas
+  // las tarjetas de los conductores cercanos.
+  const habiaDestino = useRef(!!destino);
+  useEffect(() => {
+    if (destino && !habiaDestino.current) setVerTarjetas(true);
+    habiaDestino.current = !!destino;
+  }, [destino]);
   const usarMiUbicacion = () => {
     if (!navigator.geolocation) {
       setAvisoGps("Este equipo no puede dar tu ubicación.");

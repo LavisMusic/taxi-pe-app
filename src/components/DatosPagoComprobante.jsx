@@ -74,6 +74,12 @@ export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null 
 
 const ESPERA_MS = 8000;
 
+// En la PC se suele pagar con el celular sin salir de la página: ahí el
+// cronómetro sigue arrancando al copiar.
+function esCelular() {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+}
+
 // Línea de carga pegada al borde inferior del modal (fixed, medida sobre
 // el modal: el modal hace scroll y una línea "absolute" se iría con él).
 function LineaEspera({ ancla }) {
@@ -124,7 +130,8 @@ export default function DatosPagoComprobante({
   const tipo = tipoDePago(metodo);
   const valor = tipo === "cuenta" ? datos?.cuenta : datos?.yape_plin;
   const raiz = useRef(null);
-  // "copiar" → (copia) → "contando" 8 s → "listo": recién ahí los botones.
+  // "copiar" → (copia) → [celular: "salir" hasta que vaya a su app de pago
+  // y vuelva] → "contando" 8 s → "listo": recién ahí los botones.
   const [espera, setEspera] = useState("copiar");
   useEffect(() => {
     setEspera(archivo || !valor ? "listo" : "copiar");
@@ -134,6 +141,18 @@ export default function DatosPagoComprobante({
   useEffect(() => {
     if (archivo) setEspera("listo");
   }, [archivo]);
+  // En el celular el cronómetro no corre si no salió de la app (Page
+  // Visibility): arranca al volver de Yape/Plin/el banco.
+  useEffect(() => {
+    if (espera !== "salir") return undefined;
+    let salio = document.visibilityState === "hidden";
+    const cambio = () => {
+      if (document.visibilityState === "hidden") salio = true;
+      else if (salio) setEspera("contando");
+    };
+    document.addEventListener("visibilitychange", cambio);
+    return () => document.removeEventListener("visibilitychange", cambio);
+  }, [espera]);
   useEffect(() => {
     if (espera !== "contando") return undefined;
     const t = setTimeout(() => setEspera("listo"), ESPERA_MS);
@@ -162,9 +181,10 @@ export default function DatosPagoComprobante({
             etiqueta={etiqueta}
             valor={valor}
             titular={datos?.titular || null}
-            onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))}
+            onCopiado={() => setEspera((e) => (e === "copiar" ? (esCelular() ? "salir" : "contando") : e))}
           />
           {espera === "copiar" && <p className="tz-pagoc-pista">Copia el número, paga y vuelve: aquí adjuntas tu comprobante.</p>}
+          {espera === "salir" && <p className="tz-pagoc-pista">Abre tu app de pago y paga; al volver aquí adjuntas tu comprobante.</p>}
         </div>
       ) : (
         <p className="tz-stock-editor-sub tz-pagoc-sin-datos">{sinDatosTexto}</p>

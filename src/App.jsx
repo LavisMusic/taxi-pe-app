@@ -5021,7 +5021,7 @@ export default function App() {
       )}
 
       {/* ---------------- HEADER ---------------- */}
-      <header className="tz-header tz-header-recorte">
+      <header className="tz-header">
         <div className="tz-header-row">
           <div className="tz-header-side tz-header-side-left">
             <button

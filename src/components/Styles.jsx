@@ -3811,10 +3811,15 @@ export default function Styles() {
          click sigue siendo sobre el punto). */
       /* Radar: el vehículo con su luz (RutaNeon.jsx), sin círculo. */
       .tz-vehiculo-luz { width: 30px; height: 30px; flex-shrink: 0; }
+      /* width 100%: en Google la marca centra su contenido; sin esto el
+         vehículo se corría ~32 px a la derecha de su ancla (se veía
+         «moverse» al hacer zoom). Pegado a la izquierda, como en Leaflet. */
       .tz-vehiculo-marker-group {
         display: flex;
         align-items: center;
+        justify-content: flex-start;
         gap: 6px;
+        width: 100%;
         height: 100%;
       }
       /* Círculo perfecto (w-12 h-12 ~ 48px) — ancho/alto fijos y
@@ -8568,7 +8573,10 @@ export default function Styles() {
       .tz-chat-cab-nombre-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 
       /* Botón «avisar a mis amigos» (izquierda del título de Mensajes). */
-      .tz-mensajes-titulo { position: relative; z-index: 40; }
+      /* El título «Mensajes» queda centrado como siempre; la bocina de
+         avisar a los amigos va aparte, a la izquierda. */
+      .tz-mensajes-titulo { position: relative; z-index: 40; justify-content: center; }
+      .tz-mensajes-titulo > .tz-avisar-amigos { position: absolute; left: 0; top: 50%; translate: 0 -50%; font-size: 1rem; font-weight: 400; }
       .tz-avisar-amigos { position: relative; display: inline-flex; }
       .tz-avisar-amigos-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
         color: #04131a; border: 0; background: linear-gradient(120deg, #39ffb0, #2be8ff); box-shadow: 0 0 14px rgba(57,255,176,.5);
@@ -9508,11 +9516,7 @@ export default function Styles() {
          siguen fijas (absolute) pero con sus mismas medidas: el logo
          arriba con el mismo relleno, el alto de la fila = logo + texto
          de Caja, los botones pegados a los bordes con 6 px entre ellos. */
-      /* En el celular sin el aire de 40 px sobre el logo (que quepan las
-         tarjetas de abajo); el notch lo sigue sumando gestosPagina.js. */
-      .tz-header.tz-header-cliente { padding: 0 14px 22px; }
-      /* Admin y superadmin: el mismo recorte arriba en el celular. */
-      @media (max-width: 767px) { .tz-header.tz-header-recorte { padding-top: 0; } }
+      .tz-header.tz-header-cliente { padding: 40px 14px 22px; }
       .tz-header-cliente .tz-header-row { min-height: 126px; }
       .tz-header-cliente .tz-header-center { top: 0; transform: translateX(-50%); }
       .tz-header-cliente .tz-header-side { gap: 6px; }

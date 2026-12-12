@@ -282,8 +282,11 @@ export default function EntregasRepartidorPanel({
   // La tienda le quitó el pedido para dárselo a otro (no llegó / demora).
   // Va también con el panel vacío: si era su único pedido, antes el aviso
   // recién salía cuando le llegaba otra petición.
+  // Los avisos y modales van a document.body: dentro del panel quedaban
+  // encerrados bajo la cabecera (y la pantalla se veía negra).
   const avisoReasignada =
-    reasignada && (
+    reasignada &&
+    createPortal(
         <div className="tz-modal-backdrop tz-senas-fondo" key={reasignada.id}>
           <div className="tz-senas-alert tz-reasignada" onClick={(e) => e.stopPropagation()}>
             <span className="tz-senas-alert-icon" aria-hidden="true">
@@ -296,7 +299,9 @@ export default function EntregasRepartidorPanel({
             </button>
           </div>
         </div>
-      );
+     ,
+      document.body
+    );
   const nada = listaEntregas.length === 0 && (ofertas.length === 0 || enCarrera);
   const conAviso = (x) => (avisoReasignada ? <>{x}{avisoReasignada}</> : x);
   if (loading && nada) return conAviso(vacio);
@@ -487,6 +492,8 @@ export default function EntregasRepartidorPanel({
 
       {aviso && <p className="tz-error" style={{ marginTop: 6 }}>{aviso}</p>}
 
+      {createPortal(
+        <>
       {entregaAbierta && (
         <EntregaActivaModal
           entrega={entregaAbierta}
@@ -545,6 +552,9 @@ export default function EntregasRepartidorPanel({
           tienda={{ nombre: ofertaConRuta.caja_sucursal, logo: ofertaConRuta.caja_logo_url }}
           onClose={cerrarVistaRuta}
         />
+      )}
+        </>,
+        document.body
       )}
     </section>
   );

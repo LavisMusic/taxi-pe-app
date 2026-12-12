@@ -163,7 +163,7 @@ export default function CalificacionesViaje({ bloqueado = false }) {
 }
 
 const ESTILO = `
-.tz-calif-pastilla { position: fixed; z-index: 800; left: 50%; bottom: 104px; transform: translateX(-50%);
+.tz-calif-pastilla { position: fixed; z-index: 800; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; cursor: pointer;
   font: inherit; font-size: 14px; font-weight: 800; color: #1a1300; border: 0;
   background: linear-gradient(110deg, #ffd84a, #ff9500); box-shadow: 0 0 22px rgba(255,216,74,0.55), 0 8px 24px rgba(0,0,0,0.35);
