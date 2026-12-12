@@ -86,6 +86,7 @@ import PagosMetodoModal from "../components/admin/PagosMetodoModal";
 import GestorRecargaConductorModal from "../components/admin/GestorRecargaConductorModal";
 import GestorPlanRecolectorModal from "../components/admin/GestorPlanRecolectorModal";
 import logo from "../assets/logo.webp";
+import PiePagina from "../components/PiePagina";
 
 // Opciones del dropdown "Pagos" del header: Efectivo/Yape/Plin/Otros
 // abren PagosMetodoModal (medidores Hoy/Histórico + historial) — Efectivo
@@ -633,7 +634,7 @@ export default function AdminDashboardPage() {
           onCerrar={() => setOpcionesDP(null)}
         />
       )}
-      <footer className="tz-page-footer tz-page-footer-admin-grid">
+      <PiePagina className="tz-page-footer-admin-grid">
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
           Cerrar Caja
@@ -680,7 +681,7 @@ export default function AdminDashboardPage() {
           <LogOut size={18} />
           Cerrar sesión
         </button>
-      </footer>
+      </PiePagina>
 
       {reportesOpen && (
         <ReportesAdminModal

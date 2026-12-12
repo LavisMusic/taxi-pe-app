@@ -3943,9 +3943,10 @@ export default function Styles() {
          el contenido arranca claramente después del borde inferior de
          la 'X', ningún solape aunque el glow de la tarjeta agregue
          algo de blur visual alrededor. */
+      /* Igual que el chat de Caja (y que los chats de Mensajes): borde cian
+         del modal, los mensajes en una caja con borde y el pie de escribir
+         pegado abajo de esa caja. */
       .tz-chat-modal-shell {
-        border-color: rgba(255,47,158,0.4);
-        box-shadow: 0 0 50px rgba(255,47,158,0.18);
         padding-top: 52px;
         /* Antes heredaba de .tz-modal: 'overflow-y:auto' + 'max-height:
            90vh' sobre TODO el modal — hacer scroll movía la tarjeta del
@@ -7994,6 +7995,15 @@ export default function Styles() {
       /* Un chat de viaje abierto dentro de Mensajes: la caja del chat (no
          scrollea entera; scrollean los mensajes). */
       .tz-modal.tz-mensajes-modal.tz-chat-modal-shell { overflow: visible; }
+      .tz-chat-modal-shell .tz-chat-window { gap: 0; }
+      .tz-chat-modal-shell .tz-chat-window > * + * { margin-top: 10px; }
+      .tz-chat-modal-shell .tz-chat-messages {
+        padding: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px 12px 0 0;
+        background: rgba(0,0,0,0.18); -webkit-mask-image: none; mask-image: none;
+      }
+      .tz-chat-modal-shell .tz-chat-window > .tz-chat-footer {
+        margin-top: 0; padding: 8px; border: 1px solid rgba(255,255,255,0.1); border-top: 0; border-radius: 0 0 12px 12px;
+      }
       /* Bandeja del conductor: el título "Mensajes" igual que en Mensajes
          del pasajero y de Caja (no el de los modales de pagos). */
       .tz-mensajes-modal:not(.tz-chat-modal-shell) > .tz-payment-modal { flex: 1 1 auto; min-height: 0; }
@@ -8617,6 +8627,33 @@ export default function Styles() {
 
       /* Pantalla del conductor: clientes frecuentes. */
       .tz-frecuentes { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; margin-top: 8px; }
+      /* ---- Cara Viajes: frecuentes en chips + carreras (CarrerasConductor.jsx) ---- */
+      /* Mismo tamaño que la tarjeta de nivel de la cara Delivery (NivelRepartidor). */
+      .tz-gemas-bajo-estado .tz-gemrec { margin: 10px 0 4px; box-sizing: border-box; min-height: 119px;
+        display: flex; flex-direction: column; justify-content: center; }
+      .tz-frec-mini { margin: 14px 0 4px; }
+      .tz-frec-mini .tz-contratos-titulo { display: flex; align-items: center; gap: 5px; }
+      .tz-frec-chip { position: relative; cursor: pointer; font-family: inherit; padding: 4px 10px 4px 4px;
+        border-color: rgba(43,232,255,0.45); background: rgba(43,232,255,0.08);
+        animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) var(--d, 0ms) both;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-frec-chip:active { transform: scale(.93); }
+      .tz-frec-chip-foto { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+        background: rgba(255,255,255,0.08); color: var(--text-dim); flex: none; }
+      .tz-frec-chip-foto img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+      .tz-frec-chip-foto .tz-punto-activo { width: 9px; height: 9px; right: -3px; bottom: -3px; border-width: 1.5px; }
+      .tz-frec-chip-n { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
+        font-size: 10.5px; color: #fff; background: #ff2d95; box-shadow: 0 0 8px rgba(255,45,149,.7); }
+      .tz-frec-chip.is-pendiente { border-color: rgba(255,45,149,0.7); box-shadow: 0 0 12px rgba(255,45,149,0.35);
+        animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) var(--d, 0ms) both, tz-frec-vibra 2.4s ease-in-out .6s infinite; }
+      @keyframes tz-frec-vibra { 0%, 78%, 100% { transform: none; } 80% { transform: translateX(-3px) rotate(-3deg); } 84% { transform: translateX(3px) rotate(3deg); }
+        88% { transform: translateX(-2px) rotate(-2deg); } 92% { transform: translateX(2px) rotate(2deg); } 96% { transform: none; } }
+      .tz-carreras { margin-top: 14px; }
+      .tz-carreras .tz-reparto-vacio { margin-top: 8px; }
+      .tz-carrera-modal { max-width: 460px; }
+      .tz-carrera-modal-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 36px 12px; text-align: center; }
+      .tz-carrera-modal .tz-solicitud-card { animation: tz-entrega-entra .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-carrera-ir-chat { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 10px; }
       .tz-frecuente { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px; border-radius: 14px; cursor: pointer;
         font: inherit; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
         animation: tz-amistad-in .45s var(--d, 0ms) cubic-bezier(.34,1.56,.64,1) both; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }

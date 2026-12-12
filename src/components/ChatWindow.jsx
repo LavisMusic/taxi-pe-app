@@ -289,7 +289,7 @@ function MessageBubble({ mensaje, mine, esOfertaParaPasajero, estadoOferta, onRe
     const valorSol = Number(mensaje?.gema_valor) || 0.1;
     return (
       <>
-        <TarjetaSolicitud mensaje={mensaje} estado={estadoOferta} {...solicitud} />
+        <TarjetaSolicitud mensaje={mensaje} estado={estadoOferta} conMapa={false} {...solicitud} />
         {mensaje?.gema_estado === "devuelta" && !solicitud.soyConductor && <LineaGema mensaje={mensaje} />}
         {conGema &&
           (solicitud.soyConductor ? (

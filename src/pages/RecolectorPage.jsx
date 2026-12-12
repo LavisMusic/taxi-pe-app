@@ -48,6 +48,7 @@ import SeccionMascota from "../components/mascota/SeccionMascota";
 import BotonMensajes from "../components/mensajes/BotonMensajes";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import { useAnuncioActivo } from "../hooks/useAnuncioActivo";
+import PiePagina from "../components/PiePagina";
 
 // Ruta /recolector — entra por RequireUsuarioRol rol="recolector".
 // Pantalla operativa de calle: widget de turno bien visible arriba,
@@ -553,7 +554,7 @@ export default function RecolectorPage() {
           onCerrar={() => setOpcionesDP(null)}
         />
       )}
-      <footer className="tz-page-footer">
+      <PiePagina>
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
           Cerrar Caja
@@ -575,7 +576,7 @@ export default function RecolectorPage() {
           <LogOut size={18} />
           Cerrar sesión
         </button>
-      </footer>
+      </PiePagina>
 
       {autorecargaOpen && miPerfil && (
         <AutorecargaRecolectorModal

@@ -43,7 +43,7 @@ import { formatDate, formatSoles } from "../utils/format";
 import Styles from "../components/Styles";
 import PerfilConductorModal from "../components/PerfilConductorModal";
 import ConductorChatInboxModal from "../components/ConductorChatInboxModal";
-import ViajesYFrecuentes from "../components/amigos/ViajesYFrecuentes";
+import CarrerasConductor from "../components/conductor/CarrerasConductor";
 import { useAmigos } from "../lib/amigos";
 import { useMensajesPlataforma } from "../hooks/useMensajesPlataforma";
 import { useAbrirMensajesDesdeAviso } from "../hooks/useAbrirMensajesDesdeAviso";
@@ -80,6 +80,7 @@ import { useAnuncioActivo } from "../hooks/useAnuncioActivo";
 import { useMiSancion, apelarSancion } from "../hooks/useMiSancion";
 import AvisoSancion from "../components/AvisoSancion";
 import { useConductorPresenciaTrack } from "../hooks/useConductorPresenciaTrack";
+import PiePagina from "../components/PiePagina";
 
 // Ruta /conductor — entra por RequireUsuarioRol rol="conductor".
 // Mobile-first a propósito: una sola columna angosta (max 420px,
@@ -720,97 +721,23 @@ export default function ConductorPage() {
             }
             viajes={
           <>
-            {!conductor.aprobado && (
-              <div className={`tz-cuenta-temporal ${rechazado ? "tz-cuenta-rechazada" : ""}`}>
-                {rechazado ? (
-                  <p>
-                    <strong>El Admin rechazó tu verificación.</strong> Revisa tus datos y envíala de nuevo antes de que
-                    pasen los 7 días, o tu cuenta se eliminará. Hasta entonces no puedes conectarte.
-                  </p>
-                ) : enRevision ? (
-                  <p>Tu verificación está en revisión del Admin. Mientras tanto trabajas como Económico.</p>
-                ) : (
-                  <p>
-                    Tu cuenta es temporal: verifícala dentro de los 7 días desde tu registro o se eliminará junto con tu
-                    membresía de bienvenida. Mientras tanto trabajas como Económico.
-                  </p>
-                )}
-                {(rechazado || !enRevision) && (
-                  <button
-                    type="button"
-                    className={`tz-scan-btn ${rechazado ? "tz-btn-reenviar" : "tz-payment-save"}`}
-                    onClick={() => setMostrandoVerificacion(true)}
-                  >
-                    {rechazado ? "Enviar mi verificación de nuevo" : "Verificar mi cuenta"}
-                  </button>
-                )}
-                {/* Solo mientras no envió la verificación: el formulario ya
-                    pide el vehículo (en revisión o al reenviarla). */}
-                {!enRevision && !rechazado && (
-                  <>
-                    <label className="tz-field-label">Tu vehículo</label>
-                    <Dropdown
-                      value={conductor.categoria_id ?? ""}
-                      onChange={elegirVehiculo}
-                      options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
-                      placeholder="¿Qué vehículo manejas?"
-                      disabled={guardandoVehiculo}
-                      ariaLabel="Tu vehículo"
-                    />
-                  </>
-                )}
-              </div>
-            )}
-            {/* Aviso antes de vencer y días de gracia (20261214110000). */}
-            {(enGracia || porVencer) && (
-              <div className={`tz-aviso-vence ${enGracia ? "is-gracia" : ""}`} role="status">
-                <CalendarClock size={18} />
-                <span>
-                  {enGracia ? (
-                    <>
-                      <strong>Tu membresía venció.</strong> Estás en días de gracia hasta el {formatDate(graciaHasta)}: renuévala
-                      para seguir trabajando después.
-                    </>
-                  ) : (
-                    <>
-                      <strong>
-                        Tu membresía vence {diasRestantes === 0 ? "hoy" : `en ${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}.
-                      </strong>{" "}
-                      Renuévala a tiempo{diasGracia > 0 ? ` (tienes ${diasGracia} día${diasGracia === 1 ? "" : "s"} de gracia)` : ""}.
-                    </>
-                  )}
-                </span>
-              </div>
-            )}
-            {/* Solo la vigencia: los créditos ya no existen (fase 3b). */}
-            <section className="tz-stats tz-stats-centrados" style={{ gridTemplateColumns: "1fr", marginBottom: 4 }}>
-              <div className={`tz-stat-chip ${vencida ? "" : "tz-stat-chip-green"}`}>
+            {/* Medidores de hoy, solo de los viajes (los repartos, en Delivery):
+                mismo alto que los de Delivery, así los dos círculos quedan
+                en el mismo lugar. */}
+            <section className="tz-stats tz-stats-centrados" style={{ gridTemplateColumns: "repeat(2, 1fr)", marginBottom: 4 }}>
+              <div className="tz-stat-chip">
                 <span className="tz-stat-label">
-                  <CalendarClock size={13} /> Vigencia
+                  <Car size={13} /> Viajes hoy
                 </span>
-                <span className="tz-stat-value" style={{ color: vencida ? "var(--danger)" : "var(--green)" }}>
-                  {diasRestantes == null ? "—" : vencida ? "Vencida" : `${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}
+                <span className="tz-stat-value tz-cyan">{estadisticas?.hoy ? estadisticas.hoy.viajes : "—"}</span>
+              </div>
+              <div className="tz-stat-chip tz-stat-chip-green">
+                <span className="tz-stat-label">
+                  <Wallet size={13} /> Ganado hoy
                 </span>
-                {conductor.vencimiento_suscripcion && (
-                  <span className="tz-stat-sub">{formatDate(conductor.vencimiento_suscripcion)}</span>
-                )}
+                <span className="tz-stat-value tz-green">{estadisticas?.hoy ? formatSoles(estadisticas.hoy.ganado_viajes) : "—"}</span>
               </div>
             </section>
-            {gemasCobradas && (
-              <GemasRecolectadas
-                color="verde"
-                recolectadas={gemasCobradas.recolectadas}
-                apartadas={gemasCobradas.apartadas}
-                tope={gemasCobradas.tope}
-                valor={Number(gemasCobradas.valor) || 0.1}
-                montoMeta={montoMeta}
-                activo={gemasCobradas.activo}
-                clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
-                onMeta={abrirMeta}
-              />
-            )}
-            {modalMeta}
-
             <button
               type="button"
               // Paywall del Conductor: rojo + "Inhabilitado" pisa
@@ -897,10 +824,88 @@ export default function ConductorPage() {
             {toggleError && <p className="tz-error" style={{ textAlign: "center" }}>{toggleError}</p>}
             <AvisoSancion sancion={sancionConductor} rol="conductor" apelar={apelarSancion} />
 
-            {/* Bajo el botón de estado, como los pedidos del repartidor: sus
-                viajes y sus clientes frecuentes (amigos). La descripción se
-                edita en «Editar perfil». */}
-            <ViajesYFrecuentes
+            {gemasCobradas && (
+              <div className="tz-gemas-bajo-estado">
+              <GemasRecolectadas
+                color="verde"
+                recolectadas={gemasCobradas.recolectadas}
+                apartadas={gemasCobradas.apartadas}
+                tope={gemasCobradas.tope}
+                valor={Number(gemasCobradas.valor) || 0.1}
+                montoMeta={montoMeta}
+                activo={gemasCobradas.activo}
+                clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
+                onMeta={abrirMeta}
+              />
+              </div>
+            )}
+            {modalMeta}
+            {!conductor.aprobado && (
+              <div className={`tz-cuenta-temporal ${rechazado ? "tz-cuenta-rechazada" : ""}`}>
+                {rechazado ? (
+                  <p>
+                    <strong>El Admin rechazó tu verificación.</strong> Revisa tus datos y envíala de nuevo antes de que
+                    pasen los 7 días, o tu cuenta se eliminará. Hasta entonces no puedes conectarte.
+                  </p>
+                ) : enRevision ? (
+                  <p>Tu verificación está en revisión del Admin. Mientras tanto trabajas como Económico.</p>
+                ) : (
+                  <p>
+                    Tu cuenta es temporal: verifícala dentro de los 7 días desde tu registro o se eliminará junto con tu
+                    membresía de bienvenida. Mientras tanto trabajas como Económico.
+                  </p>
+                )}
+                {(rechazado || !enRevision) && (
+                  <button
+                    type="button"
+                    className={`tz-scan-btn ${rechazado ? "tz-btn-reenviar" : "tz-payment-save"}`}
+                    onClick={() => setMostrandoVerificacion(true)}
+                  >
+                    {rechazado ? "Enviar mi verificación de nuevo" : "Verificar mi cuenta"}
+                  </button>
+                )}
+                {/* Solo mientras no envió la verificación: el formulario ya
+                    pide el vehículo (en revisión o al reenviarla). */}
+                {!enRevision && !rechazado && (
+                  <>
+                    <label className="tz-field-label">Tu vehículo</label>
+                    <Dropdown
+                      value={conductor.categoria_id ?? ""}
+                      onChange={elegirVehiculo}
+                      options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
+                      placeholder="¿Qué vehículo manejas?"
+                      disabled={guardandoVehiculo}
+                      ariaLabel="Tu vehículo"
+                    />
+                  </>
+                )}
+              </div>
+            )}
+            {/* Aviso antes de vencer y días de gracia (20261214110000). */}
+            {(enGracia || porVencer) && (
+              <div className={`tz-aviso-vence ${enGracia ? "is-gracia" : ""}`} role="status">
+                <CalendarClock size={18} />
+                <span>
+                  {enGracia ? (
+                    <>
+                      <strong>Tu membresía venció.</strong> Estás en días de gracia hasta el {formatDate(graciaHasta)}: renuévala
+                      para seguir trabajando después.
+                    </>
+                  ) : (
+                    <>
+                      <strong>
+                        Tu membresía vence {diasRestantes === 0 ? "hoy" : `en ${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}.
+                      </strong>{" "}
+                      Renuévala a tiempo{diasGracia > 0 ? ` (tienes ${diasGracia} día${diasGracia === 1 ? "" : "s"} de gracia)` : ""}.
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
+            {/* Bajo las gemas (como los repartos en Delivery): clientes
+                frecuentes en chips y las carreras (solicitudes y en curso). */}
+            <CarrerasConductor
+              conductorId={conductor.id}
               hilos={hilosChat}
               pasajerosEnCarrera={pasajerosEnCarrera}
               amigos={amigos}
@@ -928,7 +933,7 @@ export default function ConductorPage() {
       {conductor && <SolicitudesFlotantes conductorId={conductor.id} amigos={amigos} />}
       {/* Pie de página del turno — fuera del cubo: no gira al deslizar. */}
       {conductor && (
-        <footer className="tz-page-footer">
+        <PiePagina>
           <button className="tz-footer-btn tz-footer-btn-cierre" onClick={() => setModalTurno("cerrar")}>
             <Receipt size={14} /> Cerrar turno
           </button>
@@ -950,7 +955,7 @@ export default function ConductorPage() {
           <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>
             <LogOut size={14} /> Cerrar sesión
           </button>
-        </footer>
+        </PiePagina>
       )}
 
       {(modalTurno === "cerrar" || cierreTurnoObligatorio) && conductor && (

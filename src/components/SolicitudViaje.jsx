@@ -205,7 +205,9 @@ function textoResultado(estado, cierre, soyConductor) {
   return null;
 }
 
-export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8ff", iconoCategoriaUrl = null, onResponder, onCancelar, onVencer }) {
+// conMapa: en el chat ya no va el mapa (solo el aviso); el mapa sale al
+// tocar la barra de la carrera en la cara Viajes (CarrerasConductor.jsx).
+export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8ff", iconoCategoriaUrl = null, onResponder, onCancelar, onVencer, conMapa = true }) {
   const pendiente = estado === "pendiente";
   const restante = useCuentaAtras(mensaje?.created_at, pendiente);
   const [enviando, setEnviando] = useState(false);
@@ -219,14 +221,14 @@ export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8
   // El conductor ve la ruta desde donde está él.
   const [miPunto, setMiPunto] = useState(null);
   useEffect(() => {
-    if (!soyConductor || !pendiente) return undefined;
+    if (!soyConductor || !pendiente || !conMapa) return undefined;
     let vivo = true;
     obtenerPosicionActual().then((p) => vivo && p && setMiPunto(p));
     return () => {
       vivo = false;
     };
-  }, [soyConductor, pendiente]);
-  const ruta = useRutaSolicitud({ desde: pendiente ? (soyConductor ? miPunto || origen : origen) : null, parada: soyConductor && miPunto ? origen : null, hasta: destino });
+  }, [soyConductor, pendiente, conMapa]);
+  const ruta = useRutaSolicitud({ desde: pendiente && conMapa ? (soyConductor ? miPunto || origen : origen) : null, parada: soyConductor && miPunto ? origen : null, hasta: destino });
   const tramoRecojo = soyConductor && miPunto ? ruta.tramos[0] : null;
   const tramoViaje = soyConductor && miPunto ? ruta.tramos[1] : ruta.tramos[0];
 
@@ -264,7 +266,7 @@ export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8
         <span className="tz-solicitud-titulo">🚕 {soyConductor ? "Solicitud de viaje" : "Tu solicitud de viaje"}</span>
         {pendiente && <AnilloSegundos restante={restante} />}
       </div>
-      {pendiente && (origen || destino) && (
+      {pendiente && conMapa && (origen || destino) && (
         <MapaRutaViaje conductor={soyConductor ? miPunto : null} origen={origen} destino={destino} tramos={ruta.tramos} color={color} iconoCategoriaUrl={iconoCategoriaUrl} />
       )}
       <div className="tz-solicitud-datos">

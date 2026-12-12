@@ -75,8 +75,15 @@ export async function cerrarVentanas() {
 }
 
 // Lo enfocado: el primer elemento visible de cada selector.
+// Si lo señalado está en el pie de página plegado (PiePagina.jsx), lo abre.
 const buscar = (sel) =>
-  (Array.isArray(sel) ? sel : sel ? [sel] : []).map((s) => document.querySelector(s)).filter((el) => el && el.getClientRects().length);
+  (Array.isArray(sel) ? sel : sel ? [sel] : [])
+    .map((s) => document.querySelector(s))
+    .filter((el) => {
+      if (!el || !el.getClientRects().length) return false;
+      if (el.closest(".tz-pie-plegable:not(.is-abierto)")) window.dispatchEvent(new Event("tz-pie-abrir"));
+      return true;
+    });
 
 // Contenedores que recortan al elemento (p. ej. el modal que se desplaza):
 // el marco solo enmarca lo que se ve, sin salirse del modal.

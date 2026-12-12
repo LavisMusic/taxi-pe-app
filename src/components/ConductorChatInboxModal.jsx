@@ -16,6 +16,7 @@ import { usePasajerosConectados } from "../hooks/usePasajerosConectados";
 import SeccionAmigos from "./amigos/SeccionAmigos";
 import BotonAvisarAmigos from "./amigos/BotonAvisarAmigos";
 import TarjetaPersona from "./amigos/TarjetaPersona";
+import NombrePasajero from "./FichaPasajero";
 
 // Bandeja de mensajes del lado Conductor (/conductor, botón
 // "Mensajes") — sin esto el chat sería de un solo sentido (el pasajero
@@ -286,8 +287,9 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
             </button>
             {/* Nombre | estrellas; abajo: estado | etiqueta (centrada bajo las estrellas). */}
             <span className="tz-chat-cab-datos">
-              <strong className="tz-chat-cab-nombre-btn" role="button" tabIndex={0} onClick={() => setVerTarjeta(true)}>
-                {nombreDe(pasajeroAbierto)}
+              {/* El nombre despliega su tarjetita con la reputación y «Ver su perfil». */}
+              <strong className="tz-chat-cab-nombre-btn">
+                <NombrePasajero pasajeroId={pasajeroAbierto} nombre={nombreDe(pasajeroAbierto)} como="span" />
               </strong>
               <span className="tz-chat-cab-estrellas">
                 <ReputacionDe tipo="pasajero" id={pasajeroAbierto} tamano="chico" mostrar="estrellas" />
