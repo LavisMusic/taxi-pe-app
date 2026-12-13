@@ -25,13 +25,18 @@ export function useTurnoConductor(conductorId) {
   const refrescarHistorial = useCallback(async () => {
     if (!conductorId) return;
     setCargandoHistorial(true);
-    const { data, error } = await supabase
-      .from("taxi_conductor_turnos")
-      .select("id, desde, hasta, viajes, ganado_viajes, entregas, ganado_envios, minutos_taxi, minutos_delivery, detalle, meta")
-      .eq("conductor_id", conductorId)
-      .eq("oculto", false)
-      .order("hasta", { ascending: false })
-      .limit(100);
+    const base = "id, desde, hasta, viajes, ganado_viajes, entregas, ganado_envios, minutos_taxi, minutos_delivery, detalle, meta";
+    const pedir = (cols) =>
+      supabase
+        .from("taxi_conductor_turnos")
+        .select(cols)
+        .eq("conductor_id", conductorId)
+        .eq("oculto", false)
+        .order("hasta", { ascending: false })
+        .limit(100);
+    // Con el saldo para repartos (20270115100000); sin esa migración, como antes.
+    let { data, error } = await pedir(`${base}, saldo_fijado, saldo_usado, saldo_devuelto`);
+    if (error) ({ data, error } = await pedir(base));
     if (!error) setHistorial(data ?? []);
     setCargandoHistorial(false);
   }, [conductorId]);

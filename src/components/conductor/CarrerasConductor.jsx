@@ -7,6 +7,7 @@ import { useSolicitudesCarrera } from "../../hooks/useSolicitudesCarrera";
 import { SEGUNDOS_SOLICITUD, TarjetaSolicitud } from "../SolicitudViaje";
 import NombrePasajero from "../FichaPasajero";
 import { eliminarAmistad } from "../../lib/amigos";
+import FilaEtiquetas from "./FilaEtiquetas";
 
 // Cara Viajes del conductor, bajo el contador de gemas (como la cara
 // Delivery): arriba sus clientes frecuentes en chips pequeños (solo si los
@@ -116,29 +117,34 @@ export default function CarrerasConductor({ conductorId, hilos = [], pasajerosEn
           <p className="tz-contratos-titulo">
             <Users size={12} /> Clientes frecuentes
           </p>
-          <div className="tz-contratos-chips">
-            {frecuentes.map((a, i) => {
+          <FilaEtiquetas
+            items={frecuentes.map((a) => {
               const sinLeer = noLeidosDe(a.otro_id) > 0;
+              const pid = String(a.otro_id);
+              // Pendiente: mensajes sin leer, una solicitud suya o una carrera en curso.
+              const pendiente =
+                sinLeer || enCurso.includes(pid) || solicitudes.some((s) => String(s.pasajero_id) === pid);
               const nombre = a.nombre_usuario ? `@${a.nombre_usuario}` : a.nombre;
-              if (quitarId === a.otro_id) {
-                return (
-                  <span key={a.id} className="tz-contrato-chip tz-contrato-chip-confirmar">
-                    ¿Quitar a {nombre} de tus clientes frecuentes?
-                    <button type="button" onClick={() => quitar(a.otro_id)} disabled={quitando}>
-                      Sí
-                    </button>
-                    <button type="button" onClick={() => setQuitarId(null)}>
-                      No
-                    </button>
-                  </span>
-                );
-              }
-              return (
+              return {
+                key: String(a.id),
+                pendiente,
+                conectado: enLinea.has(pid),
+                nodo: (i) =>
+                  quitarId === a.otro_id ? (
+                    <span className="tz-contrato-chip tz-contrato-chip-confirmar">
+                      ¿Quitar a {nombre}?
+                      <button type="button" onClick={() => quitar(a.otro_id)} disabled={quitando}>
+                        Sí
+                      </button>
+                      <button type="button" onClick={() => setQuitarId(null)}>
+                        No
+                      </button>
+                    </span>
+                  ) : (
                 <span
-                  key={a.id}
                   role="button"
                   tabIndex={0}
-                  className={`tz-contrato-chip tz-frec-chip${sinLeer ? " is-pendiente" : ""}`}
+                  className={`tz-contrato-chip tz-frec-chip${pendiente ? " is-encendida" : ""}${sinLeer ? " is-pendiente" : ""}`}
                   style={{ "--d": `${i * 50}ms` }}
                   onClick={() => onAbrir?.(a.otro_id)}
                   title={sinLeer ? "Tiene mensajes sin leer" : "Abrir su chat"}
@@ -161,9 +167,10 @@ export default function CarrerasConductor({ conductorId, hilos = [], pasajerosEn
                     <X size={12} />
                   </button>
                 </span>
-              );
+                  ),
+              };
             })}
-          </div>
+          />
         </div>
       )}
 

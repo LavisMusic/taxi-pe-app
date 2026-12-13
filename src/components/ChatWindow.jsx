@@ -33,6 +33,7 @@ import BotonReportar from "./BotonReportar";
 import { textoDistancia } from "../lib/googleMapas";
 import { reportarServicio, servicioParaReportar } from "../lib/reportar";
 import logo from "../assets/logo.webp";
+import YapeEnChat from "./YapeEnChat";
 
 
 // Distancia (metros) al destino a partir de la cual se dispara el
@@ -454,6 +455,10 @@ function contieneTelefono(texto) {
 // la base, son puramente efímeros. El layout (footer fijo + mensajes
 // scrolleables) es el mismo de siempre, no se toca acá — lo único
 // nuevo es el panel de "viaje iniciado" arriba de los mensajes.
+// Yape del conductor al terminar el viaje (20270116100000).
+const cargarYapeConductor = (conductorId) =>
+  supabase.rpc("taxi_yape_de_conductor", { p_conductor_id: conductorId }).then(({ data, error }) => (error ? null : data));
+
 export default function ChatWindow({
   mensajes,
   loading,
@@ -557,6 +562,8 @@ export default function ChatWindow({
   // lo ve llegar por Broadcast/postgres_changes), watcheando la
   // TRANSICIÓN real de estadoViaje, no un solo lado a mano.
   const [mostrarConfetiViaje, setMostrarConfetiViaje] = useState(false);
+  // ¿El conductor tiene Yape? (para no cerrar el chat tras el festejo).
+  const [yapeFinal, setYapeFinal] = useState(false);
   const estadoViajeAnteriorRef = useRef(null);
   useEffect(() => {
     const anterior = estadoViajeAnteriorRef.current;
@@ -569,6 +576,9 @@ export default function ChatWindow({
       estadoViaje === ESTADO_OFERTA_FINALIZADO
     ) {
       setMostrarConfetiViaje(true);
+      if (remitentePropio === REMITENTE_PASAJERO && conductorId) {
+        cargarYapeConductor(conductorId).then((d) => setYapeFinal(!!d?.numero));
+      }
     }
     // Cancelado por el OTRO lado: también cierra el chat (antes solo se
     // cerraba si llegaba primero el mensaje de aviso; ahora alcanza con
@@ -1418,13 +1428,21 @@ export default function ChatWindow({
             }
             onTerminar={() => {
               setMostrarConfetiViaje(false);
-              // Viaje terminado: el chat se cierra solo después del festejo.
+              // Viaje terminado: el chat se cierra solo después del festejo,
+              // salvo que el pasajero tenga que ver el Yape del conductor.
+              if (remitentePropio === REMITENTE_PASAJERO && yapeFinal) return;
               onCerrarPorCancelacion?.();
             }}
           />,
           document.body
         )}
       <div className="tz-chat-window">
+      {remitentePropio === REMITENTE_PASAJERO &&
+        (estadoViaje === ESTADO_OFERTA_FINALIZADO || estadoOfertaVigente === ESTADO_OFERTA_FINALIZADO) &&
+        ofertaVigente?.id &&
+        conductorId && (
+        <YapeEnChat clave={`tz-yape-copiado-${ofertaVigente.id}`} cargar={() => cargarYapeConductor(conductorId)} />
+      )}
       {toastCancelacion &&
         createPortal(
           <div className="tz-root tz-chat-toast-capa">

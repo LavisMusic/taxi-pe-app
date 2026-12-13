@@ -73,6 +73,7 @@ import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaD
 import { normalizar } from "../lib/donPejeTaxi";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import SeccionZonasTrabajo from "../components/conductor/SeccionZonasTrabajo";
+import SeccionYape from "../components/conductor/SeccionYape";
 import TextoMaquina from "../components/TextoMaquina";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
@@ -273,7 +274,12 @@ export default function ConductorPage() {
   useEffect(() => {
     const abrir = (ev) => {
       if (!ev.detail?.id) return;
-      setEntregaDesdePanel({ id: ev.detail.id, hilo: ev.detail.hilo || "cajero_conductor" });
+      setEntregaDesdePanel({
+        id: ev.detail.id,
+        hilo: ev.detail.hilo || "cajero_conductor",
+        nombre: ev.detail.nombre || null,
+        logo: ev.detail.logo || null,
+      });
       setMensajesOpen(true);
     };
     window.addEventListener("tz-abrir-chat-entrega", abrir);
@@ -579,6 +585,7 @@ export default function ConductorPage() {
                       mejorarPorZonas(max);
                     }}
                   />
+                  <SeccionYape />
                   <SeccionMascota />
                 </>
               )}

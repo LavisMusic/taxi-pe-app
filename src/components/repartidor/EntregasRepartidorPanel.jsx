@@ -341,6 +341,8 @@ export default function EntregasRepartidorPanel({
       setAviso(`Ya llevas ${MAX_REPARTOS} pedidos: entrega alguno para aceptar otro.`);
     } else if (r.status === "conductor_en_carrera") {
       setAviso("Estás en carrera: termina el viaje para aceptar repartos.");
+    } else if (r.status === "saldo_insuficiente") {
+      setAviso("Tu saldo para repartos no alcanza para pagar este pedido en la tienda.");
     } else if (r.status && r.status !== "ok") setAviso(`No se pudo aceptar (${r.status}).`);
   };
 
@@ -474,7 +476,7 @@ export default function EntregasRepartidorPanel({
                     </p>
                     {o.total != null && (
                       <p className="tz-camera-note" style={{ margin: "0 0 3px" }}>
-                        Valor del pedido: {formatSoles(o.total)}
+                        Pagas en la tienda: {formatSoles(o.total)}
                       </p>
                     )}
                     {o.tarifa != null && (

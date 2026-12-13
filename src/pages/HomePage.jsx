@@ -653,7 +653,18 @@ export default function HomePage() {
         <AnimacionExitoNeon
           titulo="¡Viaje finalizado!"
           descripcion="Gracias por viajar con Taxi-PE."
-          onTerminar={viajeFinalizado.cerrar}
+          onTerminar={() => {
+            const cid = viajeFinalizado.conductorId;
+            viajeFinalizado.cerrar();
+            // Con Yape, se abre su chat con el número para copiarlo.
+            if (!cid) return;
+            supabase.rpc("taxi_yape_de_conductor", { p_conductor_id: cid }).then(({ data }) => {
+              if (!data?.numero) return;
+              setChatAuto(false);
+              setChatEnMensajes(false);
+              setChatConductorId(cid);
+            });
+          }}
         />
       )}
       {mostrarBienvenida && (

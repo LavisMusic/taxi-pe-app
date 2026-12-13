@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Loader2, Car, CalendarDays, Clock, Route, Ban, Wallet, UserRound, Flag, Ruler } from "lucide-react";
+import { X, Loader2, Car, Clock, Route, Ban, UserRound, Flag, Ruler } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import InsigniaReputacion from "./InsigniaReputacion";
 import { Estrellas } from "./Estrellas";
@@ -10,7 +10,6 @@ import { Estrellas } from "./Estrellas";
    (con este conductor y en total). Sin teléfono: se ve su @usuario.
    RPC taxi_ficha_pasajero (20270111100000). */
 
-const soles = (n) => `S/ ${Number(n || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fecha = (f) => (f ? new Date(f).toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const usuario = (d) => (d?.nombre_usuario && !/^\d{6,}$/.test(d.nombre_usuario) ? `@${d.nombre_usuario}` : "");
 
@@ -102,11 +101,6 @@ export function FichaPasajero({ pasajeroId, nombre, onClose }) {
                     cancela{h.cancelados ? ` (${h.cancelados} ${h.cancelados === 1 ? "viaje" : "viajes"})` : ""}
                   </span>
                 </li>
-                <li style={{ "--d": "180ms" }}>
-                  <CalendarDays size={15} />
-                  <b>{fecha(h.desde)}</b>
-                  <span>miembro desde</span>
-                </li>
                 <li style={{ "--d": "240ms" }} className={h.reportes_confirmados ? "is-alerta" : ""}>
                   <Flag size={15} />
                   <b>{h.reportes_confirmados ?? 0}</b>
@@ -122,13 +116,6 @@ export function FichaPasajero({ pasajeroId, nombre, onClose }) {
                   <b>{fecha(h.ultimo_viaje)}</b>
                   <span>último viaje</span>
                 </li>
-                {h.pagado_contigo != null && (
-                  <li style={{ "--d": "420ms" }}>
-                    <Wallet size={15} />
-                    <b>{soles(h.pagado_contigo)}</b>
-                    <span>pagado contigo</span>
-                  </li>
-                )}
               </ul>
             )}
           </>

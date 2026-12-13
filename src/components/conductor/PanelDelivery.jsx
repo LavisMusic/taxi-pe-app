@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bike, Ban, Car, Loader2, Package, Wallet } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import TarjetaNivel from "../NivelRepartidor";
 import EntregasRepartidorPanel from "../repartidor/EntregasRepartidorPanel";
 import ContratosReparto from "./ContratosReparto";
+import SaldoReparto from "./SaldoReparto";
 import { MAX_REPARTOS } from "../../hooks/useEntregasRepartidor";
 import { formatSoles } from "../../utils/format";
 
@@ -57,6 +58,16 @@ export default function PanelDelivery({
     };
   }, [conductor.aprobado, activos, entregasHoy]);
 
+  // Saldo para repartos: sin saldo fijado en el turno, el switch primero lo pide.
+  const saldoRef = useRef(null);
+  const alTocarSwitch = () => {
+    if (!encendido && saldoRef.current && !saldoRef.current.tieneSaldo()) {
+      saldoRef.current.pedirSaldo();
+      return;
+    }
+    onToggle?.();
+  };
+
   const estado = sinPermiso
     ? "bloqueado"
     : repartiendo
@@ -104,7 +115,7 @@ export default function PanelDelivery({
         className={`tz-estado-toggle tz-delivery-toggle tz-delivery-${estado} ${estado === "activo" ? "is-on" : ""} ${
           sinPermiso ? "tz-estado-toggle-bloqueado" : ""
         }`}
-        onClick={onToggle}
+        onClick={alTocarSwitch}
         // En carrera no se apaga (sí se puede encender).
         disabled={cambiando || sinPermiso || repartiendo || (enCarrera && encendido)}
         aria-pressed={encendido}
@@ -124,6 +135,18 @@ export default function PanelDelivery({
         <span className="tz-estado-toggle-hint">{pista}</span>
       </button>
       {error && <p className="tz-error" style={{ textAlign: "center" }}>{error}</p>}
+
+      {/* Con cuánto trabaja hoy (paga los productos en la tienda). */}
+      {conductor.aprobado && tieneMembresia && (
+        <SaldoReparto
+          ref={saldoRef}
+          conductorId={conductor.id}
+          recargarCon={`${activos}-${entregasHoy ?? ""}-${encendido}`}
+          onFijado={(primeraVez) => {
+            if (primeraVez && !encendido) onToggle?.();
+          }}
+        />
+      )}
 
       {/* Nivel de confianza: hasta cuánto puede valer un pedido que lleva. */}
       <TarjetaNivel datos={nivel} />

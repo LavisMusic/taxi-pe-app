@@ -36,7 +36,7 @@ export function useViajeFinalizadoAviso({ campo, valor, chatAbierto }) {
     const desde = new Date(Date.now() - DIAS_ATRAS * 86400000).toISOString();
     const { data, error } = await supabase
       .from("chat_mensajes")
-      .select("id")
+      .select("id, conductor_id")
       .eq(campo, valor)
       .eq("tipo", "oferta")
       .eq("estado_oferta", "finalizado")
@@ -52,7 +52,7 @@ export function useViajeFinalizadoAviso({ campo, valor, chatAbierto }) {
     if (!nuevo) return;
     vistos.add(nuevo.id);
     guardar(clave, vistos);
-    if (!chatAbiertoRef.current) setPendiente(nuevo.id);
+    if (!chatAbiertoRef.current) setPendiente(nuevo);
   }, [campo, valor, clave]);
 
   useEffect(() => {
@@ -78,5 +78,5 @@ export function useViajeFinalizadoAviso({ campo, valor, chatAbierto }) {
     };
   }, [campo, valor, clave, revisar]);
 
-  return { festejar: !!pendiente, cerrar: () => setPendiente(null) };
+  return { festejar: !!pendiente, conductorId: pendiente?.conductor_id ?? null, cerrar: () => setPendiente(null) };
 }

@@ -2846,6 +2846,88 @@ export default function Styles() {
       .tz-pago-envio-espera { display: flex; align-items: center; gap: 10px; color: var(--text-dim); border: 1px dashed rgba(43, 232, 255, 0.45); }
       .tz-pago-envio-pagado { border: 1px solid rgba(57, 255, 176, 0.55); background: rgba(57, 255, 176, 0.08); box-shadow: 0 0 18px rgba(57, 255, 176, 0.25); color: var(--text); }
       .tz-pago-envio-nota { font-size: 12px; color: var(--yellow); }
+      .tz-yape-config-fila { display: flex; gap: 8px; align-items: stretch; }
+      .tz-yape-config-fila .tz-amount-input { flex: 1; min-width: 0; margin: 0; letter-spacing: .06em; }
+      .tz-yape-config-fila .tz-scan-btn { flex: none; width: auto; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; }
+      .tz-yape-config-ok { color: #39ffb0; animation: tz-contrato-llega .4s cubic-bezier(.34,1.56,.64,1) both; }
+      /* ---- Yape del conductor/repartidor en el chat (YapeEnChat.jsx) ---- */
+      .tz-yape-chat { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
+        background: rgba(8, 4, 20, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+        animation: tz-yape-fondo .35s ease both; }
+      .tz-yape-chat.is-saliendo { animation: tz-yape-fondo-sale .45s ease both; }
+      .tz-yape-chat-tarjeta { width: min(300px, 100%); box-sizing: border-box; padding: 18px 16px 14px; border-radius: 20px; text-align: center;
+        color: #fff; background: linear-gradient(155deg, #7a1fa2, #4a1370 60%, #2a0c45);
+        border: 1px solid rgba(214, 120, 255, 0.7); box-shadow: 0 0 28px rgba(190, 80, 255, 0.55), inset 0 0 18px rgba(255, 255, 255, 0.08);
+        animation: tz-yape-entra .6s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-yape-chat.is-saliendo .tz-yape-chat-tarjeta { animation: tz-yape-sale .45s cubic-bezier(.6,-0.4,.7,.2) both; }
+      .tz-yape-chat-logo { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
+        background: #00d1b2; color: #2a0c45; box-shadow: 0 0 14px rgba(0, 209, 178, 0.7); }
+      .tz-yape-chat-titulo { margin: 8px 0 2px; font-size: 13px; font-weight: 700; opacity: .85; }
+      .tz-yape-chat-numero { margin: 0 0 12px; font-family: 'Orbitron', sans-serif; font-size: 25px; font-weight: 800; letter-spacing: .04em;
+        text-shadow: 0 0 12px rgba(214, 120, 255, 0.9); user-select: all; -webkit-user-select: all; }
+      .tz-yape-chat-copiar { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px;
+        border-radius: 999px; border: none; cursor: pointer; font-weight: 800; font-size: 14px; color: #2a0c45;
+        background: linear-gradient(110deg, #00ffd0, #00d1b2); box-shadow: 0 0 16px rgba(0, 255, 208, 0.55);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), background .3s; }
+      .tz-yape-chat-copiar:active { transform: scale(.94); }
+      .tz-yape-chat-copiar.is-ok { background: linear-gradient(110deg, #39ffb0, #b6ff3b); }
+      .tz-yape-chat-nota { margin: 8px 0 0; font-size: 11px; opacity: .7; }
+      .tz-yape-chat-mini { position: absolute; z-index: 25; top: 8px; left: 50%; transform: translateX(-50%);
+        display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+        font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(110deg, #7a1fa2, #4a1370);
+        border: 1px solid rgba(214, 120, 255, 0.7); box-shadow: 0 0 12px rgba(190, 80, 255, 0.5);
+        animation: tz-yape-mini .55s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-yape-fondo { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes tz-yape-fondo-sale { to { opacity: 0; } }
+      @keyframes tz-yape-entra { from { opacity: 0; transform: scale(.7) translateY(16px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-yape-sale { to { opacity: 0; transform: scale(.6) translateY(-30px); filter: blur(4px); } }
+      @keyframes tz-yape-mini { from { opacity: 0; transform: translateX(-50%) scale(.5); } to { opacity: 1; transform: translateX(-50%); } }
+      /* ---- Saldo para repartos (SaldoReparto.jsx) ---- */
+      .tz-saldo { margin: 12px 0 4px; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(57,255,176,0.4);
+        background: linear-gradient(160deg, rgba(57,255,176,0.07), rgba(43,232,255,0.05)); box-shadow: 0 0 18px rgba(57,255,176,0.12);
+        animation: tz-contrato-llega .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-saldo-vacio { border-style: dashed; border-color: rgba(255,214,10,0.55); background: rgba(255,214,10,0.05); box-shadow: none; }
+      .tz-saldo-vacio.is-abierto { box-shadow: 0 0 22px rgba(255,214,10,0.3); }
+      .tz-saldo-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 11px; font-weight: 800;
+        letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-saldo-fijo { margin-left: auto; font-size: 10px; letter-spacing: .04em; text-transform: none; font-weight: 700; color: var(--green); }
+      .tz-saldo-texto { margin: 0 0 10px; font-size: 12.5px; color: var(--text-dim); line-height: 1.4; }
+      .tz-saldo-barra { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 4px 0 10px; }
+      .tz-saldo-barra span { display: block; height: 100%; border-radius: inherit; transform-origin: left;
+        background: linear-gradient(90deg, #39ffb0, #2be8ff); box-shadow: 0 0 10px rgba(57,255,176,0.7);
+        transition: transform .9s cubic-bezier(.34,1.56,.64,1); }
+      .tz-saldo-datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .tz-saldo-datos div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.04); }
+      .tz-saldo-datos span { font-size: 11px; color: var(--text-dim); }
+      .tz-saldo-datos b { font-family: 'Orbitron', sans-serif; font-size: 14px; color: var(--text); }
+      .tz-saldo-datos .is-libre b { color: var(--green); text-shadow: 0 0 10px rgba(57,255,176,0.6); }
+      .tz-saldo-datos .is-envios b { color: var(--cyan); }
+      .tz-saldo-nota { margin: 8px 0 0; font-size: 11.5px; color: var(--yellow); }
+      .tz-saldo-form { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+      .tz-saldo-form.is-llamado { animation: tz-saldo-llamado .7s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-saldo-llamado { 0% { transform: scale(.94); } 40% { transform: scale(1.04); } 70% { transform: translateX(-4px); }
+        85% { transform: translateX(4px); } 100% { transform: none; } }
+      .tz-saldo-input { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; box-sizing: border-box;
+        border: 1px solid var(--border-soft); background: rgba(255,255,255,0.05); }
+      .tz-saldo-input:focus-within { border-color: var(--green); box-shadow: 0 0 14px rgba(57,255,176,0.35); }
+      .tz-saldo-input span { font-family: 'Orbitron', sans-serif; font-weight: 800; color: var(--green); }
+      .tz-saldo-input input { flex: 1; min-width: 0; padding: 12px 0; border: none; outline: none; background: transparent;
+        color: var(--text); font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; }
+      .tz-saldo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 999px;
+        border: none; cursor: pointer; font-weight: 800; color: #02201c; background: linear-gradient(110deg, #39ffb0, #2be8ff);
+        box-shadow: 0 0 14px rgba(43,232,255,0.45); transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .2s; }
+      .tz-saldo-btn:active { transform: scale(.94); }
+      .tz-saldo-btn:disabled { opacity: .45; box-shadow: none; }
+      .tz-saldo-btn.is-no { background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,0.25); box-shadow: none; }
+      .tz-saldo-confirmar { animation: tz-contrato-llega .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-saldo-confirmar p { margin: 0 0 8px; font-size: 12.5px; color: var(--text); }
+      .tz-saldo-confirmar div { display: flex; gap: 8px; }
+      .tz-saldo-confirmar .tz-saldo-btn { flex: 1; }
+      .tz-saldo-agregar { margin-top: 10px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        padding: 9px; border-radius: 999px; cursor: pointer; font-weight: 800; color: var(--yellow); background: rgba(255,214,10,0.08);
+        border: 1px dashed rgba(255,214,10,0.6); animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-pago-envio-alerta { border: 1px solid rgba(255, 84, 112, 0.6); background: rgba(255, 84, 112, 0.08); color: var(--text); }
+      .tz-cobro-cliente { color: var(--text); }
       .tz-reparto-vacio {
         margin: 18px 0 6px;
         padding: 22px 12px;
@@ -8657,6 +8739,33 @@ export default function Styles() {
       .tz-contrato-chip.tz-frec-chip { border-color: rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); }
       .tz-contrato-chip.tz-frec-chip.is-pendiente { border-color: rgba(255,45,149,0.7); }
       .tz-frec-chip.sin-chat { cursor: default; }
+      /* Encendida: algo pendiente con él (relleno de su color). */
+      .tz-contrato-chip.tz-frec-chip.is-encendida { background: #2be8ff; border-color: #2be8ff; color: #02141c;
+        box-shadow: 0 0 14px rgba(43,232,255,0.65), inset 0 0 8px rgba(255,255,255,0.35); }
+      .tz-contrato-chip.tz-frec-chip.is-encendida .tz-frec-chip-x { background: rgba(2,20,28,0.18); color: #02141c; }
+      .tz-contrato-chip.tz-frec-chip.is-encendida .tz-frec-chip-foto { background: rgba(2,20,28,0.15); color: #02141c; }
+      .tz-contrato-chip.tz-frec-chip.is-encendida .tz-frec-chip-n { background: #ff2d95; color: #fff; }
+      .tz-contrato-chip.tz-frec-chip.is-encendida.is-pendiente { border-color: #2be8ff; }
+      /* Fila de una sola línea (FilaEtiquetas.jsx). */
+      @property --fi { syntax: "<length>"; inherits: false; initial-value: 0px; }
+      @property --fd { syntax: "<length>"; inherits: false; initial-value: 0px; }
+      .tz-fila-etq { display: flex; align-items: center; gap: 6px; }
+      .tz-fila-etq-linea { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 2px;
+        scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+        --fi: 0px; --fd: 0px; transition: --fi .25s, --fd .25s;
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fi), #000 calc(100% - var(--fd)), transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0, #000 var(--fi), #000 calc(100% - var(--fd)), transparent 100%); }
+      .tz-fila-etq-linea::-webkit-scrollbar { display: none; }
+      .tz-fila-etq-linea.con-izq { --fi: 22px; }
+      .tz-fila-etq-linea.con-der { --fd: 22px; }
+      .tz-fila-etq-celda { flex: none; display: inline-flex; scroll-snap-align: start; }
+      .tz-fila-etq-celda > .tz-contrato-chip { white-space: nowrap; }
+      .tz-fila-etq-mas { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px 0 6px; border-radius: 999px;
+        border: 1px solid rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); color: var(--cyan); cursor: pointer;
+        animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) both; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-fila-etq-mas:active { transform: scale(.9) translateX(3px); }
+      .tz-fila-etq-mas b { font-size: 11px; }
+      .tz-fila-etq-aviso { margin: 4px 0 0; font-size: 11.5px; color: var(--text-dim); animation: tz-contrato-llega .4s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-frec-chip .tz-frec-chip-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; margin-left: 2px;
         border: none; border-radius: 999px; background: rgba(255,255,255,0.1); color: var(--text); cursor: pointer; flex: none; }
       .tz-frec-chip-foto { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;

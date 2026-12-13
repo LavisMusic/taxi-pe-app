@@ -6,7 +6,8 @@
 // Entrada (sobre firmado, event_type = "caja.entrega_crear"):
 //   data.pedido = { caja_pedido_ref, sucursal, cliente_nombre,
 //                   cliente_telefono, direccion_entrega, entrega_lat,
-//                   entrega_lng, items, total }
+//                   entrega_lng, items, total, negocio_id,
+//                   cliente_metodo_pago }
 // Salida:
 //   { entrega_id, session_token, pin, qr_payload }
 //   - session_token: la app de Caja lo usa como parámetro de los RPCs
@@ -61,6 +62,10 @@ Deno.serve(async (req) => {
       origen_lng: p.origen_lng ?? null,
       items: p.items ?? [],
       total: p.total ?? null,
+      // Modelo 20270115100000: el negocio y cómo le paga el cliente al
+      // repartidor (Yape o efectivo) al recibir.
+      negocio_id: typeof p.negocio_id === "string" && /^[0-9a-f-]{36}$/i.test(p.negocio_id) ? p.negocio_id : null,
+      cliente_metodo_pago: p.cliente_metodo_pago === "YAPE" || p.cliente_metodo_pago === "EFECTIVO" ? p.cliente_metodo_pago : null,
       pin,
     })
     .select("id, session_token")

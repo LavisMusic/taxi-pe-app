@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Store, X } from "lucide-react";
 import { supabase } from "../../supabaseClient";
+import FilaEtiquetas from "./FilaEtiquetas";
 
 // Contrato negocio–repartidor (migración 20261107100000): invitaciones de
 // negocios de Caja Tonazo para ser su repartidor y la lista de negocios
@@ -74,15 +75,17 @@ export function useContratosReparto(conductorId) {
   return { contratos, pendientes, activos, busyId, error, confirmarFin, setConfirmarFin, responder, terminar };
 }
 
-// Entregas en curso de un negocio con contrato. Las entregas no guardan el
-// id del negocio: se reconocen por su logo (el mismo de Caja) o, si no
-// tiene, por el nombre en la sucursal.
+// Entregas en curso de un negocio con contrato: por su id (las nuevas,
+// 20270115100000) o, en las de antes, por su logo (el mismo de Caja) o el
+// nombre en la sucursal.
 const norm = (s) => String(s || "").trim().toLowerCase();
 function entregasDe(contrato, entregas) {
   return (entregas || []).filter((e) =>
-    contrato.negocio_logo && e.caja_logo_url
-      ? e.caja_logo_url === contrato.negocio_logo
-      : !!norm(contrato.negocio_nombre) && norm(e.caja_sucursal).includes(norm(contrato.negocio_nombre))
+    e.negocio_id
+      ? e.negocio_id === contrato.negocio_id
+      : contrato.negocio_logo && e.caja_logo_url
+        ? e.caja_logo_url === contrato.negocio_logo
+        : !!norm(contrato.negocio_nombre) && norm(e.caja_sucursal).includes(norm(contrato.negocio_nombre))
   );
 }
 
@@ -95,9 +98,33 @@ export default function ContratosReparto({ conductorId, conInvitaciones = true, 
   const { pendientes: todasPendientes, activos, busyId, error, confirmarFin, setConfirmarFin, responder, terminar } =
     useContratosReparto(conductorId);
   const pendientes = conInvitaciones ? todasPendientes : [];
+  // Sin pedido en curso, la etiqueta abre el chat de la última entrega con
+  // ese negocio (taxi_ultimas_entregas_contratos).
+  const [ultimas, setUltimas] = useState({});
+  const [sinChat, setSinChat] = useState(null);
+  const idsActivos = activos.map((c) => c.id).join(",");
+  useEffect(() => {
+    if (!idsActivos) return undefined;
+    let vivo = true;
+    supabase.rpc("taxi_ultimas_entregas_contratos").then(({ data, error: e }) => {
+      if (vivo && !e) setUltimas(Object.fromEntries((data || []).filter((f) => f.entrega_id).map((f) => [f.contrato_id, f.entrega_id])));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [idsActivos, entregas.length]);
+  useEffect(() => {
+    if (!sinChat) return undefined;
+    const t = setTimeout(() => setSinChat(null), 2600);
+    return () => clearTimeout(t);
+  }, [sinChat]);
   if (pendientes.length === 0 && activos.length === 0 && !error) return null;
-  const abrirChat = (e) =>
-    window.dispatchEvent(new CustomEvent("tz-abrir-chat-entrega", { detail: { id: e.id, hilo: "cajero_conductor" } }));
+  const abrirChat = (id, c) =>
+    window.dispatchEvent(
+      new CustomEvent("tz-abrir-chat-entrega", {
+        detail: { id, hilo: "cajero_conductor", nombre: c.negocio_nombre || null, logo: c.negocio_logo || null },
+      })
+    );
 
   return (
     <div className="tz-contratos">
@@ -132,34 +159,36 @@ export default function ContratosReparto({ conductorId, conInvitaciones = true, 
       {activos.length > 0 && (
         <div className="tz-contratos-mios">
           <p className="tz-contratos-titulo">Repartes para</p>
-          <div className="tz-contratos-chips">
-            {activos.map((c, i) => {
-              if (confirmarFin === c.id) {
-                return (
-                  <span key={c.id} className="tz-contrato-chip tz-contrato-chip-confirmar">
-                    ¿Dejar de repartir para {c.negocio_nombre}?
-                    <button type="button" onClick={() => terminar(c.id)} disabled={busyId === c.id}>
-                      Sí
-                    </button>
-                    <button type="button" onClick={() => setConfirmarFin(null)}>
-                      No
-                    </button>
-                  </span>
-                );
-              }
+          <FilaEtiquetas
+            items={activos.map((c) => {
               const suyas = entregasDe(c, entregas);
               const sinLeer = suyas.reduce((n, e) => n + (noLeidos[e.id]?.cajero_conductor || 0), 0);
-              // El chat a abrir: el de la entrega con mensajes sin leer, o la primera.
-              const chat = suyas.find((e) => noLeidos[e.id]?.cajero_conductor > 0) || suyas[0] || null;
-              return (
+              // El chat a abrir: el de la entrega con mensajes sin leer, la
+              // que está en curso o, si no hay, la última con este negocio.
+              const chatId = (suyas.find((e) => noLeidos[e.id]?.cajero_conductor > 0) || suyas[0])?.id || ultimas[c.id] || null;
+              return {
+                key: String(c.id),
+                // Pendiente: un pedido en curso con él o mensajes sin leer.
+                pendiente: suyas.length > 0 || sinLeer > 0,
+                nodo: (i) =>
+                  confirmarFin === c.id ? (
+                    <span className="tz-contrato-chip tz-contrato-chip-confirmar">
+                      ¿Dejar a {c.negocio_nombre}?
+                      <button type="button" onClick={() => terminar(c.id)} disabled={busyId === c.id}>
+                        Sí
+                      </button>
+                      <button type="button" onClick={() => setConfirmarFin(null)}>
+                        No
+                      </button>
+                    </span>
+                  ) : (
                 <span
-                  key={c.id}
-                  role={chat ? "button" : undefined}
-                  tabIndex={chat ? 0 : undefined}
-                  className={`tz-contrato-chip tz-frec-chip${sinLeer ? " is-pendiente" : ""}${chat ? "" : " sin-chat"}`}
+                  role="button"
+                  tabIndex={0}
+                  className={`tz-contrato-chip tz-frec-chip${suyas.length || sinLeer ? " is-encendida" : ""}${sinLeer ? " is-pendiente" : ""}`}
                   style={{ "--d": `${i * 50}ms` }}
-                  onClick={() => chat && abrirChat(chat)}
-                  title={chat ? (sinLeer ? "Tiene mensajes sin leer" : "Abrir su chat") : "Sin pedidos en curso con este negocio"}
+                  onClick={() => (chatId ? abrirChat(chatId, c) : setSinChat(c.id))}
+                  title={sinLeer ? "Tiene mensajes sin leer" : "Abrir su chat"}
                 >
                   <span className="tz-frec-chip-foto">{c.negocio_logo ? <img src={c.negocio_logo} alt="" /> : <Store size={13} />}</span>
                   {c.negocio_nombre}
@@ -176,9 +205,16 @@ export default function ContratosReparto({ conductorId, conInvitaciones = true, 
                     <X size={12} />
                   </button>
                 </span>
-              );
+                  ),
+              };
             })}
-          </div>
+          />
+          {sinChat && (
+            <p className="tz-fila-etq-aviso">
+              Todavía no tienes pedidos con {activos.find((c) => c.id === sinChat)?.negocio_nombre || "este negocio"}: su chat se
+              abre con tu primer pedido.
+            </p>
+          )}
         </div>
       )}
       {error && <p className="tz-error">{error}</p>}
