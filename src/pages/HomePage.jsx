@@ -233,7 +233,7 @@ export default function HomePage() {
   // INACTIVIDAD_CHAT_MS. Apenas el pasajero acepta la oferta de uno, solo
   // queda ese (los demás pierden el botón).
   const [seleccionados, setSeleccionados] = useState({}); // { conductorId: ms en que se eligió }
-  const { ultimaActividad, ultimos, noLeidos, viajeTerminado, conductorAcordadoId } = useActividadChatsPasajero(
+  const { ultimaActividad, ultimos, noLeidos, viajeTerminado, viajeActivo, conductorAcordadoId } = useActividadChatsPasajero(
     esPasajero ? usuario?.id : null
   );
   const [ahora, setAhora] = useState(() => Date.now());
@@ -511,6 +511,7 @@ export default function HomePage() {
       ultimo: ultimos[id] ?? null,
       noLeidos: noLeidos[id] || 0,
       enViaje: id === conductorAcordadoId,
+      viajeActivo: !!viajeActivo[id],
       terminado: !!terminoCon(id),
     }));
   // Desde Mensajes se abre cualquier chat de las últimas 24 h (uno de un

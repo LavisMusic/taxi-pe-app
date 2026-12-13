@@ -58,6 +58,10 @@ export default function BotonMensajes({
   const total = noLeidosFijados + solicitudes + conductores.reduce((s, c) => s + (c.noLeidos || 0), 0);
   const [abierto, setAbierto] = useState(false);
   const [canal, setCanal] = useState(null);
+  // Pasajero: píldoras Carreras | Pedidos debajo de los fijados, como en
+  // la bandeja del conductor.
+  const [pestana, setPestana] = useState("carreras");
+  const conPestanas = !!amigos && !!onAbrirConductor;
   // Tocar una notificación emergente abre Mensajes en ese chat.
   useAbrirMensajesDesdeAviso((c) => {
     setAbierto(true);
@@ -71,9 +75,17 @@ export default function BotonMensajes({
   }, !!usuarioId);
 
   const chatViaje = abierto && !!chatConductorId && !!renderChatConductor;
-  // Los amigos van en su sección (siempre); en "Tus conductores", los demás.
+  // Los amigos van en su sección (siempre); en "Tu conductor", los demás
+  // SOLO mientras haya un viaje activo con ellos (pedido pendiente,
+  // aceptado o en curso), mensajes sin leer o su chat abierto: un chat de
+  // un viaje ya terminado o cancelado con alguien que no es su amigo no
+  // sigue en la bandeja.
   const idsAmigos = new Set((amigos || []).filter((a) => a.estado === "aceptada").map((a) => String(a.otro_id)));
-  const conductoresSinAmigos = conductores.filter((c) => !idsAmigos.has(String(c.id)));
+  const conductoresSinAmigos = conductores.filter(
+    (c) =>
+      !idsAmigos.has(String(c.id)) &&
+      (c.enViaje || c.viajeActivo || c.noLeidos > 0 || String(c.id) === String(chatConductorId))
+  );
   // Un chat de viaje pedido desde afuera (viaje recuperado al entrar) abre
   // Mensajes con ese chat adentro.
   useEffect(() => {
@@ -140,6 +152,32 @@ export default function BotonMensajes({
                   </h2>
                   <ul className="tz-history-rows" style={{ marginTop: 10 }}>
                     <FilasChatsFijados canales={datos.canales} onAbrir={setCanal} />
+                  </ul>
+                  {conPestanas && (
+                    <div className="tz-mensajes-pestanas" role="tablist">
+                      {[
+                        ["carreras", "Carreras", total - noLeidosFijados],
+                        ["pedidos", "Pedidos", 0],
+                      ].map(([k, t, n]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          role="tab"
+                          aria-selected={pestana === k}
+                          className={`tz-mensajes-pestana ${pestana === k ? "is-activa" : ""}`}
+                          onClick={() => setPestana(k)}
+                        >
+                          {t}
+                          {n > 0 && <span className="tz-chatfijo-badge">{n > 9 ? "+9" : n}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {conPestanas && pestana === "pedidos" && (
+                    <p className="tz-method-history-empty">No tienes pedidos en curso.</p>
+                  )}
+                  {(!conPestanas || pestana === "carreras") && (
+                  <ul className="tz-history-rows" style={{ margin: "10px 0" }}>
                     {amigos && onAbrirConductor && (
                       <SeccionAmigos
                         amigos={amigos}
@@ -182,6 +220,7 @@ export default function BotonMensajes({
                       </>
                     )}
                   </ul>
+                  )}
                 </>
               )}
             </div>

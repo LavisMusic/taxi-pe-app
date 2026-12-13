@@ -6,6 +6,16 @@ import { buildWhatsappLink } from "../lib/whatsapp";
 import { supabase, moverSesionGuardada } from "../supabaseClient";
 import { cerrarSesion, rolDeSesion, abrirSesion } from "../lib/sesionTaxi";
 import { TAXI_ADMIN_KEY, TAXI_SESSION_KEY, leerTokenAdmin } from "../lib/taxiAuth";
+import { datosDePestana } from "../lib/sesionPorPestana";
+
+// La fila guardada (texto) es de la cuenta `id`.
+const esDe = (id) => (texto) => {
+  try {
+    return JSON.parse(texto)?.id === id;
+  } catch {
+    return false;
+  }
+};
 import TerminosAceptarModal from "../components/TerminosAceptarModal";
 import { cancelarPushDispositivo } from "../lib/push";
 import { TERMINOS_VERSION } from "../components/TerminosTexto";
@@ -89,11 +99,11 @@ const TaxiAuthContext = createContext(null);
 // sesión iniciada" decide si va a localStorage (sobrevive reinicios) o
 // sessionStorage (se borra al cerrar la pestaña), igual que hacía
 // supabaseClient.js con la sesión vieja.
+// Cada pestaña con su cuenta (lib/sesionPorPestana.js): primero la copia
+// de esta pestaña; en una pestaña nueva, la última recordada.
 function readStoredUsuario() {
   try {
-    const raw =
-      window.localStorage.getItem(TAXI_SESSION_KEY) ??
-      window.sessionStorage.getItem(TAXI_SESSION_KEY);
+    const raw = datosDePestana.leer(TAXI_SESSION_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -134,10 +144,10 @@ export function TaxiAuthProvider({ children }) {
     // misma elección de "Mantener sesión iniciada".
     moverSesionGuardada(remember);
     setUsuario(row);
-    const target = remember ? window.localStorage : window.sessionStorage;
-    const other = remember ? window.sessionStorage : window.localStorage;
-    target.setItem(TAXI_SESSION_KEY, JSON.stringify(row));
-    other.removeItem(TAXI_SESSION_KEY);
+    // Sin «Mantener sesión»: la copia para pestañas nuevas solo se borra
+    // si era de esta misma cuenta (la de otra cuenta, en otra pestaña, no).
+    if (!remember) datosDePestana.borrar(TAXI_SESSION_KEY, esDe(row.id));
+    datosDePestana.guardar(TAXI_SESSION_KEY, JSON.stringify(row), remember);
   }, []);
 
   // Login por código maestro (/login-admin) — `remember` default false
@@ -146,27 +156,21 @@ export function TaxiAuthProvider({ children }) {
   // "Mantener sesión iniciada" en el checkbox de /login-admin.
   const loginAdminMaster = useCallback((token, remember = false) => {
     setIsAdminMaster(true);
-    const target = remember ? window.localStorage : window.sessionStorage;
-    const other = remember ? window.sessionStorage : window.localStorage;
-    target.setItem(TAXI_ADMIN_KEY, token);
-    other.removeItem(TAXI_ADMIN_KEY);
+    datosDePestana.guardar(TAXI_ADMIN_KEY, token, remember);
     moverSesionGuardada(remember);
   }, []);
 
   const olvidarAdmin = useCallback(() => {
+    const propio = leerTokenAdmin();
     setIsAdminMaster(false);
-    window.localStorage.removeItem(TAXI_ADMIN_KEY);
-    window.sessionStorage.removeItem(TAXI_ADMIN_KEY);
+    datosDePestana.borrar(TAXI_ADMIN_KEY, (t) => t === propio);
   }, []);
 
   const updateUsuario = useCallback((patch) => {
     setUsuario((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
-      const storage = window.localStorage.getItem(TAXI_SESSION_KEY)
-        ? window.localStorage
-        : window.sessionStorage;
-      storage.setItem(TAXI_SESSION_KEY, JSON.stringify(next));
+      datosDePestana.actualizar(TAXI_SESSION_KEY, JSON.stringify(next), esDe(prev.id));
       return next;
     });
   }, []);
@@ -178,12 +182,18 @@ export function TaxiAuthProvider({ children }) {
     cancelarPushDispositivo();
     cerrarSesion();
     reiniciarBienvenidas();
+    // Solo lo de esta pestaña (y la copia recordada si es de esta cuenta).
+    const propio = datosDePestana.leer(TAXI_SESSION_KEY);
+    let idPropio = null;
+    try {
+      idPropio = propio ? JSON.parse(propio)?.id ?? null : null;
+    } catch {
+      /* fila ilegible */
+    }
     setUsuario(null);
     setIsAdminMaster(false);
-    window.localStorage.removeItem(TAXI_SESSION_KEY);
-    window.sessionStorage.removeItem(TAXI_SESSION_KEY);
-    window.localStorage.removeItem(TAXI_ADMIN_KEY);
-    window.sessionStorage.removeItem(TAXI_ADMIN_KEY);
+    datosDePestana.borrar(TAXI_SESSION_KEY, idPropio ? esDe(idPropio) : undefined);
+    datosDePestana.borrar(TAXI_ADMIN_KEY, (t) => t === tokenAdmin);
   }, []);
 
   // Único punto de entrada para "esta cuenta ya no existe" — lo usan
@@ -196,19 +206,21 @@ export function TaxiAuthProvider({ children }) {
   // siempre, sin avisar nada).
   const marcarCuentaEliminada = useCallback(() => {
     cerrarSesion();
-    setUsuario(null);
+    setUsuario((prev) => {
+      datosDePestana.borrar(TAXI_SESSION_KEY, prev?.id ? esDe(prev.id) : undefined);
+      return null;
+    });
     setIsAdminMaster(false);
-    window.localStorage.removeItem(TAXI_SESSION_KEY);
-    window.sessionStorage.removeItem(TAXI_SESSION_KEY);
     setCuentaEliminada(true);
   }, []);
 
   // Bloqueo de emergencia (Soporte): mismo cierre que una cuenta borrada.
   const marcarCuentaBloqueada = useCallback(() => {
     cerrarSesion();
-    setUsuario(null);
-    window.localStorage.removeItem(TAXI_SESSION_KEY);
-    window.sessionStorage.removeItem(TAXI_SESSION_KEY);
+    setUsuario((prev) => {
+      datosDePestana.borrar(TAXI_SESSION_KEY, prev?.id ? esDe(prev.id) : undefined);
+      return null;
+    });
     setCuentaBloqueada(true);
   }, []);
 

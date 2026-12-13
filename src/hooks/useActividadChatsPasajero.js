@@ -15,14 +15,15 @@ import { ventanaChatsMs } from "../lib/ajustesPlataforma";
 // fila }, noLeidos: { [conductorId]: n }, viajeTerminado: { [conductorId]: ms },
 // conductorAcordadoId }.
 const FIN_DE_VIAJE = ["finalizado", "cancelada"];
+const VIAJE_ACTIVO = ["pendiente", "aceptada", "en_transito"];
 
 export function useActividadChatsPasajero(pasajeroId) {
-  const [datos, setDatos] = useState({ ultimaActividad: {}, ultimos: {}, noLeidos: {}, viajeTerminado: {}, conductorAcordadoId: null });
+  const [datos, setDatos] = useState({ ultimaActividad: {}, ultimos: {}, noLeidos: {}, viajeTerminado: {}, viajeActivo: {}, conductorAcordadoId: null });
   const sufijo = useRef(Math.random().toString(36).slice(2));
 
   const cargar = useCallback(async () => {
     if (!pasajeroId) {
-      setDatos({ ultimaActividad: {}, ultimos: {}, noLeidos: {}, viajeTerminado: {}, conductorAcordadoId: null });
+      setDatos({ ultimaActividad: {}, ultimos: {}, noLeidos: {}, viajeTerminado: {}, viajeActivo: {}, conductorAcordadoId: null });
       return;
     }
     const { data, error } = await supabase
@@ -39,6 +40,9 @@ export function useActividadChatsPasajero(pasajeroId) {
     const ultimos = {};
     const noLeidos = {};
     const viajeTerminado = {};
+    // Su oferta más reciente sigue viva (pedido pendiente, aceptado o en
+    // curso): el chat va en «Tu conductor» de Mensajes.
+    const viajeActivo = {};
     const ofertaVista = {};
     let acordado = null;
     for (const m of data || []) {
@@ -58,10 +62,11 @@ export function useActividadChatsPasajero(pasajeroId) {
           if (FIN_DE_VIAJE.includes(m.estado_oferta)) {
             viajeTerminado[cid] = new Date(m.finalizado_at || m.created_at).getTime();
           }
+          if (VIAJE_ACTIVO.includes(m.estado_oferta)) viajeActivo[cid] = true;
         }
       }
     }
-    setDatos({ ultimaActividad, ultimos, noLeidos, viajeTerminado, conductorAcordadoId: acordado });
+    setDatos({ ultimaActividad, ultimos, noLeidos, viajeTerminado, viajeActivo, conductorAcordadoId: acordado });
   }, [pasajeroId]);
 
   useEffect(() => {
