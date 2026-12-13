@@ -7987,6 +7987,8 @@ export default function Styles() {
          vertical 9:16, como un teléfono, en PC y celular. */
       .tz-modal.tz-mensajes-modal,
       .tz-modal.tz-chat-modal-shell {
+        /* El relleno va DENTRO del alto (como en Caja): antes medía 48 px más. */
+        box-sizing: border-box;
         height: min(88vh, 820px);
         max-height: min(88vh, 820px);
         width: min(calc(min(88vh, 820px) * 9 / 16), 94vw);
@@ -8594,7 +8596,9 @@ export default function Styles() {
       /* El título «Mensajes» queda centrado como siempre; la bocina de
          avisar a los amigos va aparte, a la izquierda. */
       .tz-mensajes-titulo { position: relative; z-index: 40; justify-content: center; }
-      .tz-mensajes-titulo > .tz-avisar-amigos { position: absolute; left: 0; top: 50%; translate: 0 -50%; font-size: 1rem; font-weight: 400; }
+      /* Junto al título (no pegado a la esquina): a la izquierda del ícono de
+         «Mensajes», con aire entre los dos. */
+      .tz-mensajes-titulo > .tz-avisar-amigos { position: absolute; left: max(0px, calc(50% - 118px)); top: 50%; translate: 0 -50%; font-size: 1rem; font-weight: 400; }
       .tz-avisar-amigos { position: relative; display: inline-flex; }
       .tz-avisar-amigos-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
         color: #04131a; border: 0; background: linear-gradient(120deg, #39ffb0, #2be8ff); box-shadow: 0 0 14px rgba(57,255,176,.5);

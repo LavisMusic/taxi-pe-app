@@ -68,7 +68,7 @@ export default function SeccionAmigos({ amigos, tipoOtro, datosDe = () => ({}), 
                 icono={icono}
                 nombre={nombreDe(a)}
                 puntoVerde={activo}
-                estado={d.enCurso ? { texto: "Viaje en curso", enLinea: true } : activo ? { texto: tipoOtro === "conductor" ? "Activo" : "En línea", enLinea: true } : null}
+                estado={d.enCurso ? { texto: "Viaje en curso", enLinea: true } : activo ? { texto: "Activo", enLinea: true } : null}
                 preview={d.preview || "Toca para escribirle"}
                 hora={d.hora || null}
                 noLeidos={d.noLeidos || 0}

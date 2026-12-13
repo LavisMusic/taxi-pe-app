@@ -117,8 +117,12 @@ export default function ConductorPage() {
   // Panel de Categorías e Íconos: la propia categoría del conductor —
   // el mismo ícono que ya se ve en RadarGlobal.jsx ahora también en el
   // mapa interno de SU bandeja de chats (ConductorChatInboxModal.jsx).
-  const { categorias: categoriasPublicas } = useCategoriasPublicas();
-  const iconoCategoriaUrl = categoriasPublicas.find((cat) => cat.id === conductor?.categoria_id)?.icono_url || null;
+  const { categorias: categoriasPublicas, loading: cargandoCategorias } = useCategoriasPublicas();
+  // "cargando" mientras cargan las categorías: los mapas no muestran el 🚖
+  // genérico antes de su ícono.
+  const iconoCategoriaUrl = cargandoCategorias
+    ? "cargando"
+    : categoriasPublicas.find((cat) => cat.id === conductor?.categoria_id)?.icono_url || null;
 
   // Animación Épica de Bienvenida — Fase Neón, en 3 partes (bug/pedido:
   // antes era una sola cosa, "muestra el paquete destacado al primer

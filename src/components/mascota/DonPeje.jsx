@@ -59,8 +59,16 @@ export default function DonPeje({ pos, tam = 336, dormido = false, oculto = fals
     import("./motorDonPeje.js")
       .then((mod) =>
         mod.crearDonPeje(lienzo.current, {
+          // Primero se espera a que el navegador devuelva el contexto solo
+          // (el motor se repara); rearmarlo al toque, con el iPhone sin
+          // memoria, creaba otro contexto y podía tirar la pestaña.
           onPerdido: () => {
-            if (vivo) setTimeout(() => vivo && reconstruir(), 250);
+            const revisar = () => {
+              if (!vivo) return;
+              if (document.hidden) return void setTimeout(revisar, 3000);
+              if (m?.contextoPerdido?.()) reconstruir();
+            };
+            setTimeout(revisar, 3000);
           },
         })
       )

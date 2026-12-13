@@ -808,6 +808,14 @@ export async function crearDonPeje(canvas, { url = URL_MODELO, onPerdido = null 
       meta.observar = Math.max(-1, Math.min(1, Number(v) || 0));
     },
     redimensionar,
+    // ¿Sigue sin memoria de gráficos? (DonPeje.jsx decide si lo rearma).
+    contextoPerdido: () => {
+      try {
+        return renderer.getContext().isContextLost();
+      } catch {
+        return true;
+      }
+    },
     // Tema (temasDonPeje.js): { cuerpo, metal, rugosidad, led, ojos }.
     tema: aplicarTema,
     destruir: () => {

@@ -42,9 +42,13 @@ function specVehiculo(conductor, color, iconoCategoriaUrl) {
   // — es el dato que de verdad le importa a un pasajero nuevo mirando
   // el radar ("¿me puedo subir acá?"), no cuántos ya viajan.
   const disponibles = Math.max(0, totales - (conductor.asientos_ocupados ?? 0));
-  const vehiculoHtml = iconoCategoriaUrl
+  // "cargando": el ícono de su categoría todavía no llegó — no se muestra
+  // nada (antes asomaba el 🚖 un momento); null: la categoría no tiene ícono.
+  const vehiculoHtml = iconoCategoriaUrl && iconoCategoriaUrl !== "cargando"
     ? `<img class="tz-radar-marker-vehiculo-img" src="${iconoCategoriaUrl}" alt="" style="--tz-marker-color:${color}" />`
-    : `<span class="tz-radar-marker tz-radar-marker-vehiculo" style="--tz-marker-color:${color}">🚖</span>`;
+    : iconoCategoriaUrl === "cargando"
+      ? `<span class="tz-radar-marker tz-radar-marker-vehiculo" style="--tz-marker-color:${color};visibility:hidden"></span>`
+      : `<span class="tz-radar-marker tz-radar-marker-vehiculo" style="--tz-marker-color:${color}">🚖</span>`;
   return {
     className: "tz-radar-marker-wrap",
     html: `<div class="tz-vehiculo-marker-group">
@@ -490,7 +494,7 @@ export default function RadarGlobal({
           const spec = specVehiculo(
             c,
             MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
-            categorias.find((cat) => cat.id === c.categoria_id)?.icono_url
+            categorias.length ? categorias.find((cat) => cat.id === c.categoria_id)?.icono_url || null : "cargando"
           );
           return {
             key: c.id,
@@ -686,7 +690,7 @@ export default function RadarGlobal({
                 icon={iconoVehiculo(
                   c,
                   MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
-                  categorias.find((cat) => cat.id === c.categoria_id)?.icono_url
+                  categorias.length ? categorias.find((cat) => cat.id === c.categoria_id)?.icono_url || null : "cargando"
                 )}
                 eventHandlers={{ click: () => tocarVehiculo(c) }}
               />

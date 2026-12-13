@@ -145,7 +145,11 @@ export default function MapaViaje({
   // (Mototaxi/Minivan/etc. — no confundir con nivel_servicio, que es lo
   // que da `colorCategoria`), reemplaza al 🚖 acá también, igual que ya
   // pasa en el Radar — antes solo estaba conectado ahí.
-  const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(colorCategoria, iconoCategoriaUrl) : iconoPunto(colorCategoria, "🚖");
+  // "cargando": el ícono todavía no llegó (sin 🚖 un momento).
+  const specConductor =
+    iconoCategoriaUrl && iconoCategoriaUrl !== "cargando"
+      ? iconoPuntoImagen(colorCategoria, iconoCategoriaUrl)
+      : iconoPunto(colorCategoria, iconoCategoriaUrl === "cargando" ? "" : "🚖");
 
   // Canal privado de la carrera — UN SOLO efecto para escuchar Y
   // transmitir, de los DOS lados, desde el segundo uno en que este

@@ -143,6 +143,8 @@ export function TaxiAuthProvider({ children }) {
     // La sesión real de Supabase (ya abierta al validar el PIN) sigue la
     // misma elección de "Mantener sesión iniciada".
     moverSesionGuardada(remember);
+    // Inicio de sesión: le toca su bienvenida.
+    reiniciarBienvenidas(row.id);
     setUsuario(row);
     // Sin «Mantener sesión»: la copia para pestañas nuevas solo se borra
     // si era de esta misma cuenta (la de otra cuenta, en otra pestaña, no).
@@ -156,6 +158,7 @@ export function TaxiAuthProvider({ children }) {
   // "Mantener sesión iniciada" en el checkbox de /login-admin.
   const loginAdminMaster = useCallback((token, remember = false) => {
     setIsAdminMaster(true);
+    reiniciarBienvenidas("admin-master");
     datosDePestana.guardar(TAXI_ADMIN_KEY, token, remember);
     moverSesionGuardada(remember);
   }, []);
@@ -181,7 +184,6 @@ export function TaxiAuthProvider({ children }) {
     // Este dispositivo deja de recibir los avisos de esta cuenta.
     cancelarPushDispositivo();
     cerrarSesion();
-    reiniciarBienvenidas();
     // Solo lo de esta pestaña (y la copia recordada si es de esta cuenta).
     const propio = datosDePestana.leer(TAXI_SESSION_KEY);
     let idPropio = null;
@@ -190,6 +192,8 @@ export function TaxiAuthProvider({ children }) {
     } catch {
       /* fila ilegible */
     }
+    if (idPropio) reiniciarBienvenidas(idPropio);
+    if (tokenAdmin) reiniciarBienvenidas("admin-master");
     setUsuario(null);
     setIsAdminMaster(false);
     datosDePestana.borrar(TAXI_SESSION_KEY, idPropio ? esDe(idPropio) : undefined);

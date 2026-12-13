@@ -251,6 +251,31 @@ function encuadrar(google, mapa, puntos) {
   }
 }
 
+// Mapas reutilizados. Google no libera nunca un mapa (cada uno guarda su
+// contexto WebGL): abrir y cerrar pedidos, entregas o el radar creaba uno
+// nuevo cada vez y en el iPhone se acababa la memoria de gráficos — la
+// pantalla quedaba negra salvo el mapa, o Safari recargaba la pestaña
+// («ocurrió un problema»). Ahora el mapa que se deja de usar queda
+// guardado (con su <div>) y el próximo que se abre lo toma.
+const DEPOSITO_MAX = 4;
+const deposito = [];
+function tomarMapa(google, opciones) {
+  const libre = deposito.pop();
+  if (libre) {
+    libre.mapa.setOptions(opciones);
+    return libre;
+  }
+  const div = document.createElement("div");
+  div.className = "tz-gm-lienzo";
+  return { div, mapa: new google.maps.Map(div, opciones) };
+}
+function devolverMapa(google, e) {
+  // Los oyentes de quien lo usó (clics, centro) no pasan al próximo.
+  google.maps.event.clearInstanceListeners(e.mapa);
+  e.div.remove();
+  if (deposito.length < DEPOSITO_MAX) deposito.push(e);
+}
+
 function MapaBase({
   className = "",
   centro,
@@ -280,7 +305,7 @@ function MapaBase({
   useEffect(() => {
     const google = window.google;
     if (!google?.maps?.Map || !caja.current) return undefined;
-    const m = new google.maps.Map(caja.current, {
+    const usado = tomarMapa(google, {
       center: centro,
       zoom,
       mapId: GOOGLE_MAP_ID,
@@ -291,6 +316,8 @@ function MapaBase({
       backgroundColor: "#10141c",
       keyboardShortcuts: false,
     });
+    caja.current.appendChild(usado.div);
+    const m = usado.mapa;
     const Capa = crearCapa(google);
     const c = new Capa(gradId);
     c.setMap(m);
@@ -304,6 +331,7 @@ function MapaBase({
       clearTimeout(c.tDibujo);
       mapa.current = null;
       capa.current = null;
+      devolverMapa(google, usado);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -455,6 +483,7 @@ function useEstilosMapa() {
     s.setAttribute("data-tz", "mapa-google");
     s.textContent = `
       .tz-gm { background: #10141c; }
+      .tz-gm > .tz-gm-lienzo { width: 100%; height: 100%; }
       .tz-gm-capa { position: absolute; left: 0; top: 0; pointer-events: none; }
       .tz-gm-svg { position: absolute; overflow: visible; pointer-events: none; }
       .tz-gm-marca { pointer-events: none; display: flex; align-items: center; justify-content: center; }

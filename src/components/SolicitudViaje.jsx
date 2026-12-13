@@ -123,7 +123,11 @@ export function MapaRutaViaje({ conductor = null, origen, destino, tramos = [], 
     if (google === "cargando") return <div className="tz-solicitud-mapa tz-solicitud-mapa-cargando"><Loader2 size={16} className="tz-spin" /></div>;
     return <MapaNoDisponible className="tz-solicitud-mapa" />;
   }
-  const specConductor = iconoCategoriaUrl ? iconoPuntoImagen(color, iconoCategoriaUrl) : iconoPunto(color, "🚖");
+  // "cargando": el ícono todavía no llegó (sin 🚖 un momento).
+  const specConductor =
+    iconoCategoriaUrl && iconoCategoriaUrl !== "cargando"
+      ? iconoPuntoImagen(color, iconoCategoriaUrl)
+      : iconoPunto(color, iconoCategoriaUrl === "cargando" ? "" : "🚖");
   const marcadores = [
     destino && marcadorGoogle("destino", destino, ICONO_DESTINO, COLOR_META, true, 1),
     origen && marcadorGoogle("recojo", origen, ICONO_RECOJO, color, true, 2),

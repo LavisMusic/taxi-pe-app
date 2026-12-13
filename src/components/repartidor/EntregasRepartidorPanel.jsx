@@ -40,10 +40,13 @@ const ICONO_DESTINO = divIconLuz(
 // Él mismo en el mapa: el ícono de la categoría de su vehículo y la luz de
 // su nivel (rpc_conductor_marcador), igual que en el mapa de la entrega.
 // Sin ícono configurado: 🚖.
+// iconoUrl "cargando": todavía no llegó (no se muestra el 🚖 un momento).
 function iconoYo(iconoUrl, color) {
-  const vehiculo = iconoUrl
+  const vehiculo = iconoUrl && iconoUrl !== "cargando"
     ? `<img class="tz-radar-marker-mini-img" src="${iconoUrl}" alt="" style="--tz-marker-color:${color}" />`
-    : `<span class="tz-radar-marker" style="--tz-marker-color:${color}">🚖</span>`;
+    : iconoUrl === "cargando"
+      ? `<span class="tz-radar-marker" style="--tz-marker-color:${color};visibility:hidden"></span>`
+      : `<span class="tz-radar-marker" style="--tz-marker-color:${color}">🚖</span>`;
   return divIconLuz(
     {
       className: "tz-radar-marker-wrap",
@@ -62,12 +65,14 @@ function iconoYo(iconoUrl, color) {
 // z-index/overflow de la tarjeta.
 function RutaPreviewModal({ origen, destino, miPos, tienda = null, conductorId = null, onClose }) {
   const puntos = [origen, destino, miPos].filter(Boolean);
-  const [marcador, setMarcador] = useState({ iconoUrl: null, nivel: "economico" });
+  const [marcador, setMarcador] = useState({ iconoUrl: "cargando", nivel: "economico" });
   useEffect(() => {
     if (!conductorId) return undefined;
     let vivo = true;
     supabase.rpc("rpc_conductor_marcador", { p_conductor_id: conductorId }).then(({ data }) => {
-      if (vivo && data && data[0]) setMarcador({ iconoUrl: data[0].icono_url || null, nivel: data[0].nivel_servicio || "economico" });
+      if (!vivo) return;
+      if (data && data[0]) setMarcador({ iconoUrl: data[0].icono_url || null, nivel: data[0].nivel_servicio || "economico" });
+      else setMarcador((m) => ({ ...m, iconoUrl: null }));
     });
     return () => {
       vivo = false;
