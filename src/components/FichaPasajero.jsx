@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Loader2, Car, CalendarDays, Clock, Route, Ban, Wallet, UserRound } from "lucide-react";
+import { X, Loader2, Car, CalendarDays, Clock, Route, Ban, Wallet, UserRound, Flag, Ruler } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import InsigniaReputacion from "./InsigniaReputacion";
 import { Estrellas } from "./Estrellas";
@@ -82,35 +82,48 @@ export function FichaPasajero({ pasajeroId, nombre, onClose }) {
             </div>
             {h && (
               <ul className="tz-ficha-datos">
+                <li style={{ "--d": "0ms" }}>
+                  <Route size={15} />
+                  <b>{h.viajes_total}</b>
+                  <span>viajes concretados</span>
+                </li>
                 {h.viajes_contigo != null && (
-                  <li style={{ "--d": "0ms" }}>
+                  <li style={{ "--d": "60ms" }}>
                     <Car size={15} />
                     <b>{h.viajes_contigo}</b>
                     <span>viajes contigo</span>
                   </li>
                 )}
-                <li style={{ "--d": "60ms" }}>
-                  <Route size={15} />
-                  <b>{h.viajes_total}</b>
-                  <span>viajes en total</span>
-                </li>
-                <li style={{ "--d": "120ms" }}>
-                  <CalendarDays size={15} />
-                  <b>{fecha(h.desde)}</b>
-                  <span>pasajero desde</span>
+                {/* Viajes aceptados que canceló, sobre concretados + cancelados. */}
+                <li style={{ "--d": "120ms" }} className={Number(h.tasa_cancelacion) >= 20 ? "is-alerta" : ""}>
+                  <Ban size={15} />
+                  <b>{h.tasa_cancelacion == null ? "—" : `${h.tasa_cancelacion}%`}</b>
+                  <span>
+                    cancela{h.cancelados ? ` (${h.cancelados} ${h.cancelados === 1 ? "viaje" : "viajes"})` : ""}
+                  </span>
                 </li>
                 <li style={{ "--d": "180ms" }}>
+                  <CalendarDays size={15} />
+                  <b>{fecha(h.desde)}</b>
+                  <span>miembro desde</span>
+                </li>
+                <li style={{ "--d": "240ms" }} className={h.reportes_confirmados ? "is-alerta" : ""}>
+                  <Flag size={15} />
+                  <b>{h.reportes_confirmados ?? 0}</b>
+                  <span>reportes confirmados</span>
+                </li>
+                <li style={{ "--d": "300ms" }}>
+                  <Ruler size={15} />
+                  <b>{h.km_habitual == null ? "—" : `${String(h.km_habitual).replace(".", ",")} km`}</b>
+                  <span>distancia habitual</span>
+                </li>
+                <li style={{ "--d": "360ms" }}>
                   <Clock size={15} />
                   <b>{fecha(h.ultimo_viaje)}</b>
                   <span>último viaje</span>
                 </li>
-                <li style={{ "--d": "240ms" }} className={h.cancelados ? "is-alerta" : ""}>
-                  <Ban size={15} />
-                  <b>{h.cancelados}</b>
-                  <span>viajes cancelados</span>
-                </li>
                 {h.pagado_contigo != null && (
-                  <li style={{ "--d": "300ms" }}>
+                  <li style={{ "--d": "420ms" }}>
                     <Wallet size={15} />
                     <b>{soles(h.pagado_contigo)}</b>
                     <span>pagado contigo</span>

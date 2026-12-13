@@ -130,7 +130,12 @@ export default function PanelDelivery({
 
       {/* Invitaciones de negocios y con quiénes reparte (contrato). */}
       {/* Las invitaciones van en el botón de solicitudes (abajo a la derecha). */}
-      <ContratosReparto conductorId={conductor.id} conInvitaciones={false} />
+      <ContratosReparto
+        conductorId={conductor.id}
+        conInvitaciones={false}
+        entregas={repartos?.entregasActivas}
+        noLeidos={repartos?.noLeidos}
+      />
 
       {conductor.aprobado && (encendido || repartiendo) ? (
         <EntregasRepartidorPanel

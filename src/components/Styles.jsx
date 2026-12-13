@@ -5912,6 +5912,7 @@ export default function Styles() {
       .tz-nombre-detalle-row input:last-child { flex: 3 1 0; min-width: 0; }
       .tz-amount-input {
         width: 100%;
+        box-sizing: border-box; /* el relleno no lo saca del recuadro (PIN del cliente) */
         background: rgba(255,255,255,0.05);
         border: 1px solid var(--border-soft);
         border-radius: 10px;
@@ -8650,6 +8651,14 @@ export default function Styles() {
         animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) var(--d, 0ms) both;
         transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
       .tz-frec-chip:active { transform: scale(.93); }
+      /* Mismo tamaño en Viajes (clientes frecuentes) y Delivery (repartes
+         para): foto de 22 px, mismo relleno y la X para quitarlo. */
+      .tz-frec-chip { padding: 4px 4px 4px 4px; gap: 6px; font-size: 12.5px; min-height: 32px; box-sizing: border-box; }
+      .tz-contrato-chip.tz-frec-chip { border-color: rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); }
+      .tz-contrato-chip.tz-frec-chip.is-pendiente { border-color: rgba(255,45,149,0.7); }
+      .tz-frec-chip.sin-chat { cursor: default; }
+      .tz-frec-chip .tz-frec-chip-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; margin-left: 2px;
+        border: none; border-radius: 999px; background: rgba(255,255,255,0.1); color: var(--text); cursor: pointer; flex: none; }
       .tz-frec-chip-foto { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
         background: rgba(255,255,255,0.08); color: var(--text-dim); flex: none; }
       .tz-frec-chip-foto img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
@@ -9074,13 +9083,14 @@ export default function Styles() {
         margin: 0;
       }
       .tz-chatfijo-abierto { display: flex; flex-direction: column; min-height: 0; }
+      /* Sin línea debajo del nombre (todos los chats, las dos apps): el
+         cuadro de mensajes sube a ocupar ese espacio. */
       .tz-chatfijo-cabecera {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding-bottom: 10px;
-        margin-bottom: 10px;
-        border-bottom: 1px solid var(--border-soft);
+        padding-bottom: 0;
+        margin-bottom: 6px;
         padding-right: 36px;
       }
       .tz-chatfijo-cabecera strong { display: block; font-size: 15px; }

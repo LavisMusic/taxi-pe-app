@@ -74,13 +74,30 @@ export function useContratosReparto(conductorId) {
   return { contratos, pendientes, activos, busyId, error, confirmarFin, setConfirmarFin, responder, terminar };
 }
 
+// Entregas en curso de un negocio con contrato. Las entregas no guardan el
+// id del negocio: se reconocen por su logo (el mismo de Caja) o, si no
+// tiene, por el nombre en la sucursal.
+const norm = (s) => String(s || "").trim().toLowerCase();
+function entregasDe(contrato, entregas) {
+  return (entregas || []).filter((e) =>
+    contrato.negocio_logo && e.caja_logo_url
+      ? e.caja_logo_url === contrato.negocio_logo
+      : !!norm(contrato.negocio_nombre) && norm(e.caja_sucursal).includes(norm(contrato.negocio_nombre))
+  );
+}
+
 // `conInvitaciones`: false cuando las invitaciones van en el botón de
 // solicitudes (abajo a la derecha); aquí quedan solo los negocios activos.
-export default function ContratosReparto({ conductorId, conInvitaciones = true }) {
+// `entregas` (en curso) y `noLeidos` ({ [entregaId]: { total, cajero_conductor } }):
+// la etiqueta de un negocio con mensajes sin leer tiembla, como la de un
+// cliente frecuente, y tocarla abre el chat con ese negocio.
+export default function ContratosReparto({ conductorId, conInvitaciones = true, entregas = [], noLeidos = {} }) {
   const { pendientes: todasPendientes, activos, busyId, error, confirmarFin, setConfirmarFin, responder, terminar } =
     useContratosReparto(conductorId);
   const pendientes = conInvitaciones ? todasPendientes : [];
   if (pendientes.length === 0 && activos.length === 0 && !error) return null;
+  const abrirChat = (e) =>
+    window.dispatchEvent(new CustomEvent("tz-abrir-chat-entrega", { detail: { id: e.id, hilo: "cajero_conductor" } }));
 
   return (
     <div className="tz-contratos">
@@ -116,27 +133,51 @@ export default function ContratosReparto({ conductorId, conInvitaciones = true }
         <div className="tz-contratos-mios">
           <p className="tz-contratos-titulo">Repartes para</p>
           <div className="tz-contratos-chips">
-            {activos.map((c) =>
-              confirmarFin === c.id ? (
-                <span key={c.id} className="tz-contrato-chip tz-contrato-chip-confirmar">
-                  ¿Dejar de repartir para {c.negocio_nombre}?
-                  <button type="button" onClick={() => terminar(c.id)} disabled={busyId === c.id}>
-                    Sí
-                  </button>
-                  <button type="button" onClick={() => setConfirmarFin(null)}>
-                    No
-                  </button>
-                </span>
-              ) : (
-                <span key={c.id} className="tz-contrato-chip">
-                  {c.negocio_logo ? <img src={c.negocio_logo} alt="" /> : <Store size={13} />}
+            {activos.map((c, i) => {
+              if (confirmarFin === c.id) {
+                return (
+                  <span key={c.id} className="tz-contrato-chip tz-contrato-chip-confirmar">
+                    ¿Dejar de repartir para {c.negocio_nombre}?
+                    <button type="button" onClick={() => terminar(c.id)} disabled={busyId === c.id}>
+                      Sí
+                    </button>
+                    <button type="button" onClick={() => setConfirmarFin(null)}>
+                      No
+                    </button>
+                  </span>
+                );
+              }
+              const suyas = entregasDe(c, entregas);
+              const sinLeer = suyas.reduce((n, e) => n + (noLeidos[e.id]?.cajero_conductor || 0), 0);
+              // El chat a abrir: el de la entrega con mensajes sin leer, o la primera.
+              const chat = suyas.find((e) => noLeidos[e.id]?.cajero_conductor > 0) || suyas[0] || null;
+              return (
+                <span
+                  key={c.id}
+                  role={chat ? "button" : undefined}
+                  tabIndex={chat ? 0 : undefined}
+                  className={`tz-contrato-chip tz-frec-chip${sinLeer ? " is-pendiente" : ""}${chat ? "" : " sin-chat"}`}
+                  style={{ "--d": `${i * 50}ms` }}
+                  onClick={() => chat && abrirChat(chat)}
+                  title={chat ? (sinLeer ? "Tiene mensajes sin leer" : "Abrir su chat") : "Sin pedidos en curso con este negocio"}
+                >
+                  <span className="tz-frec-chip-foto">{c.negocio_logo ? <img src={c.negocio_logo} alt="" /> : <Store size={13} />}</span>
                   {c.negocio_nombre}
-                  <button type="button" aria-label={`Terminar con ${c.negocio_nombre}`} onClick={() => setConfirmarFin(c.id)}>
+                  {sinLeer > 0 && <b className="tz-frec-chip-n">{sinLeer}</b>}
+                  <button
+                    type="button"
+                    className="tz-frec-chip-x"
+                    aria-label={`Terminar con ${c.negocio_nombre}`}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      setConfirmarFin(c.id);
+                    }}
+                  >
                     <X size={12} />
                   </button>
                 </span>
-              )
-            )}
+              );
+            })}
           </div>
         </div>
       )}

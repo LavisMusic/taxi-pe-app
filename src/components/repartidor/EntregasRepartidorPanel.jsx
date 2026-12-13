@@ -24,7 +24,8 @@ import { formatSoles } from "../../utils/format";
 // pasajero no recibe ni acepta repartos. Los aceptados van del más
 // antiguo al más reciente y salen con un deslizamiento al entregarse.
 
-const TIMEOUT_OFERTA_MS = 30000;
+// 1 minuto, igual que la solicitud de carrera del pasajero (y que Caja).
+const TIMEOUT_OFERTA_MS = 60000;
 
 // Con su luz y sin círculo, como en el mapa de Google (RutaNeon.jsx).
 const ICONO_DESTINO = divIconLuz(

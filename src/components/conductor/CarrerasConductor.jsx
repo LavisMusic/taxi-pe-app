@@ -6,6 +6,7 @@ import { usePasajerosConectados } from "../../hooks/usePasajerosConectados";
 import { useSolicitudesCarrera } from "../../hooks/useSolicitudesCarrera";
 import { SEGUNDOS_SOLICITUD, TarjetaSolicitud } from "../SolicitudViaje";
 import NombrePasajero from "../FichaPasajero";
+import { eliminarAmistad } from "../../lib/amigos";
 
 // Cara Viajes del conductor, bajo el contador de gemas (como la cara
 // Delivery): arriba sus clientes frecuentes en chips pequeños (solo si los
@@ -69,6 +70,15 @@ export default function CarrerasConductor({ conductorId, hilos = [], pasajerosEn
   const noLeidosDe = (pid) => (hilos || []).find((h) => String(h?.pasajeroId) === String(pid))?.noLeidos || 0;
   const ahora = useAhora(solicitudes.length > 0);
   const [abiertaId, setAbiertaId] = useState(null);
+  // X de un cliente frecuente: confirma antes de quitarlo.
+  const [quitarId, setQuitarId] = useState(null);
+  const [quitando, setQuitando] = useState(false);
+  const quitar = async (otroId) => {
+    setQuitando(true);
+    await eliminarAmistad(otroId).catch(() => {});
+    setQuitando(false);
+    setQuitarId(null);
+  };
   const abierta = solicitudes.find((s) => s.id === abiertaId) || null;
 
   // Llega una solicitud nueva: vibra.
@@ -109,10 +119,25 @@ export default function CarrerasConductor({ conductorId, hilos = [], pasajerosEn
           <div className="tz-contratos-chips">
             {frecuentes.map((a, i) => {
               const sinLeer = noLeidosDe(a.otro_id) > 0;
+              const nombre = a.nombre_usuario ? `@${a.nombre_usuario}` : a.nombre;
+              if (quitarId === a.otro_id) {
+                return (
+                  <span key={a.id} className="tz-contrato-chip tz-contrato-chip-confirmar">
+                    ¿Quitar a {nombre} de tus clientes frecuentes?
+                    <button type="button" onClick={() => quitar(a.otro_id)} disabled={quitando}>
+                      Sí
+                    </button>
+                    <button type="button" onClick={() => setQuitarId(null)}>
+                      No
+                    </button>
+                  </span>
+                );
+              }
               return (
-                <button
+                <span
                   key={a.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   className={`tz-contrato-chip tz-frec-chip${sinLeer ? " is-pendiente" : ""}`}
                   style={{ "--d": `${i * 50}ms` }}
                   onClick={() => onAbrir?.(a.otro_id)}
@@ -122,9 +147,20 @@ export default function CarrerasConductor({ conductorId, hilos = [], pasajerosEn
                     {a.foto_url ? <img src={a.foto_url} alt="" /> : <UserRound size={13} />}
                     {enLinea.has(String(a.otro_id)) && <i className="tz-punto-activo" aria-label="Conectado ahora" />}
                   </span>
-                  {a.nombre_usuario ? `@${a.nombre_usuario}` : a.nombre}
+                  {nombre}
                   {sinLeer && <b className="tz-frec-chip-n">{noLeidosDe(a.otro_id)}</b>}
-                </button>
+                  <button
+                    type="button"
+                    className="tz-frec-chip-x"
+                    aria-label={`Quitar a ${nombre} de tus clientes frecuentes`}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      setQuitarId(a.otro_id);
+                    }}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
               );
             })}
           </div>
