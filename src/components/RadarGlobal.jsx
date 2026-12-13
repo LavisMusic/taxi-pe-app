@@ -557,7 +557,9 @@ export default function RadarGlobal({
               onBlur={() => setTimeout(() => setMostrarSugerencias(false), 150)}
             />
             {mostrarSugerencias && textoBusqueda.trim().length >= 2 && (
-              <div className="tz-buscador-dropdown">
+              // pointerdown sin efecto: el input no pierde el foco al tocar
+              // una sugerencia (en el iPhone la lista se cerraba antes).
+              <div className="tz-buscador-dropdown" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
                 {buscando || eligiendo ? (
                   <p className="tz-buscador-empty">
                     <Loader2 size={13} className="tz-spin" /> Buscando…

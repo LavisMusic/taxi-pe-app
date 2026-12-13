@@ -238,7 +238,10 @@ function articulacion(padre, punto, hijos) {
   return g;
 }
 
-export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
+// `onPerdido`: el navegador soltó la memoria de gráficos. Quien lo creó
+// lo reconstruye entero con un lienzo nuevo (DonPeje.jsx): reparar solo la
+// luz dejaba las texturas y los LEDs dañados en el iPhone.
+export async function crearDonPeje(canvas, { url = URL_MODELO, onPerdido = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -749,6 +752,7 @@ export async function crearDonPeje(canvas, { url = URL_MODELO } = {}) {
     e.preventDefault();
     pausado = true;
     cancelAnimationFrame(cuadro);
+    onPerdido?.();
   };
   const alRecuperarContexto = () => {
     try {

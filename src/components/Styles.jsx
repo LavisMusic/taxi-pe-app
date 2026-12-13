@@ -2217,17 +2217,18 @@ export default function Styles() {
       .tz-oferta-slot { margin-top: 8px; animation: tz-entrega-entra 0.45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-oferta-barra { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 8px;
         width: 100%; padding: 11px; border-radius: 10px; cursor: pointer; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13.5px;
-        color: #c9ffe9; background: rgba(12,9,24,0.94); border: 1px solid rgba(57,255,176,0.45);
+        color: #ffffff; background: rgba(12,9,24,0.94); border: 1px solid rgba(18,183,106,0.75);
         box-shadow: 0 0 12px rgba(57,255,176,0.18); animation: tz-oferta-barra-luz 2.2s ease-in-out infinite;
         transition: transform .3s cubic-bezier(.34,1.56,.64,1), border-color .3s ease; }
       .tz-oferta-barra:active { transform: scale(.97); }
       .tz-oferta-barra::before { content: ""; position: absolute; inset: 0; z-index: -1; transform-origin: left center; transform: scaleX(var(--pct, 1));
-        background: linear-gradient(90deg, rgba(57,255,176,0.22), rgba(57,255,176,0.1)); transition: transform 1s linear; }
+        /* El mismo verde sólido de «Entrega en curso» (.tz-payment-save). */
+        background: #12b76a; box-shadow: 0 0 20px rgba(18,183,106,0.45); transition: transform 1s linear; }
       @keyframes tz-oferta-barra-luz { 50% { box-shadow: 0 0 20px rgba(57,255,176,0.38); } }
       .tz-oferta-barra-txt { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
-      .tz-oferta-barra-txt svg { flex-shrink: 0; color: #39ffb0; }
+      .tz-oferta-barra-txt svg { flex-shrink: 0; color: #ffffff; }
       .tz-oferta-barra-der { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-      .tz-oferta-barra-der b { color: #39ffb0; }
+      .tz-oferta-barra-der b { color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
       .tz-oferta-barra-flecha { transition: transform .4s cubic-bezier(.34,1.56,.64,1); }
       .tz-oferta-slot.is-abierta .tz-oferta-barra-flecha { transform: rotate(180deg); }
       .tz-oferta-slot.is-abierta .tz-oferta-barra { border-color: rgba(57,255,176,0.8); }

@@ -29,11 +29,41 @@ export default function DonPeje({ pos, tam = 336, dormido = false, oculto = fals
     else motor.current?.hacer("voltereta");
   };
 
+  // Generación del lienzo: si el navegador suelta la memoria de gráficos
+  // (iPhone con la cámara o fotos grandes, Safari al volver de otra
+  // pestaña o del modo privado), el robot se arma de nuevo en un lienzo
+  // nuevo; si no, quedaba con la textura dañada y los LEDs apagados.
+  const [gen, setGen] = useState(0);
+  const reconstrucciones = useRef([]);
+  const reconstruir = () => {
+    const ahora = Date.now();
+    reconstrucciones.current = reconstrucciones.current.filter((t) => ahora - t < 60000);
+    if (reconstrucciones.current.length >= 4) return; // sin bucles si el equipo no da más
+    reconstrucciones.current.push(ahora);
+    setGen((g) => g + 1);
+  };
+  useEffect(() => {
+    // Página devuelta desde la caché de Safari (atrás/adelante, volver a
+    // la pestaña): sus gráficos pueden venir rotos.
+    const alMostrar = (e) => {
+      if (e.persisted) reconstruir();
+    };
+    window.addEventListener("pageshow", alMostrar);
+    return () => window.removeEventListener("pageshow", alMostrar);
+  }, []);
+
   useEffect(() => {
     let vivo = true;
     let m = null;
+    if (gen > 0) setListo(false); // vuelve a aparecer con su animación
     import("./motorDonPeje.js")
-      .then((mod) => mod.crearDonPeje(lienzo.current))
+      .then((mod) =>
+        mod.crearDonPeje(lienzo.current, {
+          onPerdido: () => {
+            if (vivo) setTimeout(() => vivo && reconstruir(), 250);
+          },
+        })
+      )
       .then((creado) => {
         if (!vivo) {
           creado.destruir();
@@ -55,7 +85,7 @@ export default function DonPeje({ pos, tam = 336, dormido = false, oculto = fals
       motor.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [gen]);
 
   useEffect(() => {
     motor.current?.redimensionar(tam, alto);
@@ -86,7 +116,7 @@ export default function DonPeje({ pos, tam = 336, dormido = false, oculto = fals
       className={`tz-donpeje ${listo ? "is-listo" : ""} ${dormido ? "is-dormido" : ""} ${oculto ? "is-oculto" : ""}`}
       style={{ left: pos?.x ?? -600, top: pos?.y ?? -600, width: tam, height: alto }}
     >
-      <canvas ref={lienzo} className="tz-donpeje-lienzo" />
+      <canvas key={gen} ref={lienzo} className="tz-donpeje-lienzo" />
       <span className="tz-donpeje-sombra" aria-hidden="true" />
       {dormido && (
         <span className="tz-donpeje-zzz" aria-hidden="true">
