@@ -198,6 +198,12 @@ export async function pedirRutas(client, cuerpo) {
 }
 
 const cerca = (a, b, m) => !!(a && b && metros(a, b) <= m);
+// Lo que se comparte por el canal va sin las indicaciones de voz.
+const sinPasos = (r) => {
+  if (!r?.pasos) return r;
+  const { pasos: _pasos, ...resto } = r;
+  return resto;
+};
 
 // Ruta de Google → lo que se dibuja y se comparte por el canal.
 function armar(r, etapa, hasta, despues, fijada = false) {
@@ -210,6 +216,8 @@ function armar(r, etapa, hasta, despues, fijada = false) {
     previa_s: tramo ? tramo[1].duracion_s : null,
     sin_trafico_s: tramo ? null : r.sin_trafico_s ?? null,
     descripcion: r.descripcion || "",
+    // Indicaciones para la voz (solo el emisor; no van por el canal).
+    pasos: Array.isArray(r.pasos) ? r.pasos : null,
     etapa,
     hasta,
     despues: despues || null,
@@ -323,7 +331,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
       inicio: Date.now(),
       fuera: 0,
     };
-    if (inicial) publicarRef.current?.(inicial);
+    if (inicial) publicarRef.current?.(sinPasos(inicial));
     if (!etapa) return undefined;
     const t = setTimeout(() => setVencida(true), emisor ? ESPERA_EMISOR_MS : ESPERA_QUIEN_MIRA_MS);
     return () => clearTimeout(t);
@@ -341,8 +349,8 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
       const rutas = await pedirRutas(
         client,
         preferir
-          ? { origen: d, destino: h, alternativas: true, trafico: true }
-          : { origen: d, destino: x || h, paradas: x ? [h] : [], trafico: true }
+          ? { origen: d, destino: h, alternativas: true, trafico: true, pasos: emisor }
+          : { origen: d, destino: x || h, paradas: x ? [h] : [], trafico: true, pasos: emisor }
       );
       est.current.vuelo = false;
       if (!vivo.current) return;
@@ -377,7 +385,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
         nueva = armar(rutas[0], suEtapa, h, x);
       }
       setRuta(nueva);
-      if (emisor) publicarRef.current?.(nueva);
+      if (emisor) publicarRef.current?.(sinPasos(nueva));
     },
     [client, emisor]
   );
@@ -439,7 +447,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
 
   // Alguien entró tarde y la pide.
   const republicar = useCallback(() => {
-    if (emisor && rutaRef.current) publicarRef.current?.(rutaRef.current);
+    if (emisor && rutaRef.current) publicarRef.current?.(sinPasos(rutaRef.current));
   }, [emisor]);
 
   // Botón «Rutas» (conductor): la actual y las sugeridas, con detalles.
@@ -447,7 +455,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
     const { desde: d, hasta: h } = pos.current;
     if (!d || !h) return;
     setAlternativas("cargando");
-    const rutas = await pedirRutas(client, { origen: d, destino: h, alternativas: true, trafico: true });
+    const rutas = await pedirRutas(client, { origen: d, destino: h, alternativas: true, trafico: true, pasos: emisor });
     if (!vivo.current) return;
     if (!rutas) return setAlternativas("error");
     // Sin repetidas (Google a veces devuelve el mismo camino dos veces) y
@@ -460,7 +468,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
       if (unicas.length >= MAX_RUTAS) break;
     }
     setAlternativas(unicas);
-  }, [client]);
+  }, [client, emisor]);
 
   const fijar = useCallback(
     (r) => {
@@ -476,7 +484,7 @@ export function useRutaViva({ client, activo, etapa: etapaBase = "", desde, hast
       est.current.fuera = 0;
       if (claveFijaRef.current) guardarFijada(claveFijaRef.current, nueva);
       setRuta(nueva);
-      if (emisor) publicarRef.current?.(nueva);
+      if (emisor) publicarRef.current?.(sinPasos(nueva));
     },
     [emisor]
   );

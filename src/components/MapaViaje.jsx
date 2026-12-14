@@ -3,6 +3,7 @@ import { COLOR_META, ICONO_META } from "../lib/banderaMeta";
 import { marcadorGoogle, useConexionRuta } from "./RutaNeon";
 import MapaGoogle from "./MapaGoogle";
 import MapaNoDisponible from "./MapaNoDisponible";
+import NavegacionVoz from "./NavegacionVoz";
 import RutasConductor from "./RutasConductor";
 import { textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../lib/googleMapas";
 import { ChevronDown, ChevronUp, Loader2, Maximize2, Radio } from "lucide-react";
@@ -409,6 +410,8 @@ export default function MapaViaje({
           <Loader2 size={12} className="tz-spin" /> Trazando la ruta…
         </div>
       )}
+      {/* Voz: solo con el mapa en pantalla grande (se desmonta al cerrarlo). */}
+      {full && !soyPasajero && <NavegacionVoz pasos={ruta.ruta?.pasos} desde={posicionConductor} oculta={!!ruta.alternativas} />}
       {!soyPasajero && posicionConductor && hastaRuta && (
         <RutasConductor
           flotante={full}

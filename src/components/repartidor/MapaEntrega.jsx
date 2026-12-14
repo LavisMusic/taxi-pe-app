@@ -9,6 +9,7 @@ import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../../lib/mapboxConfig";
 import { MAPA_NIVEL_COLOR } from "../../lib/nivelServicio";
 import RutaNeon, { divIconLuz, marcadorGoogle, useConexionRuta } from "../RutaNeon";
 import MapaGoogle from "../MapaGoogle";
+import NavegacionVoz from "../NavegacionVoz";
 import RutasConductor from "../RutasConductor";
 import { metros, textoDistancia, textoMinutos, useGoogleMapas, useRutaViva } from "../../lib/googleMapas";
 import { iconoTienda } from "../../lib/marcadorTienda";
@@ -255,6 +256,8 @@ export default function MapaEntrega({ entregaId, conductorId = null, destino = n
           <Loader2 size={12} className="tz-spin" /> Trazando la ruta…
         </div>
       )}
+      {/* Voz: solo con el mapa en pantalla grande (se desmonta al cerrarlo). */}
+      {full && <NavegacionVoz pasos={ruta.ruta?.pasos} desde={repartidor} oculta={!!ruta.alternativas} />}
       {repartidor && hastaRuta && (
         <RutasConductor
           flotante={full}

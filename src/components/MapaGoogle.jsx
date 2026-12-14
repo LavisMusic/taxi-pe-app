@@ -524,6 +524,25 @@ function useEstilosMapa() {
       .tz-gm-full .tz-rutas-btn { top: calc(14px + env(safe-area-inset-top, 0px)); left: 12px; padding: 8px 14px; font-size: 13px; }
       .tz-gm-full .tz-gm-eta { left: 12px; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); font-size: 13px; padding: 7px 13px; }
       .tz-gm-full-botones { position: absolute; z-index: 7; top: calc(14px + env(safe-area-inset-top, 0px)); right: 12px; display: flex; gap: 8px; }
+      /* Navegación por voz (NavegacionVoz.jsx): cartel arriba con el aura del micrófono mientras habla. */
+      .tz-nav-voz { position: absolute; z-index: 6; top: calc(62px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; margin: 0 auto; max-width: 460px;
+        display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 18px; color: #eaf6ff;
+        background: rgba(6,14,24,0.88); border: 1px solid rgba(43,232,255,0.35); box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        animation: tz-gm-eta-in .55s cubic-bezier(.34,1.56,.64,1) both; transition: opacity .35s, transform .45s cubic-bezier(.34,1.56,.64,1), border-color .4s, box-shadow .4s; }
+      .tz-nav-voz.is-oculta { opacity: 0; transform: translateY(-14px) scale(.92); pointer-events: none; }
+      .tz-nav-voz.is-hablando { border-color: #2be8ff; box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 18px rgba(43,232,255,0.45); }
+      .tz-nav-voz-btn { position: relative; flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        color: #2be8ff; background: rgba(43,232,255,0.12); border: 1px solid rgba(43,232,255,0.45); transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-nav-voz-btn:active { transform: scale(.88); }
+      .tz-nav-voz.is-mudo .tz-nav-voz-btn { color: #9fb3c8; border-color: rgba(159,179,200,0.4); background: rgba(159,179,200,0.08); }
+      .tz-nav-voz-btn svg { position: relative; z-index: 1; }
+      .tz-nav-voz-aura { position: absolute; inset: -4px; border-radius: 50%; opacity: 0; pointer-events: none;
+        background: radial-gradient(circle, rgba(43,232,255,0.55) 0%, rgba(155,92,255,0.35) 45%, transparent 70%); transition: opacity .3s; }
+      .tz-nav-voz.is-hablando .tz-nav-voz-aura { opacity: 1; animation: tz-nav-voz-aura 1.1s ease-in-out infinite; }
+      @keyframes tz-nav-voz-aura { 0%,100% { transform: scale(1); } 50% { transform: scale(1.35); } }
+      .tz-nav-voz-texto { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.25;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-gm-full-btn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; cursor: pointer;
         color: #00e0ff; background: rgba(5, 8, 16, 0.8); border: 1px solid rgba(0, 224, 255, 0.4); box-shadow: 0 0 14px rgba(0, 224, 255, 0.25);
         backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
