@@ -19,7 +19,7 @@ import BotonPegarComprobante from "./BotonPegarComprobante";
    en el borde inferior del modal. Sin datos para copiar, aparecen de una.
    El botón de enviar lo pone cada modal (aparece cuando ya hay archivo).
 
-   `datos`: { yape_plin, titular, cuenta } — de la plataforma
+   `datos`: { yape_plin, cuenta } — de la plataforma
    (plataforma_contacto) o del negocio (negocios.pago_*). */
 
 export async function copiarTexto(texto) {
@@ -49,7 +49,7 @@ export async function copiarTexto(texto) {
 // el botón se recoge en uno chiquito «Copiar de nuevo» que lo vuelve a
 // desplegar (igual que el Yape del conductor en el chat, YapeEnChat.jsx).
 // `que`: lo que se copia ("número", "cuenta").
-export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null, que = "número" }) {
+export function BotonCopiar({ etiqueta, valor, onCopiado = null, que = "número" }) {
   const [estado, setEstado] = useState("listo"); // listo | copiado | recogido
   const [fallo, setFallo] = useState(false);
   if (!valor) return null;
@@ -80,7 +80,6 @@ export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null,
       }}
     >
       <span className="tz-renovar-copiar-etiqueta">{etiqueta}</span>
-      {titular && <span className="tz-renovar-copiar-titular">Titular: {titular}</span>}
       <span className="tz-renovar-copiar-accion">
         {copiado ? <Check size={15} /> : <Copy size={15} />}{" "}
         {copiado ? "¡Copiado!" : fallo ? "No se pudo, toca otra vez" : `Copiar ${que}`}
@@ -202,7 +201,7 @@ export default function DatosPagoComprobante({
   }, [espera]);
 
   if (!tipo) return null;
-  const etiqueta = tipo === "cuenta" ? "Transfiere a" : tipo === "plin" ? "Plinea a" : "Yapea a";
+  const etiqueta = tipo === "cuenta" ? "Transferencia (CCI)" : tipo === "plin" ? "Plin" : "Yape";
 
   const elegir = (e) => {
     const f = e.target.files?.[0];
@@ -219,7 +218,6 @@ export default function DatosPagoComprobante({
             etiqueta={etiqueta}
             que={tipo === "cuenta" ? "cuenta" : "número"}
             valor={valor}
-            titular={datos?.titular || null}
             onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))}
           />
           {espera === "copiar" && <p className="tz-pagoc-pista">Copia el número, paga y vuelve: aquí adjuntas tu comprobante.</p>}

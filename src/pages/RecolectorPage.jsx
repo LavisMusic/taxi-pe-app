@@ -40,6 +40,7 @@ import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
+import MiPuntoRecarga from "../components/recolector/MiPuntoRecarga";
 import GuiaDonPeje, { EVENTO_DECIR_DONPEJE, EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 import EscenaOpcionesDonPeje from "../components/EscenaOpcionesDonPeje";
 import { buscarConductores, digitosDe, listaParaIA, normalizar, paqueteEnTexto } from "../lib/donPejeTaxi";
@@ -492,6 +493,9 @@ export default function RecolectorPage() {
                 </div>
               );
             })()}
+
+            {/* Dónde atiende (20270118100000): se pide de entrada si falta. */}
+            <MiPuntoRecarga />
 
             {/* Gemas verdes que le pasaron los conductores al canjear con él
                 (fase 3a): las usará al renovar su membresía (fase 3b). */}

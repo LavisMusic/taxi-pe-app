@@ -6,7 +6,6 @@ import Dropdown from "../Dropdown";
 import { usePinPrivado } from "../PinPrivado";
 import { activarCuentaNueva } from "../../lib/altaConPin";
 import { useLocalidades, localidadDeUbigeo } from "../../hooks/useLocalidades";
-import { useUbigeosConCuentas } from "../../hooks/useUbigeosConCuentas";
 import SelectorUbigeo from "../SelectorUbigeo";
 import { nombreUbigeo, useUbigeo } from "../../lib/ubigeo";
 import { supabase } from "../../supabaseClient";
@@ -55,8 +54,8 @@ export default function RegistroConductorForm({
   initialNombre = "",
 }) {
   const { localidades } = useLocalidades();
-  // Solo distritos con cuentas o con una localidad creada por el admin.
-  const ubigeosConCuentas = useUbigeosConCuentas();
+  // Todos los distritos del Perú: el recolector puede registrar conductores
+  // donde todavía no hay cuentas (abre la zona).
   const { pedirPin, mostrarCodigo, modalesPin } = usePinPrivado();
   const [nombre, setNombre] = useState(initialNombre);
   const [placa, setPlaca] = useState("");
@@ -268,7 +267,6 @@ export default function RegistroConductorForm({
           valor={ubigeo}
           onCambiar={setUbigeo}
           exigirDistrito
-          disponibles={ubigeosConCuentas ?? []}
           client={supabase}
           placeholder="Departamento › Provincia › Distrito"
           ariaLabel="Distrito"

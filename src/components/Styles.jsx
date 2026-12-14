@@ -3323,6 +3323,39 @@ export default function Styles() {
       .tz-renovar-copiar-etiqueta { grid-area: etiqueta; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
       .tz-renovar-copiar-valor { grid-area: valor; font-size: 16px; font-weight: 700; letter-spacing: 0.03em; word-break: break-all; }
       .tz-renovar-copiar-accion { grid-area: accion; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--cyan); }
+      /* ---- Puntos de recarga (PuntosRecarga.jsx / MiPuntoRecarga.jsx) ---- */
+      .tz-puntos-recarga { display: flex; flex-direction: column; gap: 10px; }
+      .tz-puntos-recarga-mapa { height: 240px; border-radius: 16px; overflow: hidden; }
+      .tz-punto-recarga-pin { --tz-marker-color: #d7ff3b; background: #1a1f08; border-color: #d7ff3b; box-shadow: 0 0 14px rgba(215,255,59,0.7);
+        animation: tz-punto-late 2.4s ease-in-out infinite; }
+      .tz-punto-recarga-yo { display: block; width: 16px; height: 16px; border-radius: 50%; background: #2be8ff; border: 3px solid #fff;
+        box-shadow: 0 0 0 6px rgba(43,232,255,0.25), 0 0 14px #2be8ff; box-sizing: border-box; }
+      @keyframes tz-punto-late { 0%,100% { box-shadow: 0 0 10px rgba(215,255,59,0.5); } 50% { box-shadow: 0 0 22px rgba(215,255,59,0.95); } }
+      .tz-puntos-recarga-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+      .tz-puntos-recarga-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; cursor: pointer;
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(215,255,59,0.18);
+        animation: tz-copiar-abre .5s var(--d, 0ms) cubic-bezier(.34,1.56,.64,1) both; transition: border-color .3s, box-shadow .3s; }
+      .tz-puntos-recarga-lista li.is-foco { border-color: #d7ff3b; box-shadow: 0 0 14px rgba(215,255,59,0.35); }
+      .tz-puntos-recarga-foto { flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+        background: rgba(215,255,59,0.12); color: #d7ff3b; }
+      .tz-puntos-recarga-foto img { width: 100%; height: 100%; object-fit: cover; }
+      .tz-puntos-recarga-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .tz-puntos-recarga-datos b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tz-puntos-recarga-datos small { font-size: 11.5px; color: var(--text-dim); display: flex; align-items: center; gap: 3px; }
+      .tz-puntos-recarga-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #2be8ff;
+        background: rgba(43,232,255,0.1); border: 1px solid rgba(43,232,255,0.4); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-puntos-recarga-btn.is-wsp { color: #39ffb0; background: rgba(57,255,176,0.1); border-color: rgba(57,255,176,0.4); }
+      .tz-puntos-recarga-btn:active { transform: scale(.88); }
+      .tz-mi-punto { margin: 10px 0; padding: 12px 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;
+        border: 1px solid rgba(215,255,59,0.35); background: rgba(215,255,59,0.05); animation: tz-copiar-abre .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-mi-punto.is-falta { border-color: #d7ff3b; box-shadow: 0 0 18px rgba(215,255,59,0.35); }
+      .tz-mi-punto-titulo { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 800; color: #d7ff3b; }
+      .tz-mi-punto .tz-config-nota { margin: 0; }
+      .tz-mi-punto-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+      /* Recordatorio al guardar números de pago (nadie los ve, solo se copian). */
+      .tz-revisar-pago { margin: 8px 0; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: #ffd27a;
+        background: rgba(255, 170, 0, 0.1); border: 1px solid rgba(255, 170, 0, 0.45); box-shadow: 0 0 14px rgba(255, 170, 0, 0.2);
+        animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
       /* Sin el número a la vista: etiqueta y titular arriba, «Copiar» abajo. */
       .tz-renovar-copiar.tz-renovar-copiar-oculto { grid-template-columns: 1fr; grid-template-areas: "etiqueta" "titular" "accion"; justify-items: center;
         text-align: center; min-width: 210px; gap: 4px; animation: tz-copiar-abre .5s cubic-bezier(.34,1.56,.64,1) both; }
