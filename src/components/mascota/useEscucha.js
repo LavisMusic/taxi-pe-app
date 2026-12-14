@@ -15,6 +15,10 @@ import { esIOS } from "../../lib/push";
 // Mantener presionado (el aura): `iniciar({ continuo: true })` no se corta
 // con las pausas, y `cortar()` al soltar entrega YA lo que se ve transcrito
 // (sin esperar al reconocedor).
+// iPhone: Safari no transcribe con `continuous` (se queda en «te escucho»
+// sin texto): ahí va sin él y, si el dictado se corta solo por una pausa
+// mientras el aura sigue presionada, se vuelve a encender y lo dicho se
+// suma; al soltar se entrega todo.
 const MENSAJE_ERROR = {
   "sin-dictado":
     "Este navegador no transcribe la voz. En iPhone usa Safari (sin navegación privada) con Dictado activado (Ajustes › General › Teclado).",
@@ -39,6 +43,7 @@ export function useEscucha(alTerminar) {
   const final = useRef("");
   const visible = useRef(""); // lo transcrito que se ve (final + parcial)
   const cancelado = useRef(false);
+  const sostenido = useRef(false); // el aura sigue presionada (modo continuo)
   const fin = useRef(alTerminar);
   fin.current = alTerminar;
 
@@ -52,6 +57,7 @@ export function useEscucha(alTerminar) {
   };
 
   const detener = useCallback(() => {
+    sostenido.current = false;
     if (rec.current) {
       try {
         rec.current.stop();
@@ -68,6 +74,7 @@ export function useEscucha(alTerminar) {
   // Soltó el aura: entrega lo que ya se ve transcrito, sin esperar. Si
   // todavía no hay nada, espera el resultado como `detener()`.
   const cortar = useCallback(() => {
+    sostenido.current = false;
     const dicho = visible.current.trim();
     if (!dicho) {
       detener();
@@ -90,6 +97,7 @@ export function useEscucha(alTerminar) {
 
   // Corta la escucha sin enviar lo dicho.
   const cancelar = useCallback(() => {
+    sostenido.current = false;
     cancelado.current = true;
     const r = rec.current;
     rec.current = null;
@@ -106,6 +114,8 @@ export function useEscucha(alTerminar) {
   const iniciar = useCallback(async (opciones) => {
     if (escuchando) return;
     const continuo = !!(opciones && opciones.continuo === true);
+    const enIOS = esIOS();
+    sostenido.current = continuo;
     cancelado.current = false;
     final.current = "";
     visible.current = "";
@@ -121,7 +131,7 @@ export function useEscucha(alTerminar) {
     const r = new Reconocer();
     r.lang = "es-PE";
     r.interimResults = true;
-    r.continuous = continuo;
+    r.continuous = continuo && !enIOS;
     r.onresult = (e) => {
       let parcial = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -138,6 +148,16 @@ export function useEscucha(alTerminar) {
       fallar(MENSAJE_ERROR[codigo] || "No se pudo transcribir. Intenta de nuevo.");
     };
     r.onend = () => {
+      // iPhone, aura todavía presionada: se vuelve a encender (lo dicho queda).
+      if (enIOS && sostenido.current && !cancelado.current && !errorRef.current && rec.current === r) {
+        final.current = visible.current ? visible.current + " " : final.current;
+        try {
+          r.start();
+          return;
+        } catch {
+          /* no se pudo: se entrega lo que hay */
+        }
+      }
       if (rec.current === r) rec.current = null;
       cerrarAudio();
       setEscuchando(false);

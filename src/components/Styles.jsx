@@ -8725,8 +8725,9 @@ export default function Styles() {
       .tz-guia-globo.is-chat .tz-guia-globo-cabeza { margin-bottom: 6px; }
       .tz-guia-vel { width: auto; min-width: 28px; padding: 0 5px; font-family: 'Orbitron', 'Rajdhani', sans-serif; font-size: 10px; font-weight: 800;
         letter-spacing: .02em; }
-      .tz-guia-hilo { display: flex; flex-direction: column; gap: 7px; max-height: min(34vh, 260px); overflow-y: auto; overscroll-behavior: contain;
-        padding: 2px 1px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      /* Con aire a los lados y abajo: el brillo de las burbujas no se corta. */
+      .tz-guia-hilo { display: flex; flex-direction: column; gap: 9px; max-height: min(34vh, 260px); overflow-y: auto; overscroll-behavior: contain;
+        margin: -6px -10px 0; padding: 8px 14px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
       .tz-guia-hilo::-webkit-scrollbar { display: none; }
       .tz-guia-msj { box-sizing: border-box; max-width: 86%; padding: 7px 11px; font-size: 14.5px; font-weight: 600; line-height: 1.42;
         white-space: pre-line; overflow-wrap: anywhere; animation: tz-guia-msj-in .45s cubic-bezier(.34,1.56,.64,1) both; }
@@ -8739,7 +8740,7 @@ export default function Styles() {
       .tz-guia-msj.is-vivo { font-style: italic; opacity: .88; animation: tz-guia-msj-in .45s cubic-bezier(.34,1.56,.64,1) both,
         tz-guia-msj-vivo 1.4s ease-in-out .45s infinite; }
       @keyframes tz-guia-msj-in { from { opacity: 0; transform: scale(.55) translateY(8px); } to { opacity: 1; transform: none; } }
-      @keyframes tz-guia-msj-vivo { 50% { box-shadow: 0 0 22px rgba(var(--green-rgb), .6); } }
+      @keyframes tz-guia-msj-vivo { 50% { box-shadow: 0 0 14px rgba(var(--green-rgb), .6); } }
       .tz-guia-globo.is-chat .tz-guia-acciones { box-sizing: border-box; justify-content: center; flex-wrap: wrap; gap: 6px; align-content: center; }
       .tz-guia-globo.is-chat .tz-guia-compacto { box-sizing: border-box; }
       .tz-guia-globo.is-chat.is-movil .tz-guia-msj { font-size: 13.5px; padding: 6px 10px; }
@@ -10201,6 +10202,46 @@ export default function Styles() {
       .tz-bono-canjear { align-self: center; margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-bono-tarjeta-ok { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #39ffac; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-bono-tarjeta.is-meta { border-color: rgba(57,255,172,0.6); }
+      /* Igual en las dos apps: el modal de Caja centra el texto. */
+      .tz-bonos-modal .tz-bono-fila, .tz-bonos-modal .tz-bono-form { text-align: left; }
+      .tz-bonos-modal .tz-bono-quien { align-items: flex-start; }
+      /* Programación de la campaña con calendario propio. */
+      .tz-bono-campana { display: flex; flex-direction: column; gap: 8px; }
+      .tz-bono-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .tz-bono-fecha { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 30px 9px 10px; border-radius: 12px; cursor: pointer;
+        text-align: left; color: var(--text); background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); font: inherit; font-size: 13px; font-weight: 700;
+        transition: border-color .3s ease, box-shadow .3s ease, background .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-bono-fecha > svg { flex-shrink: 0; color: var(--cyan); }
+      .tz-bono-fecha > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+      .tz-bono-fecha small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); font-weight: 700; }
+      .tz-bono-fecha.is-vacia > span { color: var(--text-dim); }
+      .tz-bono-fecha:hover { transform: translateY(-1px); }
+      .tz-bono-fecha.is-abierta { border-color: rgba(255,79,216,0.6); background: rgba(255,79,216,0.08); box-shadow: 0 0 16px rgba(255,79,216,0.3); }
+      .tz-bono-fecha-quitar { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); background: rgba(255,255,255,0.06); }
+      .tz-bono-fecha-quitar:hover { color: #fff; background: rgba(255,84,112,0.5); }
+      .tz-bono-cal { padding: 10px; border-radius: 14px; background: rgba(10,7,22,0.6); border: 1px solid rgba(255,79,216,0.35);
+        box-shadow: 0 0 22px rgba(255,79,216,0.12); transform-origin: top center; animation: tz-bono-cal-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-bono-cal-in { from { opacity: 0; transform: scaleY(.6) translateY(-8px); } to { opacity: 1; transform: none; } }
+      .tz-bono-cal-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .tz-bono-cal-cabeza strong { font-family: 'Orbitron', sans-serif; font-size: 13px; text-transform: capitalize; color: var(--text); animation: tz-bono-in .35s ease both; }
+      .tz-bono-cal-cabeza strong.is-izq { animation: tz-bono-cal-izq .35s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-cal-cabeza strong.is-der { animation: tz-bono-cal-der .35s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-bono-cal-izq { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-bono-cal-der { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+      .tz-bono-cal-ayuda { margin: 6px 0 8px; font-size: 11.5px; color: var(--text-dim); text-align: center; }
+      .tz-bono-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+      .tz-bono-cal-sem { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--text-dim); padding-bottom: 2px; }
+      .tz-bono-cal-dia { aspect-ratio: 1; min-height: 32px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700;
+        color: var(--text); background: rgba(255,255,255,0.03);
+        animation: tz-bono-in .35s cubic-bezier(.34,1.56,.64,1) both;
+        transition: background .25s ease, box-shadow .25s ease, transform .3s cubic-bezier(.34,1.56,.64,1), color .2s ease; }
+      .tz-bono-cal-dia:hover { transform: scale(1.1); background: rgba(43,232,255,0.12); }
+      .tz-bono-cal-dia:active { transform: scale(.9); }
+      .tz-bono-cal-dia.is-hoy { border-color: rgba(43,232,255,0.55); }
+      .tz-bono-cal-dia.is-rango { background: rgba(255,79,216,0.14); color: #ffc6f2; }
+      .tz-bono-cal-dia.is-borde { color: #160717; background: linear-gradient(135deg, #ff4fd8, #2be8ff); box-shadow: 0 0 14px rgba(255,79,216,0.6); }
+      @media (max-width: 480px) { .tz-bono-fechas { grid-template-columns: 1fr; } }
 
       /* Barra lateral de niveles de servicio (ScrollSpySidebar), la misma
          de Caja: carril fijo a la derecha, visible también en celular;

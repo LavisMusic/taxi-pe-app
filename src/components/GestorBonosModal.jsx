@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Plus, Pencil, Trash2, Loader2, Gift, Pause, Play, Users } from "lucide-react";
+import { X, Plus, Pencil, Trash2, Loader2, Gift, Pause, Play, Users, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import Dropdown from "./Dropdown";
 
@@ -16,19 +16,127 @@ import Dropdown from "./Dropdown";
 
 const hoyLima = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
 
-// dd/mm/aaaa <-> aaaa-mm-dd, con las barras puestas al escribir.
 const aTexto = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
-const conBarras = (v) => {
-  const d = String(v).replace(/\D/g, "").slice(0, 8);
-  return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join("/");
-};
-const aIso = (t) => {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t.trim());
-  if (!m) return null;
-  const iso = `${m[3]}-${m[2]}-${m[1]}`;
-  const d = new Date(`${iso}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? null : iso;
-};
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const DIAS_SEMANA = ["L", "M", "M", "J", "V", "S", "D"];
+const isoDe = (a, m, d) => `${a}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const fechaLarga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]} de ${iso.slice(0, 4)}`;
+
+// Programación de la campaña con un calendario propio (sin el del
+// navegador): «Inicio» y «Fin» como dos casillas; la elegida se fija
+// tocando un día y el rango se pinta entre las dos. Sin fecha = sin límite.
+function CalendarioCampana({ desde, hasta, onCambiar }) {
+  const [campo, setCampo] = useState(null); // "desde" | "hasta" | null
+  const base = (campo === "hasta" ? hasta || desde : desde || hasta) || hoyLima();
+  const [mes, setMes] = useState({ a: Number(base.slice(0, 4)), m: Number(base.slice(5, 7)) - 1 });
+  const [dir, setDir] = useState(0);
+  const hoy = hoyLima();
+
+  const abrir = (c) => {
+    if (campo === c) return setCampo(null);
+    const ref = (c === "hasta" ? hasta || desde : desde || hasta) || hoy;
+    setMes({ a: Number(ref.slice(0, 4)), m: Number(ref.slice(5, 7)) - 1 });
+    setDir(0);
+    setCampo(c);
+  };
+  const mover = (n) => {
+    setDir(n);
+    setMes(({ a, m }) => {
+      const t = m + n;
+      return { a: a + Math.floor(t / 12), m: ((t % 12) + 12) % 12 };
+    });
+  };
+  const elegir = (iso) => {
+    if (campo === "desde") {
+      onCambiar({ desde: iso, hasta: hasta && hasta < iso ? null : hasta });
+      setCampo("hasta");
+    } else {
+      onCambiar({ desde: desde && desde > iso ? iso : desde, hasta: desde && desde > iso ? desde : iso });
+      setCampo(null);
+    }
+  };
+
+  const primero = new Date(Date.UTC(mes.a, mes.m, 1)).getUTCDay(); // 0 = domingo
+  const vacios = (primero + 6) % 7;
+  const total = new Date(Date.UTC(mes.a, mes.m + 1, 0)).getUTCDate();
+  const celdas = [...Array(vacios).fill(null), ...Array.from({ length: total }, (_, i) => isoDe(mes.a, mes.m, i + 1))];
+
+  const casilla = (c, valor, vacio) => (
+    <button type="button" className={`tz-bono-fecha ${campo === c ? "is-abierta" : ""} ${valor ? "" : "is-vacia"}`} onClick={() => abrir(c)}>
+      <CalendarDays size={15} />
+      <span>
+        <small>{c === "desde" ? "Inicio" : "Fin"}</small>
+        {valor ? fechaLarga(valor) : vacio}
+      </span>
+      {valor && (
+        <i
+          role="button"
+          tabIndex={0}
+          aria-label={`Quitar la fecha de ${c === "desde" ? "inicio" : "fin"}`}
+          className="tz-bono-fecha-quitar"
+          onClick={(e) => {
+            e.stopPropagation();
+            onCambiar(c === "desde" ? { desde: null, hasta } : { desde, hasta: null });
+          }}
+        >
+          <X size={13} />
+        </i>
+      )}
+    </button>
+  );
+
+  return (
+    <div className="tz-bono-campana">
+      <div className="tz-bono-fechas">
+        {casilla("desde", desde, "Desde ya")}
+        {casilla("hasta", hasta, "Sin fin")}
+      </div>
+      {campo && (
+        <div className="tz-bono-cal" key={campo}>
+          <div className="tz-bono-cal-cabeza">
+            <button type="button" className="tz-bono-mini" onClick={() => mover(-1)} aria-label="Mes anterior">
+              <ChevronLeft size={15} />
+            </button>
+            <strong key={`${mes.a}-${mes.m}`} className={dir < 0 ? "is-izq" : dir > 0 ? "is-der" : ""}>
+              {MESES[mes.m]} {mes.a}
+            </strong>
+            <button type="button" className="tz-bono-mini" onClick={() => mover(1)} aria-label="Mes siguiente">
+              <ChevronRight size={15} />
+            </button>
+          </div>
+          <p className="tz-bono-cal-ayuda">{campo === "desde" ? "Toca el día en que empieza la campaña." : "Toca el último día de la campaña."}</p>
+          <div className="tz-bono-cal-grid" key={`g-${mes.a}-${mes.m}`}>
+            {DIAS_SEMANA.map((d, i) => (
+              <span key={`s${i}`} className="tz-bono-cal-sem">
+                {d}
+              </span>
+            ))}
+            {celdas.map((iso, i) =>
+              iso ? (
+                <button
+                  key={iso}
+                  type="button"
+                  className={[
+                    "tz-bono-cal-dia",
+                    iso === hoy ? "is-hoy" : "",
+                    iso === desde || iso === hasta ? "is-borde" : "",
+                    desde && hasta && iso > desde && iso < hasta ? "is-rango" : "",
+                  ].join(" ")}
+                  style={{ animationDelay: `${(i % 7) * 18 + Math.floor(i / 7) * 22}ms` }}
+                  onClick={() => elegir(iso)}
+                >
+                  {Number(iso.slice(8, 10))}
+                </button>
+              ) : (
+                <span key={`v${i}`} />
+              )
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const bonoVigente = (bonos, rol, hoy = hoyLima()) =>
   bonos
@@ -41,8 +149,7 @@ function BonoForm({ bono, roles, campoPlan, onGuardar, onCancelar }) {
   const [plan, setPlan] = useState(bono?.[campoPlan] ?? "");
   const [dias, setDias] = useState(bono ? String(bono.dias) : "30");
   const [meta, setMeta] = useState(bono?.meta_gemas ? String(bono.meta_gemas) : "");
-  const [desde, setDesde] = useState(aTexto(bono?.desde));
-  const [hasta, setHasta] = useState(aTexto(bono?.hasta));
+  const [campana, setCampana] = useState({ desde: bono?.desde ?? null, hasta: bono?.hasta ?? null });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const planes = roles.find((r) => r.key === rol)?.planes ?? [];
@@ -51,13 +158,11 @@ function BonoForm({ bono, roles, campoPlan, onGuardar, onCancelar }) {
     const n = nombre.trim();
     const d = Number(dias);
     const m = meta.trim() ? Number(meta) : null;
-    const de = desde.trim() ? aIso(desde) : null;
-    const ha = hasta.trim() ? aIso(hasta) : null;
+    const de = campana.desde;
+    const ha = campana.hasta;
     if (!n) return setError("Ponle un nombre al bono.");
     if (!Number.isInteger(d) || d < 1 || d > 365) return setError("Los días van de 1 a 365.");
     if (m !== null && (!Number.isInteger(m) || m < 1)) return setError("La meta de gemas es un número entero (o déjala vacía).");
-    if (desde.trim() && !de) return setError("La fecha «desde» va como dd/mm/aaaa.");
-    if (hasta.trim() && !ha) return setError("La fecha «hasta» va como dd/mm/aaaa.");
     if (de && ha && ha < de) return setError("La campaña termina antes de empezar.");
     setSaving(true);
     setError("");
@@ -118,14 +223,10 @@ function BonoForm({ bono, roles, campoPlan, onGuardar, onCancelar }) {
           <span>Meta de gemas (mes gratis)</span>
           <input type="text" inputMode="numeric" className="tz-text-input" placeholder="Sin meta" value={meta} onChange={(e) => setMeta(e.target.value.replace(/\D/g, "").slice(0, 6))} />
         </label>
-        <label className="tz-bono-campo">
-          <span>Campaña desde</span>
-          <input type="text" inputMode="numeric" className="tz-text-input" placeholder="dd/mm/aaaa" value={desde} onChange={(e) => setDesde(conBarras(e.target.value))} />
-        </label>
-        <label className="tz-bono-campo">
-          <span>Hasta</span>
-          <input type="text" inputMode="numeric" className="tz-text-input" placeholder="Sin fin" value={hasta} onChange={(e) => setHasta(conBarras(e.target.value))} />
-        </label>
+      </div>
+      <div className="tz-bono-campo">
+        <span>Campaña</span>
+        <CalendarioCampana desde={campana.desde} hasta={campana.hasta} onCambiar={setCampana} />
       </div>
       <p className="tz-bono-nota">
         Con meta de gemas: si la cuenta la junta antes de su primera compra, canjea el mes siguiente gratis (una vez).

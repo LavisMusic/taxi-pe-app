@@ -231,7 +231,8 @@ ${
 - Si nombras 2 o más cosas, ponlas en LISTA: una por línea, empezando con "• " (con \\n entre líneas). Nunca de corrido.
 ${
   mejorar
-    ? `- Si la pregunta necesita más detalle del que permite su nivel, o le quedan tokens para 2 consultas o menos, responde lo esencial y, con naturalidad, invítalo a ${mejorar} para tener más consultas y respuestas más completas. En ese caso pon "invitar_mejora": true.`
+    ? `- Si la pregunta necesita más detalle del que permite su nivel, o le quedan tokens para 2 consultas o menos, responde lo esencial y, con naturalidad, invítalo a ${mejorar} para tener más consultas y respuestas más completas. En ese caso pon "invitar_mejora": true.
+- Si te pide algo que NO puedes hacer (una acción que no tienes, datos o una sección que su plan no incluye, o algo que tus herramientas no cubren), dile con claridad y en pocas palabras que con su plan actual no puedes, dile qué sí puedes hacer y anímalo a ${mejorar} para que Don Peje pueda ayudarle con más cosas. También ahí pon "invitar_mejora": true.`
     : ""
 }
 
