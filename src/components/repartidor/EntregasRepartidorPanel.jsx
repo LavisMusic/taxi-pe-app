@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
-import { divIconLuz } from "../RutaNeon";
+import { divIconLuz, marcadorGoogle } from "../RutaNeon";
+import MapaGoogle from "../MapaGoogle";
+import { decodificarPolilinea, pedirRutas, textoDistancia, textoMinutos, useGoogleMapas } from "../../lib/googleMapas";
 import "leaflet/dist/leaflet.css";
 import { PackageCheck, Bike, MapPin, Store, Check, X, Loader2, Map as MapIcon, AlertTriangle, ChevronDown } from "lucide-react";
 import { useEntregasRepartidor, MAX_REPARTOS } from "../../hooks/useEntregasRepartidor";
@@ -28,36 +30,32 @@ import { formatSoles } from "../../utils/format";
 const TIMEOUT_OFERTA_MS = 60000;
 
 // Con su luz y sin círculo, como en el mapa de Google (RutaNeon.jsx).
-const ICONO_DESTINO = divIconLuz(
-  {
-    className: "tz-radar-marker-wrap",
-    html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
-    iconSize: [28, 28],
-    iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
-  },
-  "#2be8ff",
-  false
-);
+const SPEC_DESTINO = {
+  className: "tz-radar-marker-wrap",
+  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+  iconSize: [28, 28],
+  iconAnchor: [14, 14], // al centro: la línea de la ruta empieza/termina en el medio
+};
+const ICONO_DESTINO = divIconLuz(SPEC_DESTINO, "#2be8ff", false);
 // Él mismo en el mapa: el ícono de la categoría de su vehículo y la luz de
 // su nivel (rpc_conductor_marcador), igual que en el mapa de la entrega.
 // Sin ícono configurado: 🚖.
 // iconoUrl "cargando": todavía no llegó (no se muestra el 🚖 un momento).
-function iconoYo(iconoUrl, color) {
+function specYo(iconoUrl, color) {
   const vehiculo = iconoUrl && iconoUrl !== "cargando"
     ? `<img class="tz-radar-marker-mini-img" src="${iconoUrl}" alt="" style="--tz-marker-color:${color}" />`
     : iconoUrl === "cargando"
       ? `<span class="tz-radar-marker" style="--tz-marker-color:${color};visibility:hidden"></span>`
       : `<span class="tz-radar-marker" style="--tz-marker-color:${color}">🚖</span>`;
-  return divIconLuz(
-    {
-      className: "tz-radar-marker-wrap",
-      html: `<div class="tz-entrega-marker-group">${vehiculo}</div>`,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
-    },
-    color,
-    false
-  );
+  return {
+    className: "tz-radar-marker-wrap",
+    html: `<div class="tz-entrega-marker-group">${vehiculo}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  };
+}
+function iconoYo(iconoUrl, color) {
+  return divIconLuz(specYo(iconoUrl, color), color, false);
 }
 
 // Vista previa del trayecto — modal tradicional (botón "Ver ruta" junto
@@ -89,12 +87,78 @@ function RutaPreviewModal({ origen, destino, miPos, tienda = null, conductorId =
     [tienda?.nombre, tienda?.logo]
   );
   const centro = miPos || destino || origen || { lat: -12.0464, lng: -77.0428 };
+
+  // Google Maps: la ruta por las calles — tú → la tienda (línea neón) y la
+  // tienda → el cliente (punteada), como en el mapa de la entrega.
+  const google = useGoogleMapas();
+  const usarGoogle = google === "ok";
+  const [tramos, setTramos] = useState(null); // { yoTienda, tiendaCliente } con puntos y metros
+  const conYo = !!miPos;
+  const [falloRuta, setFalloRuta] = useState(false);
+  useEffect(() => {
+    if (!usarGoogle || !origen || !destino) return undefined;
+    let vivo = true;
+    pedirRutas(
+      supabase,
+      miPos ? { origen: miPos, destino, paradas: [origen], trafico: true } : { origen, destino, trafico: true }
+    ).then((rutas) => {
+      if (!vivo) return;
+      setFalloRuta(!rutas?.[0]);
+      if (!rutas?.[0]) return;
+      const r = rutas[0];
+      const t = Array.isArray(r.tramos) && r.tramos.length >= 2 ? r.tramos : null;
+      const armar = (x) => (x ? { puntos: decodificarPolilinea(x.polilinea), metros: x.distancia_m, seg: x.duracion_s } : null);
+      setTramos(
+        t
+          ? { yoTienda: armar(t[0]), tiendaCliente: armar(t[1]) }
+          : { yoTienda: null, tiendaCliente: armar(r) }
+      );
+    });
+    return () => {
+      vivo = false;
+    };
+    // Se pide de nuevo solo cuando llega tu posición (una vez).
+  }, [usarGoogle, origen?.lat, origen?.lng, destino?.lat, destino?.lng, conYo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colorYo = MAPA_NIVEL_COLOR[marcador.nivel] || MAPA_NIVEL_COLOR.economico;
+  const marcadoresGoogle = usarGoogle
+    ? [
+        origen && marcadorGoogle("tienda", origen, iconoTienda({ nombre: tienda?.nombre, logo: tienda?.logo, tam: 34 }), "#2be8ff", true, 1),
+        destino && marcadorGoogle("destino", destino, SPEC_DESTINO, "#2be8ff", true, 1),
+        miPos && marcadorGoogle("yo", miPos, specYo(marcador.iconoUrl, colorYo), colorYo, true, 3),
+      ].filter(Boolean)
+    : [];
+  const lineaPrincipal = tramos ? tramos.yoTienda?.puntos || tramos.tiendaCliente?.puntos : null;
+  const lineaPrevia = tramos?.yoTienda ? tramos.tiendaCliente?.puntos : null;
+
   return createPortal(
     <div className="tz-ruta-preview-backdrop">
       <div className="tz-ruta-preview-card" onClick={(e) => e.stopPropagation()}>
         <button className="tz-modal-close" onClick={onClose} aria-label="Cerrar">
           <X size={18} />
         </button>
+        {usarGoogle ? (
+          <div className="tz-ruta-preview-map tz-ruta-preview-gm">
+            <MapaGoogle
+              className="tz-ruta-preview-gm-mapa"
+              centro={centro}
+              zoom={14}
+              marcadores={marcadoresGoogle}
+              ruta={lineaPrincipal}
+              previa={lineaPrevia}
+              color="#2be8ff"
+              encuadre={puntos}
+              modoEncuadre="nuevos"
+            />
+            {!tramos && falloRuta && (
+              <div className="tz-gm-eta tz-gm-trazando">No se pudo trazar la ruta: mira los puntos en el mapa.</div>
+            )}
+            {!tramos && !falloRuta && origen && destino && (
+              <div className="tz-gm-eta tz-gm-trazando">
+                <Loader2 size={12} className="tz-spin" /> Trazando la ruta…
+              </div>
+            )}
+          </div>
+        ) : (
         <MapContainer
           center={[centro.lat, centro.lng]}
           zoom={14}
@@ -108,6 +172,23 @@ function RutaPreviewModal({ origen, destino, miPos, tienda = null, conductorId =
           {destino && <Marker position={[destino.lat, destino.lng]} icon={ICONO_DESTINO} />}
           {miPos && <Marker position={[miPos.lat, miPos.lng]} icon={iconoMio} />}
         </MapContainer>
+        )}
+        {tramos && (
+          <div className="tz-ruta-preview-tramos">
+            {tramos.yoTienda && (
+              <span>
+                🚖 → 🏪 <b>{textoDistancia(tramos.yoTienda.metros)}</b>
+                {tramos.yoTienda.seg ? ` · ${textoMinutos(tramos.yoTienda.seg)}` : ""}
+              </span>
+            )}
+            {tramos.tiendaCliente && (
+              <span>
+                🏪 → 🚩 <b>{textoDistancia(tramos.tiendaCliente.metros)}</b>
+                {tramos.tiendaCliente.seg ? ` · ${textoMinutos(tramos.tiendaCliente.seg)}` : ""}
+              </span>
+            )}
+          </div>
+        )}
         <div className="tz-ruta-preview-caption">
           <span className={origen ? "" : "tz-ruta-preview-faltante"}>🏪 Sucursal{!origen && " (sin coordenadas)"}</span>
           {" · "}

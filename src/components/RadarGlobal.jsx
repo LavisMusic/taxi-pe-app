@@ -235,6 +235,7 @@ export default function RadarGlobal({
   };
   // Frecuentes: una línea; la flechita despliega hasta 3.
   const [chipsAbiertos, setChipsAbiertos] = useState(false);
+  const CHIPS_ALTO_MAX = 300;
   const chipsRef = useRef(null);
   const [chipsDesbordan, setChipsDesbordan] = useState(false);
   useEffect(() => {
@@ -253,6 +254,17 @@ export default function RadarGlobal({
         c.classList.toggle("is-fuera", abajo && !chipsAbiertos);
       });
       setChipsDesbordan(desborda);
+      // Abierta: se despliega hasta el alto real de todos los chips (antes
+      // un tope fijo cortaba la última línea a la mitad); si son demasiados,
+      // se desplaza con un desvanecido abajo.
+      if (chipsAbiertos) {
+        const alto = el.scrollHeight;
+        el.style.maxHeight = `${Math.min(alto, CHIPS_ALTO_MAX)}px`;
+        el.classList.toggle("is-desplaza", alto > CHIPS_ALTO_MAX + 1);
+      } else {
+        el.style.maxHeight = "";
+        el.classList.remove("is-desplaza");
+      }
     };
     medir();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;

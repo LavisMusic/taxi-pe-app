@@ -287,6 +287,11 @@ function devolverMapa(google, e) {
   // Los oyentes de quien lo usó (clics, centro) no pasan al próximo.
   google.maps.event.clearInstanceListeners(e.mapa);
   e.div.remove();
+  // Raster (iPhone): NO se reutiliza — Google falla al volver a montar un
+  // mapa raster ya usado («Script error», se caía la página: el checkout al
+  // volver a Delivery, el chat tras el radar). Raster no usa memoria de
+  // gráficos, así que no hace falta guardarlo.
+  if (MAPA_RASTER) return;
   if (deposito.length < DEPOSITO_MAX) deposito.push(e);
 }
 

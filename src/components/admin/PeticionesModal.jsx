@@ -274,7 +274,7 @@ function RecolectorPendienteRow({ usuario, onAprobar, onRechazar }) {
                 await onAprobar(usuario.id);
                 setBusy(false);
               }}
-              aria-label="Aprobar recolector"
+              aria-label="Aprobar Punto P"
               title="Aprobar"
             >
               {busy ? <Loader2 size={15} className="tz-spin" /> : <Check size={15} />}
@@ -288,7 +288,7 @@ function RecolectorPendienteRow({ usuario, onAprobar, onRechazar }) {
                 await onRechazar(usuario.id);
                 setBusy(false);
               }}
-              aria-label="Rechazar recolector"
+              aria-label="Rechazar Punto P"
               title="Rechazar"
             >
               <XCircle size={15} />
@@ -321,7 +321,7 @@ function RegistroTab({
     <div className="tz-gasto-tipo-buttons" style={{ marginBottom: 10 }}>
       {[
         { id: "conductores", label: "Conductores", n: totalConductores },
-        { id: "recolectores", label: "Recolectores", n: recolectoresPendientes.length },
+        { id: "recolectores", label: "Puntos P", n: recolectoresPendientes.length },
       ].map((f) => (
         <button
           key={f.id}
@@ -368,7 +368,7 @@ function RegistroTab({
       {recolectores.length > 0 && (
         <>
           <p className="tz-field-label" style={{ marginTop: pendientes.length > 0 ? 14 : 0 }}>
-            Recolectores
+            Puntos P
           </p>
           <ul className="tz-history-rows">
             {recolectores.map((u) => (
@@ -502,7 +502,7 @@ function RecargaRecolectorRow({ peticion, recolector, onAprobar, onRechazar }) {
     <li className="tz-history-row">
       <div className="tz-history-row-detail" style={{ padding: 12 }}>
         <div>
-          <strong style={{ color: "var(--text)" }}>{recolector?.nombre ?? "Recolector eliminado"}</strong>
+          <strong style={{ color: "var(--text)" }}>{recolector?.nombre ?? "Punto P eliminado"}</strong>
           <p style={{ margin: "2px 0", color: "var(--text-dim)", fontSize: 13 }}>
             {recolector?.dni ? `DNI ${recolector.dni}` : ""}
             {recolector?.telefono ? ` · ${formatTelefono(recolector.telefono)}` : ""}
@@ -682,7 +682,7 @@ function RecargasTab({
   const filtros = (
     <div className="tz-gasto-tipo-buttons" style={{ marginBottom: 10 }}>
       {[
-        { id: "recolectores", label: "Recolectores", n: recargasRecolector.length },
+        { id: "recolectores", label: "Puntos P", n: recargasRecolector.length },
         { id: "conductores", label: "Conductores", n: recargasConductor.length },
       ].map((f) => (
         <button
@@ -726,7 +726,7 @@ function RecargasTab({
     <>
       {filtros}
       {recargasRecolector.length === 0 ? (
-        <p className="tz-method-history-empty">No hay solicitudes de recarga de recolectores.</p>
+        <p className="tz-method-history-empty">No hay solicitudes de recarga de Puntos P.</p>
       ) : (
         <ul className="tz-history-rows">
           {recargasRecolector.map((p) => (

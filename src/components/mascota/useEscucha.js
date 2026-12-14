@@ -1,13 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { esIOS } from "../../lib/push";
 
 // Micrófono de Don Peje: abre el micrófono para el aura (AnalyserNode, la
 // misma esfera de luz del chat) y, si el navegador lo tiene, el
 // reconocimiento de voz para entender lo que se dice (texto parcial en vivo
 // y el final). Un silencio lo termina y entrega lo dicho (`alTerminar(texto)`);
 // `cancelar()` (tocar el micrófono de nuevo) lo corta sin enviar nada.
+//
+// iPhone: el reconocimiento arranca en el MISMO toque (Safari no lo deja
+// arrancar después de esperar otra cosa) y sin abrir el micrófono aparte
+// para el aura (con el micrófono tomado, el dictado no oía nada: «te
+// escucho» y no transcribía). El aura gira sola. Sin dictado en el
+// navegador o sin permiso: `error` con lo que hay que hacer.
+const MENSAJE_ERROR = {
+  "sin-dictado":
+    "Este navegador no transcribe la voz. En iPhone usa Safari (sin navegación privada) con Dictado activado (Ajustes › General › Teclado).",
+  "not-allowed": "No hay permiso para el micrófono o el dictado. Actívalo en los ajustes del navegador e intenta de nuevo.",
+  "service-not-allowed":
+    "El dictado está apagado en este teléfono. En iPhone: Ajustes › General › Teclado › Activar Dictado.",
+  "audio-capture": "No se pudo usar el micrófono. Cierra otras apps que lo estén usando e intenta de nuevo.",
+  "no-speech": "No te escuché. Toca el micrófono y habla cerca del teléfono.",
+  network: "El dictado necesita internet. Revisa tu conexión e intenta de nuevo.",
+};
 export function useEscucha(alTerminar) {
   const [escuchando, setEscuchando] = useState(false);
   const [texto, setTexto] = useState("");
+  const [error, setError] = useState("");
+  const errorRef = useRef("");
+  const fallar = (m) => {
+    errorRef.current = m;
+    setError(m);
+  };
   const rec = useRef(null);
   const audio = useRef(null); // { stream, ctx, analyser }
   const final = useRef("");
@@ -58,25 +81,14 @@ export function useEscucha(alTerminar) {
     cancelado.current = false;
     final.current = "";
     setTexto("");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      ctx.createMediaStreamSource(stream).connect(analyser);
-      audio.current = { stream, ctx, analyser };
-    } catch {
-      fin.current?.(null); // sin permiso de micrófono
-      return;
-    }
-    if (cancelado.current) {
-      // Se canceló mientras se pedía el permiso.
-      cerrarAudio();
-      return;
-    }
-    setEscuchando(true);
+    fallar("");
     const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Reconocer) return; // sin reconocimiento: solo aura, se detiene a mano
+    if (!Reconocer) {
+      fallar(MENSAJE_ERROR["sin-dictado"]);
+      fin.current?.(null, MENSAJE_ERROR["sin-dictado"]);
+      return;
+    }
+    // Primero el dictado, en el mismo toque.
     const r = new Reconocer();
     r.lang = "es-PE";
     r.interimResults = true;
@@ -90,18 +102,42 @@ export function useEscucha(alTerminar) {
       }
       setTexto((final.current + " " + parcial).trim());
     };
-    r.onerror = () => {};
+    r.onerror = (e) => {
+      const codigo = e?.error || "";
+      if (codigo === "aborted") return;
+      fallar(MENSAJE_ERROR[codigo] || "No se pudo transcribir. Intenta de nuevo.");
+    };
     r.onend = () => {
       if (rec.current === r) rec.current = null;
       cerrarAudio();
       setEscuchando(false);
-      if (!cancelado.current) fin.current?.(final.current.trim());
+      if (!cancelado.current) fin.current?.(final.current.trim(), errorRef.current);
     };
     rec.current = r;
     try {
       r.start();
     } catch {
       rec.current = null;
+      fallar(MENSAJE_ERROR["sin-dictado"]);
+      fin.current?.(null, MENSAJE_ERROR["sin-dictado"]);
+      return;
+    }
+    setEscuchando(true);
+    // El aura con la voz real (no en iPhone: le quitaría el micrófono al dictado).
+    if (esIOS()) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelado.current || !rec.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      audio.current = { stream, ctx, analyser };
+    } catch {
+      /* sin el aura con la voz: el dictado sigue igual */
     }
   }, [escuchando]);
 
@@ -117,7 +153,7 @@ export function useEscucha(alTerminar) {
     []
   );
 
-  return { escuchando, texto, analizador, iniciar, detener, cancelar };
+  return { escuchando, texto, error, analizador, iniciar, detener, cancelar };
 }
 
 // Órdenes simples (sin IA todavía): qué quiso decir.

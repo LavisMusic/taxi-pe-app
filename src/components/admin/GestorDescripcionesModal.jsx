@@ -166,7 +166,7 @@ export default function GestorDescripcionesModal({ descripciones, loading, error
             <MessageSquareText size={17} /> Gestor de Descripciones
           </h2>
           <p className="tz-stock-editor-sub">
-            Mensajes que se escriben solos debajo del logo, después de "Tu taxi, al toque" (pasajeros) o del nombre (conductores y recolectores). Primero salen las de "Todos". Máximo{" "}
+            Mensajes que se escriben solos debajo del logo, después de "Tu taxi, al toque" (pasajeros) o del nombre (conductores y Puntos P). Primero salen las de "Todos". Máximo{" "}
             {DESCRIPCION_MAX} caracteres.
           </p>
 

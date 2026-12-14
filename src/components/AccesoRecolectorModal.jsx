@@ -23,7 +23,7 @@ export default function AccesoRecolectorModal({ onClose, pagina = false }) {
         )}
         <div className="tz-payment-modal">
           <h2>
-            <Users size={17} /> Recolectores
+            <Users size={17} /> Puntos P
           </h2>
 
           <div className="tz-gasto-tipo-buttons" style={{ marginBottom: 14 }}>

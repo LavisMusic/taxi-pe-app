@@ -99,7 +99,7 @@ function SeccionGracia() {
     },
     {
       campo: "dias_gracia_recolector",
-      titulo: "Días de gracia del recolector",
+      titulo: "Días de gracia del Punto P",
       nota: (v) => (v > 0 ? `Sigue vendiendo ${v} día${v === 1 ? "" : "s"} después de vencer.` : "Sin gracia: al vencer deja de vender."),
       max: 30,
     },

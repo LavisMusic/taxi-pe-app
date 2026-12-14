@@ -703,7 +703,7 @@ export default function ConductorPage() {
         ) : !conductor ? (
           <div className="tz-empty">
             <p>
-              Tu cuenta todavía no está vinculada a un perfil de conductor. Pídele a un recolector
+              Tu cuenta todavía no está vinculada a un perfil de conductor. Pídele a un Punto P
               que verifique tu número de teléfono, o contacta al administrador.
             </p>
           </div>

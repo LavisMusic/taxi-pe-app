@@ -97,7 +97,7 @@ function PaqueteForm({ initial, onGuardar, onCancelar, saving, conCupo = false }
       <input
         type="text"
         className="tz-text-input"
-        placeholder={conCupo ? "Ej. Recolector 20 conductores" : "Ej. Membresía Básica"}
+        placeholder={conCupo ? "Ej. Punto P 20 conductores" : "Ej. Membresía Básica"}
         value={nombre}
         onChange={(e) => setNombre(e.target.value)}
       />

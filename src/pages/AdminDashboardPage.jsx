@@ -834,7 +834,7 @@ export default function AdminDashboardPage() {
             },
             {
               key: "recolectores",
-              label: "Recolectores",
+              label: "Puntos P",
               conCupo: true,
               paquetes: paquetesRecolectores,
               loading: paquetesRecolectoresLoading,
@@ -909,14 +909,14 @@ export default function AdminDashboardPage() {
                 setVentaPanel(
                   ventaParaPanel(
                     {
-                      detalle: peticion.paquete_nombre || "Membresía de recolector",
+                      detalle: peticion.paquete_nombre || "Membresía de Punto P",
                       monto: peticion.monto,
                       metodo_pago: peticion.metodo_pago,
                       tipo_item: TIPO_MEMBRESIA_BOLETA,
                       created_at: new Date().toISOString(),
                     },
                     {
-                      nombre: [recolector?.nombre, recolector?.apellido].filter(Boolean).join(" ") || "Recolector",
+                      nombre: [recolector?.nombre, recolector?.apellido].filter(Boolean).join(" ") || "Punto P",
                       telefono: recolector?.telefono,
                       vencimiento_suscripcion: res.vence,
                     },

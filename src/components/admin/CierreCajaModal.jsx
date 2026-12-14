@@ -111,7 +111,7 @@ export default function CierreCajaModal({
       ...METODOS_PAGO.map((m) => [`${m.label} (S/)`, Number(totalPorMetodo(m.key).toFixed(2))]),
     ];
     const ventas = [
-      ["Código", "Fecha", "Hora", "Destinatario", "Tipo", "Detalle", "Método", "Monto (S/)", "Recolector"],
+      ["Código", "Fecha", "Hora", "Destinatario", "Tipo", "Detalle", "Método", "Monto (S/)", "Punto P"],
       ...[...ventasHoy]
         .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))
         .map((v) => [

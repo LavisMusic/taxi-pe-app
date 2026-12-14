@@ -5,7 +5,7 @@ import { formatSoles } from "../../utils/format";
 const TABS = [
   { key: "pasajeros", label: "Top Pasajeros" },
   { key: "conductores", label: "Top Conductores" },
-  { key: "recolectores", label: "Top Recolectores" },
+  { key: "recolectores", label: "Top Puntos P" },
 ];
 
 // Reemplaza al modal "Top Clientes" viejo: mismo tz-modal/tz-modal-wide

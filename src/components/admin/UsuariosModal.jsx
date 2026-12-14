@@ -12,7 +12,7 @@ import GestionImagenModal from "./GestionImagenModal";
 const TABS = [
   { rol: "conductor", label: "Conductores", singular: "Conductor" },
   { rol: "pasajero", label: "Pasajeros", singular: "Pasajero" },
-  { rol: "recolector", label: "Recolectores", singular: "Recolector" },
+  { rol: "recolector", label: "Puntos P", singular: "Punto P" },
 ];
 
 // Fila de un usuario con edición inline (lápiz → inputs → guardar),

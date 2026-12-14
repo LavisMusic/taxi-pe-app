@@ -368,7 +368,7 @@ export default function RecolectorPage() {
       {mostrarBienvenida && (
         <AnimacionNeonBienvenida
           eyebrow="✦ Bienvenido a TaxiPE ✦"
-          titulo={usuario?.nombre || "Recolector"}
+          titulo={usuario?.nombre || "Punto P"}
           descripcion="Que tengas una excelente jornada — ¡vamos con todo! 💪"
           onTerminar={marcarBienvenidaVista}
         />
@@ -387,7 +387,7 @@ export default function RecolectorPage() {
             <img src={logo} alt="TaxiP" className="tz-logo" />
             <div className="tz-subtitle-slot">
               <TextoMaquina
-                mensajes={[usuario?.nombre ? `Recolector · ${usuario.nombre}` : "Recolector", ...descripcionesRecolector]}
+                mensajes={[usuario?.nombre ? `Punto P · ${usuario.nombre}` : "Punto P", ...descripcionesRecolector]}
                 className="tz-subtitle-usuario"
               />
             </div>
@@ -530,7 +530,7 @@ export default function RecolectorPage() {
               preseleccion={preseleccionDP}
               onVentaRegistrada={({ venta, destinatario, montoRecibido }) =>
                 setVentaPanel(
-                  ventaParaPanel(venta, destinatario, { cajero: usuario?.nombre || "Recolector", montoRecibido })
+                  ventaParaPanel(venta, destinatario, { cajero: usuario?.nombre || "Punto P", montoRecibido })
                 )
               }
             />
@@ -639,7 +639,7 @@ export default function RecolectorPage() {
           cierres={cierres}
           crearCierre={crearCierre}
           esAdmin={false}
-          cajeroNombre={usuario?.nombre || "Recolector"}
+          cajeroNombre={usuario?.nombre || "Punto P"}
           onClose={() => {
             if (turnoVencido) descartarAvisoTurno();
             setCierreOpen(false);

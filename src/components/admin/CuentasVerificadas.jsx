@@ -8,7 +8,7 @@ import MedidorCuentas from "../MedidorCuentas";
 const ROLES = [
   { rol: "pasajero", titulo: "Pasajeros" },
   { rol: "conductor", titulo: "Conductores" },
-  { rol: "recolector", titulo: "Recolectores" },
+  { rol: "recolector", titulo: "Puntos P" },
 ];
 
 export default function CuentasVerificadas() {

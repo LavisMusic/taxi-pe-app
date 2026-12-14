@@ -325,7 +325,7 @@ export default function MiDashboardPage({ rol = "conductor" }) {
           <section className="tz-dc tz-dn">
             <div className="tz-dc-cabecera">
               <h2 className="tz-cuentas-verificadas-titulo">
-                <BarChart3 size={17} /> {plan.paquete || (rol === "conductor" ? "Conductor" : "Recolector")}
+                <BarChart3 size={17} /> {plan.paquete || (rol === "conductor" ? "Conductor" : "Punto P")}
               </h2>
               <div className="tz-dc-periodos" role="tablist">
                 {PERIODOS.map((p) => (

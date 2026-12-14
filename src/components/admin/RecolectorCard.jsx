@@ -108,7 +108,7 @@ export default function RecolectorCard({ recolector, onUpdate, onRecargar }) {
                       type="button"
                       className="tz-vis-edit-btn"
                       onClick={startEdit}
-                      aria-label="Editar recolector"
+                      aria-label="Editar Punto P"
                       title="Editar datos"
                     >
                       <Pencil size={14} />
@@ -119,7 +119,7 @@ export default function RecolectorCard({ recolector, onUpdate, onRecargar }) {
                         className="tz-vis-edit-btn"
                         onClick={() => onRecargar(recolector)}
                         aria-label="Recarga rápida"
-                        title="Recarga rápida para este recolector"
+                        title="Recarga rápida para este Punto P"
                       >
                         <Zap size={14} />
                       </button>

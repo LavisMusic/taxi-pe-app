@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import { X, Plus, Send, Mic, ImagePlus, Camera, ChevronLeft, Volume2, VolumeX, Trash2, Sparkles, Rocket, ShieldCheck, Lock } from "lucide-react";
 import PuntosEscribiendo from "../PuntosEscribiendo";
 import CamaraFoto from "../chat/CamaraFoto";
+import AuraVoz from "../chat/AuraVoz";
+import { useEscucha } from "./useEscucha";
 
 // Chat con Don Peje (mismo archivo en Caja Tonazo y Taxi-PE).
 //   * Al abrirse, Don Peje "salta" adentro: él mismo (no otro modelo 3D)
@@ -97,9 +99,22 @@ export default function ChatDonPeje({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Dictado del chat: lo dicho queda escrito en la caja para revisarlo y
+  // enviarlo (no se manda solo), con el aura de los otros chats.
+  const viaVoz = useRef(false);
+  const dictado = useEscucha((dicho, motivo) => {
+    if (dicho) {
+      viaVoz.current = true;
+      setTexto((t) => (t.trim() ? `${t.trim()} ${dicho}` : dicho));
+      setTimeout(() => inputRef.current?.focus(), 60);
+    } else if (motivo) setError(motivo);
+  });
+  const inputRef = useRef(null);
+
   const cerrar = () => {
     if (saliendo) return;
     escucha?.escuchando && escucha.cancelar();
+    dictado.escuchando && dictado.cancelar();
     setSaliendo(true);
     setTimeout(onCerrar, 280);
   };
@@ -169,11 +184,19 @@ export default function ChatDonPeje({
   const enviar = () => {
     const t = texto.trim();
     if (!t && !foto) return;
-    onEnviar({ texto: t, imagen: foto });
+    onEnviar({ texto: t, imagen: foto, ...(viaVoz.current ? { via: "voz" } : {}) });
+    viaVoz.current = false;
     setTexto("");
     setFoto(null);
   };
-  const escuchando = !!escucha?.escuchando;
+  const escuchando = dictado.escuchando;
+  const alternarDictado = () => {
+    setError("");
+    if (escucha?.escuchando) escucha.cancelar();
+    // Tocar de nuevo termina y deja lo dicho en la caja.
+    if (dictado.escuchando) dictado.detener();
+    else dictado.iniciar();
+  };
   const activo = texto.trim().length > 0 || !!foto;
 
   // ---- Detalles (consumo de la IA).
@@ -250,8 +273,9 @@ export default function ChatDonPeje({
                     <div className="tz-entrada-campo">
                       <input
                         className="tz-text-input tz-entrada-input"
+                        ref={inputRef}
                         placeholder={escuchando ? "Te escucho…" : "Escríbele a Don Peje…"}
-                        value={escuchando ? escucha.texto : texto}
+                        value={escuchando ? [texto.trim(), dictado.texto].filter(Boolean).join(" ") : texto}
                         readOnly={escuchando}
                         onChange={(e) => setTexto(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && enviar()}
@@ -304,9 +328,9 @@ export default function ChatDonPeje({
                         key="mic"
                         type="button"
                         className={`tz-entrada-accion is-mic ${escuchando ? "is-grabando" : ""}`}
-                        onClick={() => (escuchando ? escucha.cancelar() : escucha?.iniciar())}
-                        aria-label={escuchando ? "Dejar de escuchar" : "Háblale"}
-                        title={escuchando ? "Dejar de escuchar" : "Háblale"}
+                        onClick={alternarDictado}
+                        aria-label={escuchando ? "Terminar de dictar" : "Dictar un mensaje"}
+                        title={escuchando ? "Terminar de dictar" : "Dictar"}
                       >
                         <Mic size={19} />
                       </button>
@@ -451,6 +475,18 @@ export default function ChatDonPeje({
             setError("No se pudo abrir la cámara. Revisa que la app tenga permiso para usarla.");
           }}
         />
+      )}
+      {escuchando && (
+        <div className="tz-root">
+          <div className="tz-grabacion tz-dp-dictado" aria-live="polite">
+            <AuraVoz analizador={dictado.analizador}>
+              <Mic size={24} />
+            </AuraVoz>
+            <p className="tz-grabacion-ayuda">
+              {dictado.texto ? "Toca el micrófono al terminar" : "Te escucho…"}
+            </p>
+          </div>
+        </div>
       )}
     </>,
     document.body

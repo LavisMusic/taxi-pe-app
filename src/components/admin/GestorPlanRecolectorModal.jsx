@@ -224,7 +224,7 @@ function RecargaRapida({ recolector, paquetes, crearPeticion, onHecho }) {
         items={itemsDeMembresias(activos, (p) => `${p.dias_membresia || 0} días · ${p.cupo_conductores || 0} conductores`)}
         seleccionado={paqueteId}
         onElegir={(id) => setPaqueteId(String(id))}
-        vacio={<p className="tz-stock-editor-sub">No hay membresías de recolector.</p>}
+        vacio={<p className="tz-stock-editor-sub">No hay membresías de Punto P.</p>}
       />
       {noPuede && <p className="tz-error">Su membresía sigue vigente y con cupo: podrá comprar otra cuando se le acabe el cupo o venza.</p>}
       {paquete && !noPuede && (

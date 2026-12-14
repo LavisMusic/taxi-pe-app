@@ -703,10 +703,10 @@ export default function HomePage() {
                 <button
                   className="tz-header-btn"
                   onClick={() => setAccesoRecolectorOpen(true)}
-                  aria-label="Acceso de recolector"
+                  aria-label="Acceso de Punto P"
                 >
                   <Users size={19} />
-                  <span className="tz-header-btn-label">Recolectores</span>
+                  <span className="tz-header-btn-label">Puntos P</span>
                 </button>
               </>
             )}

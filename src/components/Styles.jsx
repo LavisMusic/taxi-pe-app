@@ -3323,6 +3323,12 @@ export default function Styles() {
       .tz-renovar-copiar-etiqueta { grid-area: etiqueta; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
       .tz-renovar-copiar-valor { grid-area: valor; font-size: 16px; font-weight: 700; letter-spacing: 0.03em; word-break: break-all; }
       .tz-renovar-copiar-accion { grid-area: accion; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--cyan); }
+      /* «Ver ruta» con Google: el mapa llena el lugar del de Leaflet. */
+      .tz-ruta-preview-gm { position: relative; overflow: hidden; }
+      .tz-ruta-preview-gm .tz-ruta-preview-gm-mapa { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .tz-ruta-preview-tramos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 8px 10px 0; font-size: 12.5px;
+        color: var(--text-dim); animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-ruta-preview-tramos b { color: #39ffb0; }
       /* ---- Mis cobros (SeccionYape.jsx) y método al pedir el viaje ---- */
       .tz-cobro-campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
       .tz-cobro-campo > span { font-size: 12px; font-weight: 700; color: var(--text-dim); }
@@ -3748,7 +3754,9 @@ export default function Styles() {
       .tz-radar-chips-caja.is-abierta .tz-radar-chip { height: auto; min-height: 32px; border-radius: 16px; }
       .tz-radar-chips-caja.is-abierta .tz-radar-chip-main { white-space: normal; text-align: left; line-height: 1.15; padding: 6px 11px; }
       .tz-radar-chips-caja.is-abierta .tz-radar-chip-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      .tz-radar-chips-caja.is-abierta .tz-radar-chips { max-height: 156px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips.is-desplaza {
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
       .tz-radar-chips-flecha {
         position: absolute; top: 10px; right: 0; z-index: 2; width: 32px; height: 32px; padding: 0;
         display: grid; place-items: center; border-radius: 50%; cursor: pointer;
@@ -8421,6 +8429,23 @@ export default function Styles() {
       .tz-adjunto-visor-acciones { animation: tz-entrada-menu-in 0.5s cubic-bezier(.34,1.56,.64,1) 0.12s both; }
       .tz-adjunto-visor-acciones .tz-entrada-menu-btn:disabled { cursor: default; opacity: 0.8; }
       .tz-adjunto-visor-nota { margin: 0; font-size: 12px; color: rgba(255,255,255,0.65); text-align: center; }
+      /* Chat de Don Peje (ChatDonPeje.jsx, igual que en Caja): usa las burbujas
+         del chat de delivery de Caja, que en Taxi no existían — el chat salía
+         sin burbujas ni marco. Aquí, solo dentro de ese chat. */
+      .tz-dp-chat { --cyan-rgb: 43, 232, 255; --pink-rgb: 255, 47, 158; --fg-rgb: 255, 255, 255; --shadow-rgb: 0, 0, 0; }
+      .tz-dp-chat .tz-dlv-chat-scroll { margin-top: 8px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column;
+        gap: 8px; padding: 12px; border: 1px solid rgba(var(--fg-rgb),0.1); border-radius: 12px 12px 0 0; background: rgba(var(--shadow-rgb),0.18); }
+      .tz-dp-chat .tz-dlv-chat-empty { text-align: center; color: var(--text-dim); font-size: 13px; margin: auto; }
+      .tz-dp-chat .tz-dlv-bubble { align-self: flex-start; max-width: 80%; min-width: 0; background: rgba(var(--fg-rgb),0.05);
+        border: 1px solid rgba(var(--fg-rgb),0.12); border-radius: 12px 12px 12px 4px; padding: 8px 12px; }
+      .tz-dp-chat .tz-dlv-bubble p { margin: 0; color: var(--text); font-size: 14px; line-height: 1.4; white-space: pre-wrap;
+        overflow-wrap: anywhere; word-break: break-word; }
+      .tz-dp-chat .tz-dlv-bubble-mine { align-self: flex-end; text-align: right; background: rgba(var(--pink-rgb),0.12);
+        border-color: rgba(var(--pink-rgb),0.45); border-radius: 12px 12px 4px 12px; box-shadow: 0 0 14px rgba(var(--pink-rgb),0.18); }
+      .tz-dp-chat .tz-dlv-bubble-time { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 3px; font-size: 10.5px; color: var(--text-dim); }
+      .tz-mensajes-modal .tz-chatfijo-abierto .tz-dlv-chat-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+      .tz-dp-chat .tz-dlv-chat-input { display: flex; align-items: center; gap: 8px; padding: 8px;
+        border: 1px solid rgba(var(--fg-rgb),0.1); border-top: 0; border-radius: 0 0 12px 12px; }
       /* ---------- DON PEJE (mascota y guía de bienvenida) ---------- */
       /* Taxi no define estos colores en "r,g,b" (Caja sí): sin ellos el fondo
          del globo quedaba inválido y no se veía el cuadro. Solo para Don Peje. */

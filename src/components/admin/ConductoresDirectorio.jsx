@@ -427,7 +427,7 @@ export default function ConductoresDirectorio({
           className={`tz-tab ${esTabRecolectores ? "tz-tab-active" : ""}`}
           onClick={() => setActiveTab(TAB_RECOLECTORES)}
         >
-          Recolectores
+          Puntos P
         </button>
       </nav>
 
@@ -435,7 +435,7 @@ export default function ConductoresDirectorio({
         {esTabRecolectores ? (
           recolectoresActivos.length === 0 ? (
             <div className="tz-empty">
-              <p>No hay recolectores activos todavía.</p>
+              <p>No hay Puntos P activos todavía.</p>
             </div>
           ) : (
             <div className="tz-directorio-grid">

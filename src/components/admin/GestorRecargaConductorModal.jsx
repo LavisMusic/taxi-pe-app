@@ -554,7 +554,7 @@ export default function GestorRecargaConductorModal({
                     <strong>{formatSoles(v.monto)}</strong>
                   </div>
                   <div className="tz-receipt-row tz-plan-pagos-nota">
-                    <span>Recolector</span>
+                    <span>Punto P</span>
                     <span>{recolectorDe(v)}</span>
                   </div>
                   <div className="tz-receipt-divider" />

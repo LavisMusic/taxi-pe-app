@@ -769,7 +769,8 @@ export default function GuiaDonPeje({
       i += 1;
       setEscrito(texto.slice(0, i));
       if (i % 2 === 0) {
-        pitido();
+        // Pitidos solo en los pasos de la guía: no cuando conversa.
+        if (!mensaje) pitido();
         motor.current?.hablar(0.35 + Math.random() * 0.6);
       }
       if (i >= texto.length) {
@@ -1516,14 +1517,19 @@ export default function GuiaDonPeje({
       }
     }, Math.max(0, 650 + Math.random() * 500 - (performance.now() - t0)));
   };
-  const enviarChat = ({ texto: t, imagen }) => {
+  const enviarChat = ({ texto: t, imagen, via }) => {
     despertarAudio();
-    anotar({ de: "yo", texto: t, imagen });
+    anotar({ de: "yo", texto: t, imagen, ...(via ? { via } : {}) });
     responderEnChat(t, { imagen });
   };
 
   // ---- Micrófono.
-  const alOir = async (dicho) => {
+  const alOir = async (dicho, motivo = "") => {
+    // Sin dictado o sin permiso: se dice qué hacer (useEscucha.js).
+    if (!dicho && motivo) {
+      decir(motivo, { emocion: "triste", accion: null });
+      return;
+    }
     if (dicho) anotar({ de: "yo", texto: dicho, via: "voz" });
     if (chatAbiertoRef.current) {
       if (dicho) responderEnChat(dicho, { voz: true });

@@ -93,7 +93,7 @@ export default function HistorialVerificacionesTab() {
         {[
           { id: "", label: "Todos" },
           { id: "conductor", label: "Conductores" },
-          { id: "recolector", label: "Recolectores" },
+          { id: "recolector", label: "Puntos P" },
         ].map((f) => (
           <button
             key={f.id || "todos"}
@@ -127,7 +127,7 @@ export default function HistorialVerificacionesTab() {
               <div className="tz-history-row-detail" style={{ padding: 12 }}>
                 <div className="tz-historial-verif-cabecera">
                   <strong style={{ color: "var(--text)" }}>{f.nombre || "Sin nombre"}</strong>
-                  <span className="tz-historial-verif-rol">{f.rol === "recolector" ? "Recolector" : "Conductor"}</span>
+                  <span className="tz-historial-verif-rol">{f.rol === "recolector" ? "Punto P" : "Conductor"}</span>
                 </div>
                 <p style={{ margin: "2px 0", color: "var(--text-dim)", fontSize: 13 }}>
                   {f.dni ? `DNI ${f.dni}` : "Sin DNI"}
