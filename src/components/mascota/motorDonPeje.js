@@ -241,9 +241,15 @@ function articulacion(padre, punto, hijos) {
 // `onPerdido`: el navegador soltó la memoria de gráficos. Quien lo creó
 // lo reconstruye entero con un lienzo nuevo (DonPeje.jsx): reparar solo la
 // luz dejaba las texturas y los LEDs dañados en el iPhone.
+// iPhone/iPad: Safari le da poca memoria de gráficos a la página (la
+// comparte con los mapas): el robot se dibuja con menos píxeles.
+const ES_IOS =
+  typeof navigator !== "undefined" &&
+  (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
 export async function crearDonPeje(canvas, { url = URL_MODELO, onPerdido = null } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ES_IOS ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // Menos exposición y menos reflejo del entorno: metal gris, no blanco.
@@ -484,6 +490,10 @@ export async function crearDonPeje(canvas, { url = URL_MODELO, onPerdido = null 
   let parpadeoInicio = 0;
   let cuadro = 0;
   let pausado = false;
+  // Ritmo reducido (cuadros por segundo; 0 = todos): dormido o hecho a un
+  // lado por un modal casi no se mueve y no hace falta dibujarlo 60 veces.
+  let fpsMax = 0;
+  let ultimoCuadro = 0;
   let ultimoToque = 0;
   let toques = 0;
 
@@ -515,6 +525,9 @@ export async function crearDonPeje(canvas, { url = URL_MODELO, onPerdido = null 
   const pintar = () => {
     if (pausado) return;
     cuadro = requestAnimationFrame(pintar);
+    const marca = performance.now();
+    if (fpsMax && marca - ultimoCuadro < 1000 / fpsMax - 2) return;
+    ultimoCuadro = marca;
     const t = reloj.getElapsedTime();
     const ahora = performance.now();
 
@@ -808,6 +821,9 @@ export async function crearDonPeje(canvas, { url = URL_MODELO, onPerdido = null 
       meta.observar = Math.max(-1, Math.min(1, Number(v) || 0));
     },
     redimensionar,
+    ritmo: (fps) => {
+      fpsMax = fps > 0 ? fps : 0;
+    },
     // ¿Sigue sin memoria de gráficos? (DonPeje.jsx decide si lo rearma).
     contextoPerdido: () => {
       try {

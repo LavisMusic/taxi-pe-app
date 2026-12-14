@@ -495,7 +495,7 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
               <span>
                 Cobra al cliente <strong>{formatSoles(cobroCliente)}</strong>
                 {pago.tarifa > 0 ? ` (productos ${formatSoles(Number(filaPago.total || 0))} + envío ${formatSoles(pago.tarifa)})` : ""}{" "}
-                {metodoCliente === "EFECTIVO" ? "en efectivo" : metodoCliente === "YAPE" ? "por Yape" : ""}.
+                {{ EFECTIVO: "en efectivo", YAPE: "por Yape", PLIN: "por Plin", OTROS: "por el medio que acuerden" }[metodoCliente] || ""}.
               </span>
             </div>
           )}

@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       // Modelo 20270115100000: el negocio y cómo le paga el cliente al
       // repartidor (Yape o efectivo) al recibir.
       negocio_id: typeof p.negocio_id === "string" && /^[0-9a-f-]{36}$/i.test(p.negocio_id) ? p.negocio_id : null,
-      cliente_metodo_pago: p.cliente_metodo_pago === "YAPE" || p.cliente_metodo_pago === "EFECTIVO" ? p.cliente_metodo_pago : null,
+      cliente_metodo_pago: ["YAPE", "PLIN", "OTROS", "EFECTIVO"].includes(p.cliente_metodo_pago) ? p.cliente_metodo_pago : null,
       pin,
     })
     .select("id, session_token")

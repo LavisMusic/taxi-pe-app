@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Fullscreen, Maximize2, Minus, Plus, X } from "lucide-react";
 import { GOOGLE_MAP_ID } from "../lib/googleMapas";
+import { esIOS } from "../lib/push";
 import { useEstilosRuta } from "./RutaNeon";
 
 // Mapa de Google con la MISMA línea neón y los MISMOS íconos que los mapas
@@ -258,6 +259,19 @@ function encuadrar(google, mapa, puntos) {
 // («ocurrió un problema»). Ahora el mapa que se deja de usar queda
 // guardado (con su <div>) y el próximo que se abre lo toma.
 const DEPOSITO_MAX = 4;
+// En iPhone/iPad el mapa se dibuja por imágenes (raster), sin WebGL: cada
+// mapa vectorial reserva su propia memoria de gráficos y, sumados al robot
+// y a la cámara, Safari se quedaba sin ella. Se ve igual (mismo estilo
+// oscuro, marcadores y rutas); solo el zoom con dos dedos va por saltos en
+// vez de continuo. Para probarlo en la compu: localStorage
+// "tz-mapa-raster" = "1".
+const MAPA_RASTER = (() => {
+  try {
+    return esIOS() || window.localStorage.getItem("tz-mapa-raster") === "1";
+  } catch {
+    return esIOS();
+  }
+})();
 const deposito = [];
 function tomarMapa(google, opciones) {
   const libre = deposito.pop();
@@ -309,6 +323,7 @@ function MapaBase({
       center: centro,
       zoom,
       mapId: GOOGLE_MAP_ID,
+      ...(MAPA_RASTER ? { renderingType: google.maps.RenderingType?.RASTER ?? "RASTER" } : {}),
       colorScheme: google.maps.ColorScheme?.DARK ?? "DARK",
       disableDefaultUI: true,
       clickableIcons: false,

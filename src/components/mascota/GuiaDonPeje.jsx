@@ -1671,6 +1671,7 @@ export default function GuiaDonPeje({
         pos={donPos}
         tam={tam}
         dormido={modo === "dormido"}
+        ahorro={modo === "dormido" || tapado}
         onListo={(m) => {
           motor.current = m;
           m?.tema?.(temaDe(temaEnUso));

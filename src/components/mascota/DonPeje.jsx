@@ -9,7 +9,9 @@ import { createPortal } from "react-dom";
 // saltar. `onListo(motor)`: entrega el motor (hacer, mirar, girar, hablar,
 // emocion, dormir). `onClick`: qué hacer al tocarlo dormido (despertarlo).
 // `oculto`: se esconde (p. ej. mientras está "adentro" de su chat).
-export default function DonPeje({ pos, tam = 336, dormido = false, oculto = false, onListo, onClick, etiqueta = "Don Peje" }) {
+// `ahorro`: dormido o hecho a un lado (modal abierto): se dibuja a menos
+// cuadros por segundo (ahorra memoria y batería, sobre todo en iPhone).
+export default function DonPeje({ pos, tam = 336, dormido = false, oculto = false, ahorro = false, onListo, onClick, etiqueta = "Don Peje" }) {
   const lienzo = useRef(null);
   const motor = useRef(null);
   const [listo, setListo] = useState(false);
@@ -98,6 +100,19 @@ export default function DonPeje({ pos, tam = 336, dormido = false, oculto = fals
   useEffect(() => {
     motor.current?.redimensionar(tam, alto);
   }, [tam, alto, listo]);
+
+  // Escondido dentro de su chat no se dibuja; en ahorro, a 20 cuadros por
+  // segundo recién cuando terminó de acomodarse (dormirse, irse al borde).
+  useEffect(() => {
+    const m = motor.current;
+    if (!m?.ritmo) return undefined;
+    if (!ahorro && !oculto) {
+      m.ritmo(0);
+      return undefined;
+    }
+    const t = setTimeout(() => m.ritmo(oculto ? 2 : 20), 2500);
+    return () => clearTimeout(t);
+  }, [ahorro, oculto, listo, gen]);
 
   useEffect(() => {
     motor.current?.dormir(dormido);
