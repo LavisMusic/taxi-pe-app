@@ -12,6 +12,9 @@ import { esIOS } from "../../lib/push";
 // para el aura (con el micrófono tomado, el dictado no oía nada: «te
 // escucho» y no transcribía). El aura gira sola. Sin dictado en el
 // navegador o sin permiso: `error` con lo que hay que hacer.
+// Mantener presionado (el aura): `iniciar({ continuo: true })` no se corta
+// con las pausas, y `cortar()` al soltar entrega YA lo que se ve transcrito
+// (sin esperar al reconocedor).
 const MENSAJE_ERROR = {
   "sin-dictado":
     "Este navegador no transcribe la voz. En iPhone usa Safari (sin navegación privada) con Dictado activado (Ajustes › General › Teclado).",
@@ -34,6 +37,7 @@ export function useEscucha(alTerminar) {
   const rec = useRef(null);
   const audio = useRef(null); // { stream, ctx, analyser }
   const final = useRef("");
+  const visible = useRef(""); // lo transcrito que se ve (final + parcial)
   const cancelado = useRef(false);
   const fin = useRef(alTerminar);
   fin.current = alTerminar;
@@ -61,6 +65,29 @@ export function useEscucha(alTerminar) {
     fin.current?.(final.current.trim());
   }, []);
 
+  // Soltó el aura: entrega lo que ya se ve transcrito, sin esperar. Si
+  // todavía no hay nada, espera el resultado como `detener()`.
+  const cortar = useCallback(() => {
+    const dicho = visible.current.trim();
+    if (!dicho) {
+      detener();
+      return;
+    }
+    cancelado.current = true;
+    const r = rec.current;
+    rec.current = null;
+    try {
+      r?.abort();
+    } catch {
+      /* ya detenido */
+    }
+    cerrarAudio();
+    setEscuchando(false);
+    setTexto("");
+    visible.current = "";
+    fin.current?.(dicho, "");
+  }, [detener]);
+
   // Corta la escucha sin enviar lo dicho.
   const cancelar = useCallback(() => {
     cancelado.current = true;
@@ -76,10 +103,12 @@ export function useEscucha(alTerminar) {
     setTexto("");
   }, []);
 
-  const iniciar = useCallback(async () => {
+  const iniciar = useCallback(async (opciones) => {
     if (escuchando) return;
+    const continuo = !!(opciones && opciones.continuo === true);
     cancelado.current = false;
     final.current = "";
+    visible.current = "";
     setTexto("");
     fallar("");
     const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -92,7 +121,7 @@ export function useEscucha(alTerminar) {
     const r = new Reconocer();
     r.lang = "es-PE";
     r.interimResults = true;
-    r.continuous = false;
+    r.continuous = continuo;
     r.onresult = (e) => {
       let parcial = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -100,7 +129,8 @@ export function useEscucha(alTerminar) {
         if (e.results[i].isFinal) final.current += t;
         else parcial += t;
       }
-      setTexto((final.current + " " + parcial).trim());
+      visible.current = (final.current + " " + parcial).trim();
+      setTexto(visible.current);
     };
     r.onerror = (e) => {
       const codigo = e?.error || "";
@@ -153,7 +183,7 @@ export function useEscucha(alTerminar) {
     []
   );
 
-  return { escuchando, texto, error, analizador, iniciar, detener, cancelar };
+  return { escuchando, texto, error, analizador, iniciar, detener, cortar, cancelar };
 }
 
 // Órdenes simples (sin IA todavía): qué quiso decir.

@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Bot, Volume2, VolumeX, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bot, Volume2, VolumeX, RotateCcw, Gauge } from "lucide-react";
 import { EVENTO_GUIA_REPETIR, EVENTO_SONIDO, CLAVE_SONIDO_DONPEJE } from "./GuiaDonPeje";
+import { VELOCIDADES_VOZ, EVENTO_VELOCIDAD_VOZ, velocidadVoz, guardarVelocidadVoz, textoVelocidad } from "./vozDonPeje";
 
 const leerSonido = () => {
   try {
@@ -15,6 +16,12 @@ const leerSonido = () => {
 // `onRepetir`: al repetir la guía (p. ej. cerrar el modal para verla).
 export default function SeccionMascota({ onRepetir }) {
   const [sonido, setSonido] = useState(leerSonido);
+  const [velocidad, setVelocidad] = useState(velocidadVoz);
+  useEffect(() => {
+    const f = (e) => setVelocidad(e.detail?.velocidad || 1);
+    window.addEventListener(EVENTO_VELOCIDAD_VOZ, f);
+    return () => window.removeEventListener(EVENTO_VELOCIDAD_VOZ, f);
+  }, []);
 
   const cambiarSonido = () => {
     const on = !sonido;
@@ -55,6 +62,23 @@ export default function SeccionMascota({ onRepetir }) {
         <button type="button" className="tz-chatfijo-avisos tz-mascota-accion" onClick={repetir}>
           <RotateCcw size={13} /> Repetir la guía
         </button>
+      </div>
+      {/* Velocidad de su voz (como las notas de voz). */}
+      <div className="tz-chatfijo-avisos-fila tz-mascota-opciones" role="group" aria-label="Velocidad de la voz">
+        <span className="tz-config-nota" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 5 }}>
+          <Gauge size={13} /> Velocidad de la voz
+        </span>
+        {VELOCIDADES_VOZ.map((v) => (
+          <button
+            key={v}
+            type="button"
+            className={`tz-chatfijo-avisos ${velocidad === v ? "is-activo" : ""}`}
+            onClick={() => setVelocidad(guardarVelocidadVoz(v))}
+            aria-pressed={velocidad === v}
+          >
+            {textoVelocidad(v)}
+          </button>
+        ))}
       </div>
     </section>
   );

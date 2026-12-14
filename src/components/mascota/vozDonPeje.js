@@ -32,6 +32,32 @@ export function textoParaVoz(t) {
     .trim();
 }
 
+// Velocidad de la voz (como las notas de voz: 1x, 1.25x, 1.5x, 2x). Se
+// guarda en el dispositivo; el cuadro y Configuraciones la cambian.
+export const VELOCIDADES_VOZ = [1, 1.25, 1.5, 2];
+export const EVENTO_VELOCIDAD_VOZ = "tz-donpeje-voz-velocidad";
+const CLAVE_VELOCIDAD = "tz-donpeje-voz-vel";
+export function velocidadVoz() {
+  try {
+    const v = Number(localStorage.getItem(CLAVE_VELOCIDAD));
+    return VELOCIDADES_VOZ.includes(v) ? v : 1;
+  } catch {
+    return 1;
+  }
+}
+export function guardarVelocidadVoz(v) {
+  const vel = VELOCIDADES_VOZ.includes(v) ? v : 1;
+  try {
+    localStorage.setItem(CLAVE_VELOCIDAD, String(vel));
+  } catch {
+    /* sin almacenamiento */
+  }
+  window.dispatchEvent(new CustomEvent(EVENTO_VELOCIDAD_VOZ, { detail: { velocidad: vel } }));
+  return vel;
+}
+export const siguienteVelocidad = (v) => VELOCIDADES_VOZ[(VELOCIDADES_VOZ.indexOf(v) + 1) % VELOCIDADES_VOZ.length];
+export const textoVelocidad = (v) => `${String(v).replace(".", ",")}x`;
+
 let desbloqueada = false;
 export function desbloquearVoz() {
   if (desbloqueada || !soportaVoz()) return;
@@ -60,7 +86,7 @@ export function hablar(texto, { onInicio, onFin } = {}) {
   const v = vozEspanol();
   if (v) u.voice = v;
   u.lang = v?.lang || "es-PE";
-  u.rate = 1.05;
+  u.rate = Math.min(2.6, 1.05 * velocidadVoz());
   u.pitch = 1.05;
   u.onstart = () => onInicio?.();
   u.onend = () => {

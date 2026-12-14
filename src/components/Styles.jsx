@@ -8715,6 +8715,35 @@ export default function Styles() {
       .tz-guia-globo.is-cuadro .tz-guia-forma { padding: 14px 16px; }
       .tz-guia-globo.is-cuadro.is-movil .tz-guia-forma { padding: 11px 12px; }
       .tz-guia-globo.is-cuadro.is-compacto .tz-guia-forma { padding: 9px 10px; }
+      /* El cuadro como chat, con el aura adentro (fila de abajo): nace del
+         aura con un resorte; sin flotar, para que el aura quede quieta en él. */
+      .tz-aura-dp { z-index: 3720; }
+      .tz-guia-globo.is-chat { animation: tz-guia-chat-in .55s cubic-bezier(.34,1.56,.64,1) both;
+        transition: width .45s cubic-bezier(.34,1.3,.64,1); }
+      @keyframes tz-guia-chat-in { 0% { opacity: 0; transform: scale(.2); filter: blur(6px) brightness(1.8); }
+        55% { opacity: 1; filter: none; } 100% { opacity: 1; transform: none; filter: none; } }
+      .tz-guia-globo.is-chat .tz-guia-globo-cabeza { margin-bottom: 6px; }
+      .tz-guia-vel { width: auto; min-width: 28px; padding: 0 5px; font-family: 'Orbitron', 'Rajdhani', sans-serif; font-size: 10px; font-weight: 800;
+        letter-spacing: .02em; }
+      .tz-guia-hilo { display: flex; flex-direction: column; gap: 7px; max-height: min(34vh, 260px); overflow-y: auto; overscroll-behavior: contain;
+        padding: 2px 1px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .tz-guia-hilo::-webkit-scrollbar { display: none; }
+      .tz-guia-msj { box-sizing: border-box; max-width: 86%; padding: 7px 11px; font-size: 14.5px; font-weight: 600; line-height: 1.42;
+        white-space: pre-line; overflow-wrap: anywhere; animation: tz-guia-msj-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-guia-msj.is-peje { align-self: flex-start; color: #e8fbff; background: rgba(var(--cyan-rgb), .1);
+        border: 1px solid rgba(var(--cyan-rgb), .38); border-radius: 3px 12px 12px 12px; transform-origin: left top;
+        box-shadow: 0 0 12px rgba(var(--cyan-rgb), .12); }
+      .tz-guia-msj.is-yo { align-self: flex-end; color: #03141b; background: linear-gradient(90deg, var(--cyan), #39ffb0);
+        border-radius: 12px 3px 12px 12px; transform-origin: right top; box-shadow: 0 0 14px rgba(var(--green-rgb), .35); }
+      .tz-guia-msj.is-actual { cursor: pointer; }
+      .tz-guia-msj.is-vivo { font-style: italic; opacity: .88; animation: tz-guia-msj-in .45s cubic-bezier(.34,1.56,.64,1) both,
+        tz-guia-msj-vivo 1.4s ease-in-out .45s infinite; }
+      @keyframes tz-guia-msj-in { from { opacity: 0; transform: scale(.55) translateY(8px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-guia-msj-vivo { 50% { box-shadow: 0 0 22px rgba(var(--green-rgb), .6); } }
+      .tz-guia-globo.is-chat .tz-guia-acciones { box-sizing: border-box; justify-content: center; flex-wrap: wrap; gap: 6px; align-content: center; }
+      .tz-guia-globo.is-chat .tz-guia-compacto { box-sizing: border-box; }
+      .tz-guia-globo.is-chat.is-movil .tz-guia-msj { font-size: 13.5px; padding: 6px 10px; }
+      .tz-guia-globo.is-chat.is-movil .tz-guia-btn { padding: 8px 11px; font-size: 10.5px; }
       .tz-donpeje-zzz { position: absolute; z-index: 2; left: 60%; top: 30%; pointer-events: none; font-family: 'Orbitron', sans-serif; font-weight: 900;
         color: #2be8ff !important; text-shadow: 0 0 10px rgba(43, 232, 255, .9) !important; } /* azul fijo: el tema de la tienda no lo cambia */
       .tz-donpeje-zzz i { position: absolute; font-style: normal; opacity: 0; animation: tz-donpeje-zzz 3s ease-in-out infinite; }
