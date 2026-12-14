@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LogIn, LogOut, Car, MessageCircle, X, Loader2, MapPin, UserRound } from "lucide-react";
+import { LogIn, LogOut, Car, MessageCircle, X, Loader2, MapPin, UserRound, Users } from "lucide-react";
 import PerfilPasajeroModal from "../components/PerfilPasajeroModal";
 import { supabase } from "../supabaseClient";
 import { useConductoresPublicos } from "../hooks/useConductoresPublicos";
@@ -33,6 +33,7 @@ import ConductorPublicCard from "../components/ConductorPublicCard";
 import PasajeroAuthForm from "../components/PasajeroAuthForm";
 import NivelAccordionGroup from "../components/NivelAccordionGroup";
 import AccesoConductorModal from "../components/AccesoConductorModal";
+import AccesoRecolectorModal from "../components/AccesoRecolectorModal";
 import ChatModal, { ChatModalContenido } from "../components/ChatModal";
 import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import { useAmigos } from "../lib/amigos";
@@ -466,6 +467,7 @@ export default function HomePage() {
   const nivelRefs = useRef({});
   const [abrirNivel, setAbrirNivel] = useState({});
   const [accesoConductorOpen, setAccesoConductorOpen] = useState(false);
+  const [accesoRecolectorOpen, setAccesoRecolectorOpen] = useState(false);
   const [perfilOpen, setPerfilOpen] = useState(false);
   const pendientesReputacion = usePendientesReputacion(usuario && esPasajero ? "pasajero" : null);
   const sancionPasajero = useMiSancion(!!usuario && esPasajero).pasajero;
@@ -697,6 +699,14 @@ export default function HomePage() {
                 >
                   <Car size={19} />
                   <span className="tz-header-btn-label">Conductores</span>
+                </button>
+                <button
+                  className="tz-header-btn"
+                  onClick={() => setAccesoRecolectorOpen(true)}
+                  aria-label="Acceso de recolector"
+                >
+                  <Users size={19} />
+                  <span className="tz-header-btn-label">Recolectores</span>
                 </button>
               </>
             )}
@@ -1001,7 +1011,8 @@ export default function HomePage() {
 
       {accesoConductorOpen && <AccesoConductorModal onClose={() => setAccesoConductorOpen(false)} />}
 
-      {/* Recolectores: ya no tienen botón aquí; entran por /recolector. */}
+      {/* Recolectores: ingresan o se registran aquí o en /recolector (su app). */}
+      {accesoRecolectorOpen && <AccesoRecolectorModal onClose={() => setAccesoRecolectorOpen(false)} />}
 
       {chatConductor && esPasajero && !chatEnMensajes && (
         <ChatModal

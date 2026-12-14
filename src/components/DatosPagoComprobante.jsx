@@ -45,28 +45,45 @@ export async function copiarTexto(texto) {
   }
 }
 
-export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null }) {
-  const [copiado, setCopiado] = useState(false);
+// El número (o la cuenta) nunca se muestra: solo se copia. Al copiarlo,
+// el botón se recoge en uno chiquito «Copiar de nuevo» que lo vuelve a
+// desplegar (igual que el Yape del conductor en el chat, YapeEnChat.jsx).
+// `que`: lo que se copia ("número", "cuenta").
+export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null, que = "número" }) {
+  const [estado, setEstado] = useState("listo"); // listo | copiado | recogido
+  const [fallo, setFallo] = useState(false);
   if (!valor) return null;
+  if (estado === "recogido") {
+    return (
+      <button type="button" className="tz-renovar-copiar-mini" onClick={() => setEstado("listo")}>
+        <Copy size={13} /> Copiar de nuevo
+      </button>
+    );
+  }
+  const copiado = estado === "copiado";
   return (
     <button
       type="button"
-      className={`tz-renovar-copiar ${copiado ? "tz-renovar-copiar-ok" : ""}`}
+      className={`tz-renovar-copiar tz-renovar-copiar-oculto ${copiado ? "tz-renovar-copiar-ok" : ""}`}
       onClick={async () => {
+        if (copiado) return;
         // La espera del comprobante arranca al tocar "Copiar", aunque el
         // navegador no deje copiar (si no, el cliente quedaba sin botones).
         onCopiado?.();
         if (await copiarTexto(valor)) {
-          setCopiado(true);
-          setTimeout(() => setCopiado(false), 1800);
+          setFallo(false);
+          setEstado("copiado");
+          setTimeout(() => setEstado("recogido"), 1100);
+        } else {
+          setFallo(true);
         }
       }}
     >
       <span className="tz-renovar-copiar-etiqueta">{etiqueta}</span>
-      <span className="tz-renovar-copiar-valor">{valor}</span>
       {titular && <span className="tz-renovar-copiar-titular">Titular: {titular}</span>}
       <span className="tz-renovar-copiar-accion">
-        {copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? "¡Copiado!" : "Copiar"}
+        {copiado ? <Check size={15} /> : <Copy size={15} />}{" "}
+        {copiado ? "¡Copiado!" : fallo ? "No se pudo, toca otra vez" : `Copiar ${que}`}
       </span>
     </button>
   );
@@ -200,6 +217,7 @@ export default function DatosPagoComprobante({
         <div className="tz-pagoc-datos">
           <BotonCopiar
             etiqueta={etiqueta}
+            que={tipo === "cuenta" ? "cuenta" : "número"}
             valor={valor}
             titular={datos?.titular || null}
             onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))}

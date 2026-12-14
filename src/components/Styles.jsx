@@ -3323,6 +3323,18 @@ export default function Styles() {
       .tz-renovar-copiar-etiqueta { grid-area: etiqueta; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
       .tz-renovar-copiar-valor { grid-area: valor; font-size: 16px; font-weight: 700; letter-spacing: 0.03em; word-break: break-all; }
       .tz-renovar-copiar-accion { grid-area: accion; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--cyan); }
+      /* Sin el número a la vista: etiqueta y titular arriba, «Copiar» abajo. */
+      .tz-renovar-copiar.tz-renovar-copiar-oculto { grid-template-columns: 1fr; grid-template-areas: "etiqueta" "titular" "accion"; justify-items: center;
+        text-align: center; min-width: 210px; gap: 4px; animation: tz-copiar-abre .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-renovar-copiar-oculto .tz-renovar-copiar-accion { margin-top: 4px; padding: 8px 16px; border-radius: 999px; font-size: 14px;
+        background: rgba(43, 232, 255, 0.12); box-shadow: 0 0 14px rgba(43, 232, 255, 0.35); }
+      .tz-renovar-copiar-oculto.tz-renovar-copiar-ok .tz-renovar-copiar-accion { background: rgba(57, 255, 176, 0.15); box-shadow: 0 0 14px rgba(57, 255, 176, 0.45); }
+      .tz-renovar-copiar-mini { display: inline-flex; align-items: center; gap: 5px; align-self: center; margin: 0 auto; padding: 5px 12px;
+        border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--cyan);
+        background: rgba(43, 232, 255, 0.08); border: 1px solid rgba(43, 232, 255, 0.45); box-shadow: 0 0 10px rgba(43, 232, 255, 0.3);
+        animation: tz-copiar-recoge .55s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-copiar-abre { from { opacity: 0; transform: scale(.75); } to { opacity: 1; transform: none; } }
+      @keyframes tz-copiar-recoge { from { opacity: 0; transform: scale(1.6); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
       .tz-renovar-copiar-ok .tz-renovar-copiar-accion { color: var(--green); }
       /* Datos de pago + comprobante (DatosPagoComprobante.jsx): se despliega
          al elegir el método, primero los datos y después las dos opciones. */

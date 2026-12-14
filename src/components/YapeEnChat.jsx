@@ -23,7 +23,6 @@ const guardarCopiado = (clave) => {
     // Sin almacenamiento: a lo sumo vuelve a aparecer.
   }
 };
-const formato = (n) => String(n || "").replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
 
 async function copiarTexto(texto) {
   try {
@@ -91,7 +90,7 @@ export default function YapeEnChat({ cargar, clave }) {
   if (!visible) {
     return (
       <button type="button" className="tz-yape-chat-mini" onClick={() => setVisible(true)}>
-        <Smartphone size={13} /> Ver Yape
+        <Smartphone size={13} /> Copiar Yape
       </button>
     );
   }
@@ -103,12 +102,11 @@ export default function YapeEnChat({ cargar, clave }) {
           <Smartphone size={18} />
         </span>
         <p className="tz-yape-chat-titulo">Yape de {datos.nombre || "tu conductor"}</p>
-        <p className="tz-yape-chat-numero">{formato(datos.numero)}</p>
         <button type="button" className={`tz-yape-chat-copiar ${copiado ? "is-ok" : ""}`} onClick={copiar}>
           {copiado ? <Check size={15} /> : <Copy size={15} />} {copiado ? "¡Copiado!" : "Copiar número"}
         </button>
         <p className="tz-yape-chat-nota">
-          {fallo ? "No se pudo copiar: mantén presionado el número para copiarlo." : "Al copiarlo se borra de la pantalla."}
+          {fallo ? "No se pudo copiar: toca el botón otra vez." : "Cópialo, págale desde tu app y listo."}
         </p>
       </div>
     </div>

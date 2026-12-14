@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { Check, Loader2, Plus, Wallet, X } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import { formatSoles } from "../../utils/format";
+import TarjetaNivel from "../NivelRepartidor";
 
 // Saldo para repartos (migración 20270115100000). El repartidor paga los
 // productos en la tienda antes de salir: aquí indica con cuánto trabaja
@@ -15,7 +16,9 @@ import { formatSoles } from "../../utils/format";
 
 const MAX = 5000;
 
-const SaldoReparto = forwardRef(function SaldoReparto({ conductorId, recargarCon = 0, onFijado }, ref) {
+// `nivel`: su nivel de confianza; con el saldo fijado, la barra de esa
+// tarjeta mide cuánto saldo le queda.
+const SaldoReparto = forwardRef(function SaldoReparto({ conductorId, recargarCon = 0, onFijado, nivel = null }, ref) {
   const [saldo, setSaldo] = useState(null);
   const [abierto, setAbierto] = useState(false);
   const [monto, setMonto] = useState("");
@@ -127,40 +130,13 @@ const SaldoReparto = forwardRef(function SaldoReparto({ conductorId, recargarCon
           solo te llegan pedidos que puedas pagar. Queda fijo todo el turno.
         </p>
         {formulario}
+        <TarjetaNivel datos={nivel} />
       </section>
     );
   }
 
-  const fijado = Number(saldo.fijado) || 0;
-  const libre = Number(saldo.libre) || 0;
-  const pct = fijado > 0 ? Math.max(0, Math.min(1, libre / fijado)) : 0;
   return (
-    <section className="tz-saldo">
-      <p className="tz-saldo-titulo">
-        <Wallet size={14} /> Saldo para repartos
-        <span className="tz-saldo-fijo">fijo hasta cerrar el turno</span>
-      </p>
-      <div className="tz-saldo-barra" aria-hidden="true">
-        <span style={{ transform: `scaleX(${pct})` }} />
-      </div>
-      <div className="tz-saldo-datos">
-        <div>
-          <span>Fijado</span>
-          <b>{formatSoles(fijado)}</b>
-        </div>
-        <div>
-          <span>Usado en pedidos</span>
-          <b>{formatSoles(Number(saldo.usado) - Number(saldo.devuelto || 0))}</b>
-        </div>
-        <div className="is-libre">
-          <span>Disponible</span>
-          <b>{formatSoles(libre)}</b>
-        </div>
-        <div className="is-envios">
-          <span>Ganado en envíos</span>
-          <b>{formatSoles(saldo.envios_ganados)}</b>
-        </div>
-      </div>
+    <TarjetaNivel datos={nivel} saldo={saldo}>
       {Number(saldo.comprometido) > 0 && (
         <p className="tz-saldo-nota">{formatSoles(saldo.comprometido)} apartados para pedidos que aún no pagas en la tienda.</p>
       )}
@@ -172,7 +148,7 @@ const SaldoReparto = forwardRef(function SaldoReparto({ conductorId, recargarCon
             <Plus size={14} /> Se te acabó: agregar saldo
           </button>
         ))}
-    </section>
+    </TarjetaNivel>
   );
 });
 

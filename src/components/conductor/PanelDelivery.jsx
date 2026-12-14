@@ -141,6 +141,7 @@ export default function PanelDelivery({
         <SaldoReparto
           ref={saldoRef}
           conductorId={conductor.id}
+          nivel={nivel}
           recargarCon={`${activos}-${entregasHoy ?? ""}-${encendido}`}
           onFijado={(primeraVez) => {
             if (primeraVez && !encendido) onToggle?.();
@@ -148,8 +149,8 @@ export default function PanelDelivery({
         />
       )}
 
-      {/* Nivel de confianza: hasta cuánto puede valer un pedido que lleva. */}
-      <TarjetaNivel datos={nivel} />
+      {/* Nivel de confianza (insignia): con el saldo va dentro de su tarjeta. */}
+      {!(conductor.aprobado && tieneMembresia) && <TarjetaNivel datos={nivel} />}
 
       {/* Invitaciones de negocios y con quiénes reparte (contrato). */}
       {/* Las invitaciones van en el botón de solicitudes (abajo a la derecha). */}
