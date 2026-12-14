@@ -265,6 +265,13 @@ export default function ConductorPage() {
   // panel se desmonta solo apenas no le quedan entregas activas.
   const [exitoEntrega, setExitoEntrega] = useState(false);
   const [toggleError, setToggleError] = useState("");
+  // Al pasar a Ocupado con el delivery encendido: las tiendas dejan de verlo.
+  const [avisoOcupado, setAvisoOcupado] = useState(false);
+  useEffect(() => {
+    if (!avisoOcupado) return undefined;
+    const t = setTimeout(() => setAvisoOcupado(false), 7000);
+    return () => clearTimeout(t);
+  }, [avisoOcupado]);
   const [editandoPerfil, setEditandoPerfil] = useState(false);
   const pendientesReputacion = usePendientesReputacion(conductor ? "conductor" : null);
   const [mensajesOpen, setMensajesOpen] = useState(false);
@@ -448,6 +455,10 @@ export default function ConductorPage() {
     setToggling(false);
     if (setError) {
       setToggleError(setError.code === "22023" ? setError.message : "No se pudo actualizar tu estado. Intenta de nuevo.");
+    } else {
+      setAvisoOcupado(nuevoEstado === ESTADO_CONDUCTOR_OCUPADO && !!conductor.modo_delivery);
+      // Caja relee la lista al toque (el RPC ya lo marca no disponible en Ocupado).
+      if (conductor.modo_delivery) avisarRepartoDisponible(conductor.id, true);
     }
   };
 
@@ -833,6 +844,11 @@ export default function ConductorPage() {
             </button>
 
             {toggleError && <p className="tz-error" style={{ textAlign: "center" }}>{toggleError}</p>}
+            {avisoOcupado && (
+              <p className="tz-aviso-ocupado" role="status">
+                🛵 En Ocupado, las tiendas no te ven como repartidor. Vuelve a Activo para recibir pedidos de delivery.
+              </p>
+            )}
             <AvisoSancion sancion={sancionConductor} rol="conductor" apelar={apelarSancion} />
 
             {gemasCobradas && (

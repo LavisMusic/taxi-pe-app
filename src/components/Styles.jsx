@@ -2957,6 +2957,12 @@ export default function Styles() {
         animation: tz-estado-glow-ocupado 2.2s ease-in-out infinite;
       }
       .tz-delivery-toggle.tz-delivery-carrera .tz-estado-toggle-label { color: var(--orange) !important; }
+      .tz-delivery-toggle.tz-delivery-pausa { border-color: var(--orange); animation: tz-estado-glow-ocupado 2.2s ease-in-out infinite; }
+      .tz-delivery-toggle.tz-delivery-pausa .tz-estado-toggle-label { color: var(--orange) !important; }
+      .tz-aviso-ocupado { margin: 8px auto 0; max-width: 420px; padding: 9px 12px; border-radius: 12px; text-align: center;
+        font-size: 13px; line-height: 1.4; color: var(--text); border: 1px solid rgba(255,149,0,.55); background: rgba(255,149,0,.1);
+        box-shadow: 0 0 14px rgba(255,149,0,.25); animation: tz-aviso-ocupado-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-aviso-ocupado-in { from { opacity: 0; transform: translateY(-8px) scale(.94); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
       .tz-estado-toggle.tz-estado-toggle-trabajando:disabled,
       .tz-delivery-toggle.tz-delivery-repartiendo:disabled { opacity: 1; cursor: not-allowed; }
 
@@ -3329,6 +3335,17 @@ export default function Styles() {
       .tz-ruta-preview-tramos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 8px 10px 0; font-size: 12.5px;
         color: var(--text-dim); animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-ruta-preview-tramos b { color: #39ffb0; }
+      .tz-ruta-preview-tramos span, .tz-ruta-preview-caption > span { display: inline-flex; align-items: center; gap: 4px; }
+      /* Íconos del mapa en la leyenda: del alto de la letra (como el emoji que reemplazan). */
+      .tz-ley-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+        width: 1.35em; height: 1.35em; font-size: inherit; line-height: 1; vertical-align: middle; }
+      .tz-ley-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .tz-ley-ico.is-tienda { border-radius: 50%; overflow: hidden; border: 1.5px solid #2be8ff; background: #0b1622;
+        box-shadow: 0 0 6px rgba(43,232,255,.55); font-size: .8em; }
+      .tz-ley-ico.is-tienda img { object-fit: cover; }
+      .tz-ley-ico.is-destino { border-radius: 50%; border: 1.5px solid #2be8ff; background: #0b1622; font-size: .78em;
+        box-shadow: 0 0 6px rgba(43,232,255,.55); }
+      .tz-ley-ico.is-yo img { filter: drop-shadow(0 0 3px var(--c, #2be8ff)); }
       /* ---- Mis cobros (SeccionYape.jsx) y método al pedir el viaje ---- */
       .tz-cobro-campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
       .tz-cobro-campo > span { font-size: 12px; font-weight: 700; color: var(--text-dim); }
@@ -3345,7 +3362,7 @@ export default function Styles() {
       .tz-solicitud-metodo.is-activo { background: var(--tz-sol-color, #2be8ff); border-color: var(--tz-sol-color, #2be8ff); color: #02141c;
         box-shadow: 0 0 14px color-mix(in srgb, var(--tz-sol-color, #2be8ff) 60%, transparent); }
       .tz-pago-tienda { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
-      .tz-pago-tienda-metodos { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tz-pago-tienda-metodos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
       .tz-pago-tienda-paso { display: flex; flex-direction: column; gap: 8px; align-items: stretch;
         animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
       .tz-pago-tienda-paso .tz-contrato-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -8675,6 +8692,29 @@ export default function Styles() {
       .tz-guia-btn.is-principal { color: #03141b; background: linear-gradient(90deg, var(--cyan), #39ffb0); border-color: transparent; }
       .tz-guia-btn.is-principal:hover { color: #03141b; filter: brightness(1.12); }
       /* Dormido: "Zzz" que suben y se apagan. */
+      /* Don Peje fuera del chat: el aura en la esquina (AuraDonPeje.jsx). */
+      .tz-aura-dp { position: fixed; z-index: 3700; pointer-events: none;
+        transition: left .7s cubic-bezier(.34,1.3,.64,1), top .7s cubic-bezier(.34,1.3,.64,1), opacity .5s ease;
+        animation: tz-aura-dp-in .8s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-aura-dp-in { from { opacity: 0; transform: scale(.3); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-aura-dp-escala { position: absolute; left: 50%; top: 50%; transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+      .tz-aura-dp .tz-aura-centro { color: #fff; }
+      .tz-aura-dp.is-dormida .tz-aura-dp-escala { opacity: .55; filter: saturate(.7); transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .6s ease; }
+      .tz-aura-dp.is-tapada { opacity: .75; }
+      .tz-aura-dp-toque { position: absolute; inset: 12%; border-radius: 50%; border: 0; padding: 0; background: none; cursor: pointer;
+        pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent; }
+      .tz-aura-dp-toque:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+      .tz-aura-dp-zzz { position: absolute; z-index: 2; left: 62%; top: 4%; pointer-events: none; font-family: 'Orbitron', sans-serif;
+        font-weight: 900; color: #6fd8ff; text-shadow: 0 0 8px rgba(43,232,255,.9); }
+      .tz-aura-dp-zzz i { position: absolute; font-style: normal; opacity: 0; animation: tz-donpeje-zzz 3s ease-in-out infinite; }
+      .tz-aura-dp-zzz i:nth-child(1) { font-size: 17px; }
+      .tz-aura-dp-zzz i:nth-child(2) { font-size: 13px; animation-delay: 1s; }
+      .tz-aura-dp-zzz i:nth-child(3) { font-size: 10px; animation-delay: 2s; }
+      /* El cuadro de Don Peje ya no tiene cola: relleno parejo. */
+      .tz-guia-globo.is-cuadro .tz-guia-forma { padding: 14px 16px; }
+      .tz-guia-globo.is-cuadro.is-movil .tz-guia-forma { padding: 11px 12px; }
+      .tz-guia-globo.is-cuadro.is-compacto .tz-guia-forma { padding: 9px 10px; }
       .tz-donpeje-zzz { position: absolute; z-index: 2; left: 60%; top: 30%; pointer-events: none; font-family: 'Orbitron', sans-serif; font-weight: 900;
         color: #2be8ff !important; text-shadow: 0 0 10px rgba(43, 232, 255, .9) !important; } /* azul fijo: el tema de la tienda no lo cambia */
       .tz-donpeje-zzz i { position: absolute; font-style: normal; opacity: 0; animation: tz-donpeje-zzz 3s ease-in-out infinite; }

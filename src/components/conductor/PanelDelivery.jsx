@@ -68,21 +68,27 @@ export default function PanelDelivery({
     onToggle?.();
   };
 
+  // En «Ocupado» (panel Viajes) las tiendas no lo ven como repartidor
+  // (20270105100000): el switch lo dice para que no espere pedidos.
+  const ocupado = conductor.estado === "ocupado";
   const estado = sinPermiso
     ? "bloqueado"
     : repartiendo
       ? "repartiendo"
       : encendido && enCarrera
         ? "carrera"
-        : encendido
-          ? "activo"
-          : "apagado";
+        : encendido && ocupado
+          ? "pausa"
+          : encendido
+            ? "activo"
+            : "apagado";
   const etiqueta = {
     bloqueado: "DELIVERY APAGADO",
     apagado: "DELIVERY APAGADO",
     activo: "DELIVERY ACTIVO",
     repartiendo: `REPARTIENDO ${activos}/${MAX_REPARTOS}`,
     carrera: "EN CARRERA",
+    pausa: "NO DISPONIBLE",
   }[estado];
   const pista = {
     bloqueado: bloqueadoPor,
@@ -91,6 +97,7 @@ export default function PanelDelivery({
     repartiendo:
       activos >= MAX_REPARTOS ? "Entrega alguno para recibir más pedidos" : "Puedes aceptar más pedidos · entrégalos para apagar",
     carrera: "No recibes repartos hasta terminar el viaje · termínalo para apagar",
+    pausa: "Estás en Ocupado en Viajes: las tiendas no te ven · ponte Activo para recibir pedidos",
   }[estado];
 
   return (
@@ -126,7 +133,7 @@ export default function PanelDelivery({
           <Loader2 size={40} className="tz-spin" />
         ) : sinPermiso ? (
           <Ban size={44} color="var(--danger)" />
-        ) : estado === "carrera" ? (
+        ) : estado === "carrera" || estado === "pausa" ? (
           <Car size={44} color="var(--orange)" />
         ) : (
           <Bike size={44} color={repartiendo ? "var(--cyan)" : encendido ? "var(--green)" : "var(--text-dim)"} />

@@ -3,19 +3,24 @@ import { createPortal } from "react-dom";
 import { Volume2, VolumeX, ChevronRight, SkipForward, Play, Moon, Mic, MessageCircle } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import DonPeje from "./DonPeje";
+import AuraDonPeje from "./AuraDonPeje";
+import { hablar, callar, desbloquearVoz } from "./vozDonPeje";
 import ChatDonPeje from "./ChatDonPeje";
 import { TEMA_BASE, temaDe, temaPermitido } from "./temasDonPeje";
 import AuraVoz from "../chat/AuraVoz";
 import { PASOS, leerEstado } from "./pasosGuia";
 import { useEscucha, entenderOrden } from "./useEscucha";
 
-// Don Peje (fase 1, sin IA).
-//   * Despierto (el doble de grande; en el celular con un 12 % fuera de la
-//     pantalla para no tapar tanto) guía paso a paso: abre la pantalla que
-//     hace falta, pone el foco de luz en el campo, se para a su lado, lo mira
-//     y le habla en un globo con el estilo glitch de la nube "Hacer cliente".
-//   * Dormido: asomado en la esquina, con "Zzz". Tocarlo lo despierta: sigue
-//     la guía si falta, o pregunta "¿Qué necesitas?".
+// Don Peje.
+//   * Fuera del chat es un aura (AuraDonPeje) en la esquina inferior
+//     izquierda: un toque abre su cuadro retro (sin cola, crece hacia
+//     arriba) y mantenerla presionada dicta directo. El robot 3D y su nombre
+//     viven solo en su chat (ChatDonPeje).
+//   * La guía: abre la pantalla que hace falta, pone el foco de luz en el
+//     campo y la explica en el cuadro, en voz alta (vozDonPeje.js; el botón
+//     de sonido apaga la voz). Sin sonido de escritura.
+//   * Dormida: el aura tenue con "Zzz". Tocarla la despierta: sigue la guía
+//     si falta, o pregunta "¿Qué necesitas?".
 //   * Micrófono (como el del chat, con su aura): entiende órdenes simples
 //     ("siguiente", "a dormir", "la guía"…) hasta que llegue la IA.
 //   * Se muestra u oculta desde Configuraciones (EVENTO_MASCOTA).
@@ -334,6 +339,18 @@ function puntosNube(w, h, colaX, colaAbajo) {
   return p.map(([x, y]) => `${x},${y}`).join(" ");
 }
 
+// El cuadro retro de Don Peje (sin cola): las mismas esquinas en escalón.
+const FORMA_CUADRO = `polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px,
+  calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px),
+  calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px))`;
+function puntosCuadro(w, h) {
+  const p = [
+    [0, 8], [4, 8], [4, 4], [8, 4], [8, 0], [w - 8, 0], [w - 8, 4], [w - 4, 4], [w - 4, 8], [w, 8],
+    [w, h - 8], [w - 4, h - 8], [w - 4, h - 4], [w - 8, h - 4], [w - 8, h], [8, h], [8, h - 4], [4, h - 4], [4, h - 8], [0, h - 8],
+  ];
+  return p.map(([x, y]) => `${x},${y}`).join(" ");
+}
+
 function NubeSvg({ ancho, alto, puntos }) {
   return (
     <svg className="tz-guia-nube-svg" width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} aria-hidden="true">
@@ -398,8 +415,7 @@ export default function GuiaDonPeje({
   const pasosRol = sinGuia ? SIN_PASOS : PASOS[rol] || SIN_PASOS;
   const pantalla = usePantalla();
   const movil = pantalla.w < 640;
-  const despierto = { tam: movil ? 236 : 336 };
-  const dormidoTam = movil ? 170 : 230;
+  const auraTam = movil ? 92 : 108;
 
   const [guia, setGuia] = useState(null); // { paso, terminada, dormido }
   // Paso que pidió por su cuenta ("llévame a…"): solo ese, no toda la guía.
@@ -439,7 +455,6 @@ export default function GuiaDonPeje({
   const paso = modo === "guia" ? pasos[indice] : null;
   // Haciendo el paso: él se corre al costado y el globo queda en una línea.
   const trabajando = !!(paso && rect && !mensaje && !expandido && fase && (interactuo || fase.clave !== "base"));
-  const observaTam = movil ? 150 : 210;
   // Alto real del globo (para ubicarlo y no salirse de la pantalla).
   const globoRef = useRef(null);
   const [altoGlobo, setAltoGlobo] = useState(0);
@@ -461,10 +476,9 @@ export default function GuiaDonPeje({
   const espAbajo = rect ? pantalla.h - (rect.y + rect.h) - 18 : 0;
   const regionAbajo = espAbajo >= espArriba;
   const espRegion = Math.max(espArriba, espAbajo);
-  const altoEntero = Math.round(despierto.tam * 1.15);
-  const alCostado =
-    conMarco && !movil && (rect.x + rect.w + 14 + despierto.tam <= pantalla.w - 8 || rect.x - despierto.tam - 14 >= 8);
-  const asomado = conMarco && !alCostado && espRegion < altoTexto + 8 + altoEntero * 0.72;
+  // Fuera del chat Don Peje es el aura (AuraDonPeje): no se para junto al
+  // marco ni se asoma; el cuadro va arriba o abajo de lo enfocado.
+  const alCostado = false;
   // En el chat: chiquito en la cabecera (el mismo robot, sin cargar otro).
   const enChat = !!(chatAbierto && anclaChat);
   // Con un modal o una escena encima (o pausada) se hace a un lado para no
@@ -478,17 +492,10 @@ export default function GuiaDonPeje({
   const tapado = !!((hayVentana || pausada) && !enChat && !(paso && rect) && modo !== "dormido");
   const [foco, setFoco] = useState(null); // selector de lo que te muestra
   const zona = useZonaTapada(tapado, foco, () => setFoco(null));
-  const tapadoTam = movil ? (modo === "dormido" ? 124 : 140) : modo === "dormido" ? dormidoTam : despierto.tam;
-  const tam = enChat
-    ? anclaChat.w
-    : tapado
-      ? tapadoTam
-      : modo === "dormido"
-        ? dormidoTam
-        : trabajando || asomado
-          ? observaTam
-          : despierto.tam;
-  const tamH = Math.round(tam * 1.15);
+  // El aura se asoma por el borde con cualquier ventana encima (también dormida).
+  const auraAsomada = !!((hayVentana || pausada) && !enChat);
+  const tam = enChat ? anclaChat.w : auraTam;
+  const tamH = enChat ? Math.round(tam * 1.15) : tam;
 
   // Se vuelve a leer al abrir el chat y antes de responder si parecía
   // apagada (el superadmin la pudo prender con la app ya abierta).
@@ -531,7 +538,7 @@ export default function GuiaDonPeje({
       if (!vivo) return;
       const mio = g?.[rol] || {};
       setGuia(mio);
-      setOculta(!!g?.mascota?.oculta);
+      setOculta(false); // el aura siempre está (ya no se oculta desde Configuraciones)
       if (g?.mascota_tema?.tema) setTema(g.mascota_tema.tema);
       setEstado(e);
       setEstadoAhora(e);
@@ -707,7 +714,7 @@ export default function GuiaDonPeje({
     if (!paso?.objetivo) return undefined;
     const f = (e) => {
       const t = e.target;
-      if (!(t instanceof Element) || t.closest(".tz-guia-globo, .tz-donpeje")) return;
+      if (!(t instanceof Element) || t.closest(".tz-guia-globo, .tz-donpeje, .tz-aura-dp")) return;
       if (grupoRef.current.some((el) => el.contains(t))) {
         ultimaInteraccion.current = performance.now();
         setInteractuo(true);
@@ -735,7 +742,8 @@ export default function GuiaDonPeje({
     } catch {
       /* sin almacenamiento */
     }
-    setSaludo(ya ? "¿Qué necesitas?" : `¡Hola, ${primerNombre}! ¿Qué necesitas?`);
+    const pista = "Mantén presionada el aura para hablarme.";
+    setSaludo(ya ? `¿Qué necesitas? ${pista}` : `¡Hola, ${primerNombre}! ¿Qué necesitas? ${pista}`);
   };
 
   // ---- Lo que dice ahora: una respuesta libre, el paso o el "¿qué necesitas?".
@@ -768,11 +776,8 @@ export default function GuiaDonPeje({
     const t = setInterval(() => {
       i += 1;
       setEscrito(texto.slice(0, i));
-      if (i % 2 === 0) {
-        // Pitidos solo en los pasos de la guía: no cuando conversa.
-        if (!mensaje) pitido();
-        motor.current?.hablar(0.35 + Math.random() * 0.6);
-      }
+      // Sin sonido de escritura: ahora habla con su voz (vozDonPeje.js).
+      if (i % 2 === 0) motor.current?.hablar(0.35 + Math.random() * 0.6);
       if (i >= texto.length) {
         clearInterval(t);
         motor.current?.hablar(0);
@@ -790,86 +795,11 @@ export default function GuiaDonPeje({
   const donPos = useMemo(() => {
     const { w, h } = pantalla;
     if (enChat) return { x: Math.round(anclaChat.x), y: Math.round(anclaChat.y + anclaChat.h - tamH) };
-    if (tapado) {
-      // Abajo (con el globo encima) o arriba (con el globo debajo): donde
-      // menos pise lo que te muestra.
-      const altoG = altoGlobo || altoTexto;
-      const yAbajo = h - tamH * 0.82 - (movil ? 64 : 16);
-      const yArriba = movil ? 4 : 10;
-      let y = yAbajo;
-      const f = zona.foco;
-      if (f) {
-        const pisa = (a, b) => Math.max(0, Math.min(b, f.y + f.h + 10) - Math.max(a, f.y - 10));
-        const pAbajo = pisa(yAbajo + tamH * 0.2 - altoG - 12, h);
-        const pArriba = pisa(0, yArriba + tamH * 0.92 + altoG + 12);
-        if (pAbajo > pArriba) y = yArriba;
-      }
-      if (movil) return { x: Math.round(-tam * (modo === "dormido" ? 0.4 : 0.3)), y: Math.round(y) };
-      // Compu: entero en el margen más ancho junto a la ventana; si no
-      // entra, asomado por ese borde.
-      const v = zona.ventana;
-      const libreIzq = v ? Math.max(0, v.x) : 0;
-      const libreDer = v ? Math.max(0, w - (v.x + v.w)) : 0;
-      const der = libreDer >= libreIzq;
-      const libre = der ? libreDer : libreIzq;
-      const cuerpo = tam * 0.64;
-      let x;
-      if (v && libre >= cuerpo * 0.85) x = der ? v.x + v.w + libre / 2 - tam / 2 : libre / 2 - tam / 2;
-      else x = der ? w - tam * 0.58 : -tam * 0.42;
-      return { x: Math.round(x), y: Math.round(y) };
-    }
-    if (modo === "dormido") return { x: Math.round(-tam * 0.28), y: Math.round(h - tamH * (SAFARI_IOS ? 0.94 : 0.74)) };
-    const corte = movil ? 0.12 : 0; // en el celular, un poco fuera de la pantalla
-    const corteAbajo = SAFARI_IOS ? 0 : corte; // en Safari, entero sobre la barra
-    const margen = movil ? 0 : 8;
-    const esquina = (der, arriba) => ({
-      x: Math.round(der ? w - tam * (1 - corte) - margen : -tam * corte + margen),
-      y: Math.round(arriba ? margen : h - tamH * (1 - corteAbajo) - margen),
-    });
-    if (!rect) return esquina(false, false);
-    // Observando: asomado desde el costado con más lugar libre; si aun así
-    // pisaría el marco, arriba o abajo de él.
-    if (trabajando) {
-      const libreIzq = rect.x - 6;
-      const libreDer = w - (rect.x + rect.w) - 6;
-      const der = libreDer >= libreIzq;
-      const libre = Math.max(0, der ? libreDer : libreIzq);
-      const visible = Math.max(tam * 0.55, Math.min(tam * 0.92, libre));
-      const x = der ? w - visible : visible - tam;
-      let y = rect.y + rect.h / 2 - tamH * 0.55;
-      if (visible > libre + 12) {
-        const debajo = h - (rect.y + rect.h);
-        y = debajo >= rect.y ? rect.y + rect.h + 4 - tamH * 0.18 : rect.y - tamH * 0.95;
-      }
-      const yMax = h - tamH * (SAFARI_IOS ? 1 : 0.9);
-      return { x: Math.round(x), y: Math.round(Math.max(-tamH * 0.1, Math.min(yMax, y))) };
-    }
-    if (alCostado) {
-      const y = Math.max(8, Math.min(h - tamH - 8, rect.y + rect.h / 2 - tamH * 0.6));
-      if (rect.x + rect.w + 14 + tam <= w - 8) return { x: Math.round(rect.x + rect.w + 14), y: Math.round(y) };
-      return { x: Math.round(rect.x - tam - 14), y: Math.round(y) };
-    }
-    const der = rect.x + rect.w / 2 < w / 2 - 20;
-    if (asomado) {
-      // Se asoma desde el costado: del otro lado del marco si ahí entra; si
-      // no, más allá del globo; y si tampoco, se esconde del todo.
-      const visible = tam * 0.45;
-      const x = der ? w - visible : visible - tam;
-      const espOtro = regionAbajo ? espArriba : espAbajo;
-      const espTrasGlobo = espRegion - altoTexto - 8;
-      let y = null;
-      if (espOtro >= tamH * 0.8) y = regionAbajo ? rect.y - 18 - tamH : rect.y + rect.h + 18;
-      else if (espTrasGlobo >= tamH * 0.55) y = regionAbajo ? rect.y + rect.h + 18 + altoTexto + 8 : rect.y - 18 - altoTexto - 8 - tamH;
-      if (y === null) return { x: der ? w + 20 : -tam - 20, y: Math.round(Math.max(0, Math.min(h - tamH, rect.y))) };
-      return { x: Math.round(x), y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.8, y))) };
-    }
-    // Entero, pegado al globo justo donde apunta su cola: debajo del globo
-    // (la cabeza en su borde) o encima (los pies en su borde).
-    const altoReal = altoGlobo || altoTexto;
-    const { x } = esquina(der, false);
-    const y = regionAbajo ? rect.y + rect.h + 18 + altoReal - tamH * 0.16 : rect.y - 18 - altoReal - tamH * 0.93;
-    return { x, y: Math.round(Math.max(-tamH * 0.2, Math.min(h - tamH * 0.72, y))) };
-  }, [pantalla, rect, modo, movil, tam, tamH, trabajando, alCostado, asomado, regionAbajo, espArriba, espAbajo, espRegion, altoTexto, altoGlobo, enChat, anclaChat, tapado, zona]);
+    // El aura: en reposo en la esquina inferior izquierda (donde dormía el
+    // robot). Con una ventana encima, asomada por el borde para no estorbar.
+    const y = h - tam - (movil ? 78 : 22);
+    return { x: Math.round(auraAsomada ? -tam * 0.45 : movil ? 4 : 10), y: Math.round(y) };
+  }, [pantalla, movil, tam, tamH, enChat, anclaChat, auraAsomada]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La pose de "observando", mirando hacia el marco (o, escondido, hacia la pantalla).
   const ladoObserva =
@@ -877,7 +807,7 @@ export default function GuiaDonPeje({
       ? donPos.x + tam / 2 > pantalla.w / 2
         ? -1
         : 1
-      : !enChat && (trabajando || asomado) && rect
+      : !enChat && trabajando && rect
         ? donPos.x + tam / 2 < rect.x + rect.w / 2
           ? 1
           : -1
@@ -962,9 +892,10 @@ export default function GuiaDonPeje({
     }
     return {
       estilo,
-      forma: formaNube(colaX, enArriba),
+      // Cuadro sin cola (solo las esquinas en escalón): ya no apunta a nadie.
+      forma: FORMA_CUADRO,
       arriba: enArriba,
-      puntos: altoGlobo ? puntosNube(anchoGlobo, altoGlobo, colaX, enArriba) : null,
+      puntos: altoGlobo ? puntosCuadro(anchoGlobo, altoGlobo) : null,
     };
   }, [donPos, tam, tamH, pantalla, anchoGlobo, altoGlobo, trabajando, rect, conMarco, alCostado, regionAbajo, altoTexto]);
 
@@ -1485,6 +1416,8 @@ export default function GuiaDonPeje({
     setTimeout(() => {
       setPensando(false);
       anotar({ de: "peje", texto: r.texto, accion: r.accion, emocion: r.emocion, ...(r.mejorar ? { mejorar: r.mejorar } : {}) });
+      // Le habló por voz: le responde con su voz (si no la apagó).
+      if (extra.voz && sonidoRef.current) hablar(r.texto);
       // Algo que hacer fuera del chat (una tienda, opciones, aprobar la guía).
       // Una tarea pedida en plena guía (vender, cobrar…): la guía se pausa
       // (vuelve con «Ver la guía») para que su globo no diga «Seguir».
@@ -1519,8 +1452,9 @@ export default function GuiaDonPeje({
   };
   const enviarChat = ({ texto: t, imagen, via }) => {
     despertarAudio();
+    desbloquearVoz();
     anotar({ de: "yo", texto: t, imagen, ...(via ? { via } : {}) });
-    responderEnChat(t, { imagen });
+    responderEnChat(t, { imagen, ...(via === "voz" ? { voz: true } : {}) });
   };
 
   // ---- Micrófono.
@@ -1560,6 +1494,24 @@ export default function GuiaDonPeje({
     if (r.efecto) hacerEfecto(r.efecto, r.paso);
   };
   const escucha = useEscucha(alOir);
+
+  // ---- Su voz: lee lo que dice el cuadro (la guía y la charla). El botón
+  // de sonido la apaga. Las pistas de «te observo…» no se repiten en voz.
+  const [vozHablando, setVozHablando] = useState(false);
+  const sonidoRef = useRef(sonido);
+  sonidoRef.current = sonido;
+  const cuadroVisible = !!(modo && modo !== "dormido" && !chatAbierto && !pausada && texto);
+  useEffect(() => {
+    if (!sonido || !cuadroVisible || escucha.escuchando) {
+      if (!chatAbiertoRef.current) callar();
+      setVozHablando(false);
+      return;
+    }
+    if (trabajando && (texto === PISTA || texto === PISTA_VENTANA)) return;
+    hablar(texto, { onInicio: () => setVozHablando(true), onFin: () => setVozHablando(false) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveTexto, cuadroVisible, sonido, escucha.escuchando]);
+  useEffect(() => () => callar(), []);
 
   const abrirChat = () => {
     despertarAudio();
@@ -1649,6 +1601,8 @@ export default function GuiaDonPeje({
 
   const alternarSonido = () => {
     despertarAudio();
+    desbloquearVoz();
+    if (sonido) callar();
     setSonido((s) => {
       try {
         localStorage.setItem(CLAVE_SONIDO, s ? "0" : "1");
@@ -1659,8 +1613,39 @@ export default function GuiaDonPeje({
     });
   };
 
+  // ---- El aura (fuera del chat): un toque abre o cierra el cuadro;
+  // mantenerla presionada dicta directo (al soltar, se lo dice).
+  const cerrarCuadro = () => {
+    callar();
+    setMensaje(null);
+    setOido("");
+    guardar({ dormido: true });
+    setModo("dormido");
+  };
+  function tocarAura() {
+    despertarAudio();
+    desbloquearVoz();
+    if (escucha.escuchando) return escucha.detener();
+    if (modo === "dormido") return despertar();
+    cerrarCuadro();
+  }
+  function mantenerAura() {
+    despertarAudio();
+    desbloquearVoz();
+    callar();
+    if (modo === "dormido") {
+      guardar({ dormido: false });
+      setModo("charla");
+    }
+    setOido("");
+    if (!escucha.escuchando) escucha.iniciar();
+  }
+  function soltarAura() {
+    if (escucha.escuchando) escucha.detener();
+  }
+
   if (!modo || oculta || !estado) return null;
-  const hablando = modo !== "dormido" && !chatAbierto && !pausada && (texto || escucha.escuchando);
+  const hablando = cuadroVisible || (modo !== "dormido" && !chatAbierto && !pausada && escucha.escuchando);
 
   return (
     <>
@@ -1673,24 +1658,36 @@ export default function GuiaDonPeje({
           />,
           document.body
         )}
-      <DonPeje
-        pos={donPos}
-        tam={tam}
-        dormido={modo === "dormido"}
-        ahorro={modo === "dormido" || tapado}
-        onListo={(m) => {
-          motor.current = m;
-          m?.tema?.(temaDe(temaEnUso));
-          if (m && paso?.accion) m.hacer(paso.accion);
-          m?.observar?.(ladoObserva);
-        }}
-        onClick={modo === "dormido" ? despertar : undefined}
-        etiqueta={modo === "dormido" ? "Despertar a Don Peje" : "Don Peje"}
-      />
+      {enChat ? (
+        // El robot 3D solo vive en su chat (se carga al abrirlo).
+        <DonPeje
+          pos={donPos}
+          tam={tam}
+          onListo={(m) => {
+            motor.current = m;
+            m?.tema?.(temaDe(temaEnUso));
+          }}
+          etiqueta="Don Peje"
+        />
+      ) : (
+        <AuraDonPeje
+          pos={donPos}
+          tam={tam}
+          dormido={modo === "dormido"}
+          tapado={auraAsomada}
+          escuchando={escucha.escuchando}
+          hablando={vozHablando}
+          analizador={escucha.analizador}
+          onTocar={tocarAura}
+          onMantener={mantenerAura}
+          onSoltar={soltarAura}
+          onCancelar={() => escucha.cancelar()}
+        />
+      )}
       {hablando &&
         createPortal(
           <div
-            className={`tz-guia-globo tz-portal ${globo.arriba ? "is-arriba" : "is-abajo"} ${movil ? "is-movil" : ""} ${globo.puntos ? "con-svg" : ""} ${trabajando ? "is-compacto" : ""}`}
+            className={`tz-guia-globo tz-portal is-cuadro ${movil ? "is-movil" : ""} ${globo.puntos ? "con-svg" : ""} ${trabajando ? "is-compacto" : ""}`}
             style={globo.estilo}
             ref={globoRef}
             key={claveTexto}
@@ -1735,7 +1732,13 @@ export default function GuiaDonPeje({
                     <button type="button" className="tz-guia-icono" onClick={abrirChat} aria-label="Chatear con Don Peje" title="Chat">
                       <MessageCircle size={15} />
                     </button>
-                    <button type="button" className="tz-guia-icono" onClick={alternarSonido} aria-label={sonido ? "Silenciar" : "Activar sonido"}>
+                    <button
+                      type="button"
+                      className="tz-guia-icono"
+                      onClick={alternarSonido}
+                      aria-label={sonido ? "Apagar la voz" : "Encender la voz"}
+                      title={sonido ? "Apagar la voz" : "Encender la voz"}
+                    >
                       {sonido ? <Volume2 size={15} /> : <VolumeX size={15} />}
                     </button>
                     <button type="button" className="tz-guia-icono" onClick={dormir} aria-label="Dormir a Don Peje" title="A dormir">
@@ -1823,6 +1826,8 @@ export default function GuiaDonPeje({
           pensando={pensando}
           onEnviar={enviarChat}
           onCerrar={() => {
+            motor.current = null; // el robot se va con el chat
+            callar();
             setChatAbierto(false);
             setAnclaChat(null);
           }}

@@ -54,6 +54,29 @@ function specYo(iconoUrl, color) {
     iconAnchor: [15, 15],
   };
 }
+// Los mismos íconos del mapa, del tamaño de una letra, para la leyenda y
+// los tramos (sin deformar: el logo y el vehículo van con object-fit contain).
+function IcoTienda({ tienda }) {
+  return (
+    <span className="tz-ley-ico is-tienda" aria-hidden="true">
+      {tienda?.logo ? <img src={tienda.logo} alt="" /> : "🏪"}
+    </span>
+  );
+}
+function IcoDestino() {
+  return (
+    <span className="tz-ley-ico is-destino" aria-hidden="true">
+      🚩
+    </span>
+  );
+}
+function IcoYo({ iconoUrl, color }) {
+  return (
+    <span className="tz-ley-ico is-yo" style={{ "--c": color }} aria-hidden="true">
+      {iconoUrl && iconoUrl !== "cargando" ? <img src={iconoUrl} alt="" /> : iconoUrl === "cargando" ? null : "🚖"}
+    </span>
+  );
+}
 function iconoYo(iconoUrl, color) {
   return divIconLuz(specYo(iconoUrl, color), color, false);
 }
@@ -177,24 +200,31 @@ function RutaPreviewModal({ origen, destino, miPos, tienda = null, conductorId =
           <div className="tz-ruta-preview-tramos">
             {tramos.yoTienda && (
               <span>
-                🚖 → 🏪 <b>{textoDistancia(tramos.yoTienda.metros)}</b>
+                <IcoYo iconoUrl={marcador.iconoUrl} color={colorYo} /> → <IcoTienda tienda={tienda} />{" "}
+                <b>{textoDistancia(tramos.yoTienda.metros)}</b>
                 {tramos.yoTienda.seg ? ` · ${textoMinutos(tramos.yoTienda.seg)}` : ""}
               </span>
             )}
             {tramos.tiendaCliente && (
               <span>
-                🏪 → 🚩 <b>{textoDistancia(tramos.tiendaCliente.metros)}</b>
+                <IcoTienda tienda={tienda} /> → <IcoDestino /> <b>{textoDistancia(tramos.tiendaCliente.metros)}</b>
                 {tramos.tiendaCliente.seg ? ` · ${textoMinutos(tramos.tiendaCliente.seg)}` : ""}
               </span>
             )}
           </div>
         )}
         <div className="tz-ruta-preview-caption">
-          <span className={origen ? "" : "tz-ruta-preview-faltante"}>🏪 Sucursal{!origen && " (sin coordenadas)"}</span>
+          <span className={origen ? "" : "tz-ruta-preview-faltante"}>
+            <IcoTienda tienda={tienda} /> Sucursal{!origen && " (sin coordenadas)"}
+          </span>
           {" · "}
-          <span className={destino ? "" : "tz-ruta-preview-faltante"}>🚩 Entrega{!destino && " (sin coordenadas)"}</span>
+          <span className={destino ? "" : "tz-ruta-preview-faltante"}>
+            <IcoDestino /> Entrega{!destino && " (sin coordenadas)"}
+          </span>
           {" · "}
-          <span className={miPos ? "" : "tz-ruta-preview-faltante"}>🚖 Tu posición{!miPos && " (ubicando…)"}</span>
+          <span className={miPos ? "" : "tz-ruta-preview-faltante"}>
+            <IcoYo iconoUrl={marcador.iconoUrl} color={colorYo} /> Tu posición{!miPos && " (ubicando…)"}
+          </span>
         </div>
       </div>
     </div>,

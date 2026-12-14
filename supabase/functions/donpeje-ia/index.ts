@@ -73,9 +73,9 @@ const NIVELES: Record<string, { max_tokens: number; rondas: number; datos: numbe
 
 const QUE_HACE: Record<string, string> = {
   pasajero: `Es PASAJERO en Taxi PE. Puede: elegir su localidad, tocar el radar para marcar su destino en el mapa y ver los taxis cercanos, ver el perfil de un conductor (calificaciones, vehículo), pedirle el viaje tocando su taxi en el radar (con el destino ya marcado) y acordar el precio con él por Mensajes, juntar gemas con sus viajes y compras (y usarlas para pagar parte), calificar y reportar al terminar un viaje, y editar su perfil. El precio del viaje se acuerda con el conductor: tú no lo fijas ni pides taxis por él.`,
-  conductor: `Es CONDUCTOR en Taxi PE. Puede: ponerse Activo con su interruptor para que los pasajeros lo vean, cambiar entre los paneles Viajes y Delivery (en Delivery le llegan pedidos de tiendas para repartir), conversar con pasajeros y tiendas en Mensajes, ver su perfil (foto, vehículo, membresía, calificaciones), juntar gemas, renovar o mejorar su membresía con un recolector o por Yape/banco, ver su Dashboard (si su membresía lo incluye) y cerrar su turno al terminar el día. Tú no aceptas viajes ni pedidos por él.`,
-  recolector: `Es RECOLECTOR en Taxi PE: vende membresías a los conductores. Puede: registrar a un conductor nuevo y verificar su número, hacer la recarga rápida (elige el plan, cobra y listo), ver lo cobrado hoy y el cupo de conductores que le queda, recargar su propio saldo de recolector, ver su Dashboard (si su membresía lo incluye) y hacer el cierre de su turno. Tú no cobras ni recargas por él.`,
-  admin: `Es el ADMINISTRADOR de Taxi PE (dueño de la plataforma). Puede: ver las ventas y usuarios conectados de hoy, manejar el directorio de conductores (membresía, estado, datos), aprobar en Peticiones los pagos de membresías y recargas por Yape o banco, revisar Reportes, administrar Usuarios (pasajeros, conductores, recolectores), configurar membresías y paquetes, ver su Dashboard y cerrar la caja del día. En Ajustes prende la IA de Don Peje y decide los tokens. Tú no apruebas pagos ni cambias nada por él.`,
+  conductor: `Es CONDUCTOR en Taxi PE. Puede: ponerse Activo con su interruptor para que los pasajeros lo vean, cambiar entre los paneles Viajes y Delivery (en Delivery le llegan pedidos de tiendas para repartir), conversar con pasajeros y tiendas en Mensajes, ver su perfil (foto, vehículo, membresía, calificaciones), juntar gemas, renovar o mejorar su membresía en un punto de recarga o por Yape/banco, ver su Dashboard (si su membresía lo incluye) y cerrar su turno al terminar el día. Tú no aceptas viajes ni pedidos por él.`,
+  recolector: `Es un PUNTO DE RECARGA (en la app, «Punto P») de Taxi PE: vende membresías a los conductores. Puede: registrar a un conductor nuevo y verificar su número, hacer la recarga rápida (elige el plan, cobra y listo), ver lo cobrado hoy y el cupo de conductores que le queda, recargar su propio saldo de punto de recarga, ver su Dashboard (si su membresía lo incluye) y hacer el cierre de su turno. Tú no cobras ni recargas por él.`,
+  admin: `Es el ADMINISTRADOR de Taxi PE (dueño de la plataforma). Puede: ver las ventas y usuarios conectados de hoy, manejar el directorio de conductores (membresía, estado, datos), aprobar en Peticiones los pagos de membresías y recargas por Yape o banco, revisar Reportes, administrar Usuarios (pasajeros, conductores, puntos de recarga), configurar membresías y paquetes, ver su Dashboard y cerrar la caja del día. En Ajustes prende la IA de Don Peje y decide los tokens. Tú no apruebas pagos ni cambias nada por él.`,
 };
 
 const FECHA = { type: "string", description: "Fecha en formato AAAA-MM-DD (hora de Perú)." };
@@ -89,7 +89,7 @@ function herramientas(rol: string) {
           description:
             rol === "conductor"
               ? "Lee el dashboard del conductor en un rango de fechas: viajes y deliveries, lo que ganó, horas trabajadas, horas pico, calificaciones y gemas (solo los módulos e historial que incluye su membresía; si no lo incluye devuelve un error)."
-              : "Lee el dashboard del recolector en un rango de fechas: lo cobrado, membresías vendidas, conductores atendidos, métodos de pago, horas pico y gemas (solo los módulos e historial que incluye su membresía; si no lo incluye devuelve un error).",
+              : "Lee el dashboard del punto de recarga en un rango de fechas: lo cobrado, membresías vendidas, conductores atendidos, métodos de pago, horas pico y gemas (solo los módulos e historial que incluye su membresía; si no lo incluye devuelve un error).",
           parameters: { type: "object", properties: { desde: FECHA, hasta: FECHA }, required: ["desde", "hasta"] },
         },
       },
@@ -101,7 +101,7 @@ function herramientas(rol: string) {
         function: {
           name: "datos_plataforma",
           description:
-            "Lee el dashboard de Taxi PE en un rango de fechas: viajes, ventas de membresías y recargas, conductores, recolectores y pasajeros activos, horas pico y zonas.",
+            "Lee el dashboard de Taxi PE en un rango de fechas: viajes, ventas de membresías y recargas, conductores, puntos de recarga y pasajeros activos, horas pico y zonas.",
           parameters: { type: "object", properties: { desde: FECHA, hasta: FECHA }, required: ["desde", "hasta"] },
         },
       },
@@ -220,6 +220,7 @@ ${directorio ? textoDirectorio(rol, directorio) : ""}
 
 Cómo respondes (nivel "${nivel}"): ${NIVELES[nivel]?.estilo || NIVELES.breve.estilo} Siempre acertado: si no estás seguro, dilo.
 - Texto plano, sin markdown. Un emoji como mucho.
+- A quienes venden membresías y recargas a los conductores llámalos siempre «puntos de recarga» (en la app: «Punto P»); nunca digas «recolector».
 ${
   conDatos
     ? "- Para preguntas sobre números (ganancias, viajes, cobros, horas, calificaciones, gemas…) usa la herramienta de datos con el rango de fechas correcto; combina varias consultas si hace falta. Nunca inventes números."
