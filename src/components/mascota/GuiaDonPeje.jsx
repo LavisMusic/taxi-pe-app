@@ -18,6 +18,7 @@ import ChatDonPeje from "./ChatDonPeje";
 import { TEMA_BASE, temaDe, temaPermitido } from "./temasDonPeje";
 import { PASOS, leerEstado } from "./pasosGuia";
 import { useEscucha, entenderOrden } from "./useEscucha";
+import { esIOS } from "../../lib/push";
 
 // Don Peje.
 //   * Fuera del chat es un aura (AuraDonPeje) en la esquina inferior
@@ -151,9 +152,9 @@ const abrir = (detalle) => window.dispatchEvent(new CustomEvent(EVENTO_GUIA_ABRI
 const CLAVE_SONIDO = CLAVE_SONIDO_DONPEJE;
 const leerSonido = () => {
   try {
-    return localStorage.getItem(CLAVE_SONIDO) !== "0";
+    return localStorage.getItem(CLAVE_SONIDO) === "1"; // apagada hasta que la encienda
   } catch {
-    return true;
+    return false;
   }
 };
 
@@ -324,7 +325,16 @@ function usePitidos(activo) {
     o.start();
     o.stop(c.currentTime + 0.06);
   }, [activo]);
-  return { despertar, pitido };
+  // iPhone: con el audio de la página encendido, el dictado no oye el
+  // micrófono. Se pausa antes de escuchar.
+  const pausar = useCallback(() => {
+    try {
+      if (ctx.current && ctx.current.state === "running") ctx.current.suspend();
+    } catch {
+      /* sin audio */
+    }
+  }, []);
+  return { despertar, pitido, pausar };
 }
 
 // Forma de la nube pixelada (esquinas en escalón) con la cola hacia Don
@@ -484,7 +494,7 @@ export default function GuiaDonPeje({
   // Tema elegido (en la cuenta: mi_guia_guardar "mascota_tema"); se usa solo
   // si su plan lo incluye (si no, el de siempre).
   const [tema, setTema] = useState(TEMA_BASE);
-  const { despertar: despertarAudio, pitido } = usePitidos(sonido);
+  const { despertar: despertarAudio, pitido, pausar: pausarAudio } = usePitidos(sonido);
   const primerNombre = (nombre || "").split(" ")[0] || "amigo";
 
   const pasos = useMemo(() => (estado ? pasosRol.filter((p) => !p.hecho || !p.hecho(estado)) : []), [pasosRol, estado]);
@@ -1101,11 +1111,16 @@ export default function GuiaDonPeje({
       empezarRef.current();
     };
     const sonidoCambio = (e) => setSonido(!!e.detail?.on);
+    // «Mejorar plan / membresía» desde el chat: se abre solo el modal de
+    // recarga; Don Peje no abre su cuadro (se queda dormido en su esquina).
+    const alMejorar = () => setTimeout(() => dormirRef.current?.(), 0);
     window.addEventListener(EVENTO_GUIA_REPETIR, repetir);
     window.addEventListener(EVENTO_SONIDO, sonidoCambio);
+    window.addEventListener(EVENTO_MEJORAR_DONPEJE, alMejorar);
     return () => {
       window.removeEventListener(EVENTO_GUIA_REPETIR, repetir);
       window.removeEventListener(EVENTO_SONIDO, sonidoCambio);
+      window.removeEventListener(EVENTO_MEJORAR_DONPEJE, alMejorar);
     };
   }, []);
 
@@ -1592,9 +1607,13 @@ export default function GuiaDonPeje({
     cerrarCuadro();
   }
   function mantenerAura() {
-    despertarAudio();
-    desbloquearVoz();
     callar();
+    // iPhone: nada de audio antes de dictar (le quita el micrófono al dictado).
+    if (esIOS()) pausarAudio();
+    else {
+      despertarAudio();
+      desbloquearVoz();
+    }
     if (modo === "dormido") {
       guardar({ dormido: false });
       setModo("charla");

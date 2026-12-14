@@ -5,9 +5,9 @@ import { VELOCIDADES_VOZ, EVENTO_VELOCIDAD_VOZ, velocidadVoz, guardarVelocidadVo
 
 const leerSonido = () => {
   try {
-    return localStorage.getItem(CLAVE_SONIDO_DONPEJE) !== "0";
+    return localStorage.getItem(CLAVE_SONIDO_DONPEJE) === "1"; // apagada hasta que la encienda
   } catch {
-    return true;
+    return false;
   }
 };
 

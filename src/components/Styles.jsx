@@ -8599,7 +8599,8 @@ export default function Styles() {
       .tz-dlv-bubble.tz-dp-burbuja p { color: #e8fbff; }
       .tz-dp-entra { animation: tz-dp-entra .45s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left bottom; }
       .tz-dlv-bubble-mine.tz-dp-entra { transform-origin: right bottom; }
-      @keyframes tz-dp-entra { from { opacity: 0; transform: translateY(10px) scale(.85); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+      /* Sin desenfoque: en iPhone dejaba rayas pintadas sobre el texto del chat. */
+      @keyframes tz-dp-entra { from { opacity: 0; transform: translateY(10px) scale(.85); } to { opacity: 1; transform: none; } }
       .tz-dp-chat-foto { display: block; max-width: 100%; max-height: 220px; border-radius: 9px; margin-bottom: 4px; object-fit: cover; }
       .tz-dp-chat .tz-dlv-bubble-time { display: inline-flex; align-items: center; gap: 3px; }
       /* Detalles (tocar "DON PEJE"). */
