@@ -3323,6 +3323,26 @@ export default function Styles() {
       .tz-renovar-copiar-etiqueta { grid-area: etiqueta; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
       .tz-renovar-copiar-valor { grid-area: valor; font-size: 16px; font-weight: 700; letter-spacing: 0.03em; word-break: break-all; }
       .tz-renovar-copiar-accion { grid-area: accion; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--cyan); }
+      /* ---- Mis cobros (SeccionYape.jsx) y método al pedir el viaje ---- */
+      .tz-cobro-campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+      .tz-cobro-campo > span { font-size: 12px; font-weight: 700; color: var(--text-dim); }
+      .tz-cobro-campo .tz-amount-input { margin: 0; letter-spacing: .06em; }
+      .tz-cobro-guardar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+      .tz-solicitud-metodos { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+      .tz-solicitud-metodos > small { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
+      .tz-solicitud-metodos > div { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tz-solicitud-metodos > p { margin: 0; font-size: 11.5px; color: var(--text-dim); animation: tz-copiar-abre .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-solicitud-metodo { padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer; color: var(--text);
+        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+        transition: background .3s, border-color .3s, box-shadow .3s, transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-solicitud-metodo:active { transform: scale(.92); }
+      .tz-solicitud-metodo.is-activo { background: var(--tz-sol-color, #2be8ff); border-color: var(--tz-sol-color, #2be8ff); color: #02141c;
+        box-shadow: 0 0 14px color-mix(in srgb, var(--tz-sol-color, #2be8ff) 60%, transparent); }
+      .tz-pago-tienda { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+      .tz-pago-tienda-metodos { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tz-pago-tienda-paso { display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+        animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-pago-tienda-paso .tz-contrato-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
       /* ---- Puntos de recarga (PuntosRecarga.jsx / MiPuntoRecarga.jsx) ---- */
       .tz-puntos-recarga { display: flex; flex-direction: column; gap: 10px; }
       .tz-puntos-recarga-mapa { height: 240px; border-radius: 16px; overflow: hidden; }

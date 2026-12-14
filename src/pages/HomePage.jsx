@@ -660,7 +660,7 @@ export default function HomePage() {
             viajeFinalizado.cerrar();
             // Con Yape, se abre su chat con el número para copiarlo.
             if (!cid) return;
-            supabase.rpc("taxi_yape_de_conductor", { p_conductor_id: cid }).then(({ data }) => {
+            supabase.rpc("taxi_cobro_de_conductor", { p_conductor_id: cid }).then(({ data }) => {
               if (!data?.numero) return;
               setChatAuto(false);
               setChatEnMensajes(false);

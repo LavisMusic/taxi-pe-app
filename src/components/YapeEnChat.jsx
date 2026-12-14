@@ -6,8 +6,10 @@ import { Check, Copy, Smartphone } from "lucide-react";
 // viaje o al confirmar la entrega; al copiarlo el número se borra y queda
 // un botoncito para verlo una vez más (y se vuelve a borrar al copiarlo).
 //
-// `cargar()`: promesa con { numero, nombre } o null (sin Yape: no se ve
-// nada). `clave`: recuerda en este navegador que ya lo copió.
+// `cargar()`: promesa con { numero, nombre, metodo } o null (sin número o
+// en efectivo: no se ve nada). `metodo`: YAPE, PLIN u OTROS (= su CCI).
+// `clave`: recuerda en este navegador que ya lo copió.
+const NOMBRE_METODO = { YAPE: "Yape", PLIN: "Plin", OTROS: "Transferencia" };
 
 const leerCopiado = (clave) => {
   try {
@@ -69,6 +71,9 @@ export default function YapeEnChat({ cargar, clave }) {
   }, [clave]);
 
   if (!datos) return null;
+  const metodo = NOMBRE_METODO[datos.metodo] ? datos.metodo : "YAPE";
+  const nombreMetodo = NOMBRE_METODO[metodo];
+  const que = metodo === "OTROS" ? "CCI" : "número";
 
   const copiar = async () => {
     const ok = await copiarTexto(datos.numero);
@@ -90,20 +95,22 @@ export default function YapeEnChat({ cargar, clave }) {
   if (!visible) {
     return (
       <button type="button" className="tz-yape-chat-mini" onClick={() => setVisible(true)}>
-        <Smartphone size={13} /> Copiar Yape
+        <Smartphone size={13} /> Copiar {metodo === "OTROS" ? "CCI" : nombreMetodo}
       </button>
     );
   }
 
   return (
     <div className={`tz-yape-chat ${saliendo ? "is-saliendo" : ""}`}>
-      <div className="tz-yape-chat-tarjeta" role="dialog" aria-label="Yape para pagar">
+      <div className="tz-yape-chat-tarjeta" role="dialog" aria-label={`${nombreMetodo} para pagar`}>
         <span className="tz-yape-chat-logo">
           <Smartphone size={18} />
         </span>
-        <p className="tz-yape-chat-titulo">Yape de {datos.nombre || "tu conductor"}</p>
+        <p className="tz-yape-chat-titulo">
+          {nombreMetodo} de {datos.nombre || "tu conductor"}
+        </p>
         <button type="button" className={`tz-yape-chat-copiar ${copiado ? "is-ok" : ""}`} onClick={copiar}>
-          {copiado ? <Check size={15} /> : <Copy size={15} />} {copiado ? "¡Copiado!" : "Copiar número"}
+          {copiado ? <Check size={15} /> : <Copy size={15} />} {copiado ? "¡Copiado!" : `Copiar ${que}`}
         </button>
         <p className="tz-yape-chat-nota">
           {fallo ? "No se pudo copiar: toca el botón otra vez." : "Cópialo, págale desde tu app y listo."}

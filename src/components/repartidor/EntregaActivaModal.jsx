@@ -13,6 +13,7 @@ import AdjuntoMensaje from "../chat/AdjuntoMensaje";
 import { claseNota } from "../../lib/adjuntosChat";
 import MapaEntrega from "./MapaEntrega";
 import NombreEntrega from "./NombreEntrega";
+import PagoATienda, { COMO_PAGO } from "./PagoATienda";
 
 // Pantalla de la entrega en curso para el repartidor. Ver DELIVERY.md §7.
 //   aceptado → (paga los productos en la tienda + la tienda confirma) → en_ruta → entregado
@@ -429,16 +430,9 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
             <div className="tz-pago-envio tz-pago-envio-pagado">
               <p>
                 🏪 Al llegar, paga <strong>{formatSoles(prod.monto)}</strong> por los productos. Con la confirmación de la
-                tienda sales con el pedido.
+                tienda sales con el pedido. ¿Cómo le pagas?
               </p>
-              <div className="tz-pago-envio-acciones">
-                <button type="button" className="tz-contrato-btn" disabled={!!pagando} onClick={() => pagueProducto("EFECTIVO")}>
-                  {pagando === "EFECTIVO" ? <Loader2 size={14} className="tz-spin" /> : <Banknote size={14} />} Pagué en efectivo
-                </button>
-                <button type="button" className="tz-contrato-btn tz-contrato-btn-si" disabled={!!pagando} onClick={() => pagueProducto("YAPE")}>
-                  {pagando === "YAPE" ? <Loader2 size={14} className="tz-spin" /> : <Smartphone size={14} />} Pagué por Yape
-                </button>
-              </div>
+              <PagoATienda entregaId={entrega.id} pagando={pagando} onPague={pagueProducto} />
             </div>
           )}
           {estado === "aceptado" && prod.falta && prod.pagadoAt && (
@@ -449,20 +443,13 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
                     ⚠️ La tienda dice que todavía no recibió tu pago de <strong>{formatSoles(prod.monto)}</strong>. Revísalo con
                     ella.
                   </p>
-                  <div className="tz-pago-envio-acciones">
-                    <button type="button" className="tz-contrato-btn" disabled={!!pagando} onClick={() => pagueProducto("EFECTIVO")}>
-                      {pagando === "EFECTIVO" ? <Loader2 size={14} className="tz-spin" /> : <Banknote size={14} />} Pagué en efectivo
-                    </button>
-                    <button type="button" className="tz-contrato-btn tz-contrato-btn-si" disabled={!!pagando} onClick={() => pagueProducto("YAPE")}>
-                      {pagando === "YAPE" ? <Loader2 size={14} className="tz-spin" /> : <Smartphone size={14} />} Pagué por Yape
-                    </button>
-                  </div>
+                  <PagoATienda entregaId={entrega.id} pagando={pagando} onPague={pagueProducto} />
                 </>
               ) : (
                 <>
                   <Loader2 size={15} className="tz-spin" />
                   <span>
-                    Le avisaste que pagaste {formatSoles(prod.monto)} {prod.metodo === "EFECTIVO" ? "en efectivo" : "por Yape"}.
+                    Le avisaste que pagaste {formatSoles(prod.monto)} {COMO_PAGO[prod.metodo] || ""}.
                     Esperando que la tienda lo confirme…
                   </span>
                 </>

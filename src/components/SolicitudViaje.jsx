@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_META, ICONO_META } from "../lib/banderaMeta";
 import { createPortal } from "react-dom";
-import { Loader2, MapPin, Route, Clock } from "lucide-react";
+import { Loader2, MapPin, Route, Clock, Wallet } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import MapaGoogle from "./MapaGoogle";
 import MapaNoDisponible from "./MapaNoDisponible";
@@ -221,6 +221,7 @@ export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8
   const destino = punto(mensaje?.destino_lat, mensaje?.destino_lng);
   const precio = Number(String(mensaje?.mensaje || "").replace(",", ".").match(/(\d+(?:\.\d+)?)/)?.[1]) || null;
   const gemas = Number(mensaje?.gemas_cantidad) || 0;
+  const pagaCon = { YAPE: "Yape", PLIN: "Plin", OTROS: "transferencia", EFECTIVO: "efectivo" }[mensaje?.metodo_pago] || null;
 
   // El conductor ve la ruta desde donde está él.
   const [miPunto, setMiPunto] = useState(null);
@@ -282,6 +283,11 @@ export function TarjetaSolicitud({ mensaje, estado, soyConductor, color = "#2be8
           {mensaje?.destino_nombre && (
             <p>
               <MapPin size={13} /> <span>{mensaje.destino_nombre}</span>
+            </p>
+          )}
+          {pagaCon && (
+            <p className="tz-solicitud-paga">
+              <Wallet size={13} /> <span>Paga con {pagaCon}</span>
             </p>
           )}
           <p>
@@ -347,6 +353,7 @@ const MENSAJES_SOLICITAR = {
   max_solicitudes: "Ya tienes 3 solicitudes esperando respuesta. Espera a que alguna se responda o venza.",
   muy_lejos: "El destino está demasiado lejos para un viaje en taxi.",
   sin_tarifa: "Este conductor todavía no tiene una tarifa configurada. Elige otro en el Radar.",
+  metodo_no_disponible: "Este conductor ya no recibe ese método de pago: elige otro.",
   puntos_invalidos: "No pudimos ubicar tu punto de recojo. Márcalo en el mapa.",
   sin_permiso: "Inicia sesión como pasajero para pedir un viaje.",
 };
@@ -363,6 +370,9 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
   const [cantidadGema, setCantidadGema] = useState(1);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
+  // Cómo le paga (20270119100000): efectivo o los que recibe ESTE conductor.
+  const [metodos, setMetodos] = useState(null);
+  const [metodo, setMetodo] = useState("EFECTIVO");
 
   const leerGps = async () => {
     setGps("buscando");
@@ -385,10 +395,19 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
     supabase.rpc("taxi_gema_para_oferta", { p_conductor_id: conductor.id }).then(({ data, error: e }) => {
       if (vivo && !e && data) setGema(data);
     });
+    supabase.rpc("taxi_metodos_conductor", { p_conductor_id: conductor.id }).then(({ data, error: e }) => {
+      if (vivo && !e && data) setMetodos(data);
+    });
     return () => {
       vivo = false;
     };
   }, [conductor.id]);
+  const opcionesPago = [
+    { key: "EFECTIVO", label: "Efectivo" },
+    ...(metodos?.yape ? [{ key: "YAPE", label: "Yape" }] : []),
+    ...(metodos?.plin ? [{ key: "PLIN", label: "Plin" }] : []),
+    ...(metodos?.transferencia ? [{ key: "OTROS", label: "Transferencia" }] : []),
+  ];
 
   const ruta = useRutaSolicitud({ desde: origen, hasta: destinoPt });
   const tramo = ruta.tramos[0];
@@ -425,6 +444,7 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
       p_destino_nombre: destino?.nombre || null,
       p_km: ruta.estado === "ok" && km != null ? Number(km.toFixed(2)) : null,
       p_gemas: nGemas,
+      p_metodo: metodo,
     });
     setEnviando(false);
     if (e) {
@@ -500,6 +520,26 @@ export function ComponerSolicitud({ conductor, destino, color = "#2be8ff", icono
       </div>
       {gema?.activo && precio != null && (
         <InterruptorGema gema={gema} tarifa={precio} activo={usarGema} onCambiar={setUsarGema} cantidad={cantidadGema} onCantidad={setCantidadGema} />
+      )}
+      {opcionesPago.length > 1 && (
+        <div className="tz-solicitud-metodos" role="radiogroup" aria-label="Cómo pagas">
+          <small>¿Cómo le pagas?</small>
+          <div>
+            {opcionesPago.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                role="radio"
+                aria-checked={metodo === o.key}
+                className={`tz-solicitud-metodo ${metodo === o.key ? "is-activo" : ""}`}
+                onClick={() => setMetodo(o.key)}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          {metodo !== "EFECTIVO" && <p>Al terminar el viaje te aparece el botón para copiar su número.</p>}
+        </div>
       )}
       {cotizacion?.status && <p className="tz-error tz-solicitud-error">{MENSAJES_SOLICITAR[cotizacion.status] || "No se pudo calcular el precio. Intenta de nuevo."}</p>}
       <button type="button" className="tz-solicitud-enviar" disabled={!listo} onClick={enviar}>

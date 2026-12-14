@@ -66,6 +66,10 @@ Deno.serve(async (req) => {
       // repartidor (Yape o efectivo) al recibir.
       negocio_id: typeof p.negocio_id === "string" && /^[0-9a-f-]{36}$/i.test(p.negocio_id) ? p.negocio_id : null,
       cliente_metodo_pago: ["YAPE", "PLIN", "OTROS", "EFECTIVO"].includes(p.cliente_metodo_pago) ? p.cliente_metodo_pago : null,
+      // 20270119100000: los números de la tienda para que el repartidor le
+      // pague los productos (solo los copia él, por rpc_entrega_pago_negocio).
+      negocio_pago_yape: /^9\d{8}$/.test(String(p.negocio_pago_yape ?? "")) ? String(p.negocio_pago_yape) : null,
+      negocio_pago_cci: /^\d{20}$/.test(String(p.negocio_pago_cci ?? "")) ? String(p.negocio_pago_cci) : null,
       pin,
     })
     .select("id, session_token")

@@ -455,9 +455,10 @@ function contieneTelefono(texto) {
 // la base, son puramente efímeros. El layout (footer fijo + mensajes
 // scrolleables) es el mismo de siempre, no se toca acá — lo único
 // nuevo es el panel de "viaje iniciado" arriba de los mensajes.
-// Yape del conductor al terminar el viaje (20270116100000).
+// Número del conductor (Yape, Plin o CCI, según lo que eligió el pasajero)
+// al terminar el viaje (20270119100000).
 const cargarYapeConductor = (conductorId) =>
-  supabase.rpc("taxi_yape_de_conductor", { p_conductor_id: conductorId }).then(({ data, error }) => (error ? null : data));
+  supabase.rpc("taxi_cobro_de_conductor", { p_conductor_id: conductorId }).then(({ data, error }) => (error ? null : data));
 
 export default function ChatWindow({
   mensajes,
