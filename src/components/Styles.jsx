@@ -10135,6 +10135,73 @@ export default function Styles() {
       .tz-tarifa-form-acciones { display: flex; justify-content: flex-end; gap: 8px; }
       @media (max-width: 480px) { .tz-tarifa-form-grid { grid-template-columns: 1fr; } }
 
+      /* Bonos de bienvenida: gestor del superadmin (GestorBonosModal.jsx) y
+         tarjeta del bono en la lista de membresías (TarjetaBono.jsx). */
+      @keyframes tz-bono-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+      @keyframes tz-bono-late { 0%, 100% { box-shadow: 0 0 10px rgba(255,79,216,0.25); } 50% { box-shadow: 0 0 26px rgba(255,79,216,0.6); } }
+      .tz-bonos-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .tz-bono-fila {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft);
+        animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both;
+        transition: border-color .3s ease, box-shadow .3s ease, opacity .3s ease;
+      }
+      .tz-bono-fila.is-vigente { border-color: rgba(255,79,216,0.55); box-shadow: 0 0 16px rgba(255,79,216,0.22); }
+      .tz-bono-fila.is-pausado { opacity: .6; }
+      .tz-bono-fila.is-editando { display: block; border-color: rgba(43,232,255,0.4); }
+      .tz-bono-quien { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .tz-bono-quien strong { color: var(--text); font-size: 14.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .tz-bono-quien span { color: var(--text-dim); font-size: 12.5px; }
+      .tz-bono-badge { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px;
+        color: #ff4fd8; background: rgba(255,79,216,0.12); border: 1px solid rgba(255,79,216,0.5); animation: tz-bono-in .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-badge.is-pausa { color: #ff9d3d; background: rgba(255,157,61,0.12); border-color: rgba(255,157,61,0.5); }
+      .tz-bono-canjes { display: inline-flex; align-items: center; gap: 5px; color: var(--cyan) !important; }
+      .tz-bono-acciones { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .tz-bono-mini {
+        width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        border: 1px solid rgba(43,232,255,0.4); background: rgba(43,232,255,0.06); color: var(--cyan);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+      }
+      .tz-bono-mini:hover { transform: scale(1.1); box-shadow: 0 0 12px rgba(43,232,255,0.35); }
+      .tz-bono-mini:active { transform: scale(.9); }
+      .tz-bono-mini.is-peligro { border-color: rgba(255,84,112,0.5); background: rgba(255,84,112,0.08); color: var(--danger, #ff5470); }
+      .tz-bono-confirmar { height: 32px; padding: 0 12px; border-radius: 10px; border: none; background: var(--danger, #ff5470); color: #fff; font-weight: 800; cursor: pointer; animation: tz-bono-in .35s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+      .tz-bono-chip { padding: 7px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--text-dim);
+        background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft);
+        transition: color .25s ease, background .3s ease, border-color .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-bono-chip:hover { transform: scale(1.04); }
+      .tz-bono-chip.is-activo { color: #ff4fd8; background: rgba(255,79,216,0.12); border-color: rgba(255,79,216,0.55); box-shadow: 0 0 14px rgba(255,79,216,0.3); }
+      .tz-bono-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .tz-bono-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .tz-bono-campo > span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-bono-ancho { grid-column: 1 / -1; }
+      .tz-bono-nota { margin: 0; font-size: 12px; color: var(--text-dim); }
+      .tz-bono-form-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+      @media (max-width: 480px) { .tz-bono-grid { grid-template-columns: 1fr; } }
+
+      .tz-bono-tarjeta {
+        position: relative; display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding: 14px 14px 12px; border-radius: 16px;
+        background: linear-gradient(135deg, rgba(255,79,216,0.14), rgba(43,232,255,0.08));
+        border: 1px solid rgba(255,79,216,0.55);
+        animation: tz-bono-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-bono-late 2.6s ease-in-out .6s infinite;
+      }
+      .tz-bono-tarjeta-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
+        font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ff4fd8;
+        background: rgba(255,79,216,0.14); border: 1px solid rgba(255,79,216,0.5); }
+      .tz-bono-tarjeta-titulo { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 15px; color: var(--text); }
+      .tz-bono-tarjeta-sub { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--cyan); }
+      .tz-bono-tarjeta-meta { font-size: 12.5px; color: var(--text-dim); }
+      .tz-bono-tarjeta-meta b { color: #ff4fd8; }
+      .tz-bono-barra { position: relative; height: 8px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.08); }
+      .tz-bono-barra > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit;
+        background: linear-gradient(90deg, #2be8ff, #ff4fd8); box-shadow: 0 0 12px rgba(255,79,216,0.6);
+        transition: width .9s cubic-bezier(.34,1.56,.64,1); }
+      .tz-bono-canjear { align-self: center; margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-tarjeta-ok { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #39ffac; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-tarjeta.is-meta { border-color: rgba(57,255,172,0.6); }
+
       /* Barra lateral de niveles de servicio (ScrollSpySidebar), la misma
          de Caja: carril fijo a la derecha, visible también en celular;
          cada punto del color de su nivel, el activo crece con brillo y

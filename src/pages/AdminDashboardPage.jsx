@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car, Route } from "lucide-react";
+import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car, Route, Gift } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useLocalidades } from "../hooks/useLocalidades";
@@ -56,6 +56,7 @@ import AdminLocalidadesModal from "../components/admin/AdminLocalidadesModal";
 import UsuariosModal from "../components/admin/UsuariosModal";
 import CategoriasModal from "../components/admin/CategoriasModal";
 import TarifasModal from "../components/admin/TarifasModal";
+import GestorBonosModal from "../components/GestorBonosModal";
 import PeticionesModal from "../components/admin/PeticionesModal";
 import PanelVentaRegistrada from "../components/PanelVentaRegistrada";
 import { ventaParaPanel } from "../lib/ventaBoleta";
@@ -293,6 +294,7 @@ export default function AdminDashboardPage() {
   const gestorDescripciones = useDescripciones();
   const [localidadesOpen, setLocalidadesOpen] = useState(false);
   const [tarifasOpen, setTarifasOpen] = useState(false);
+  const [bonosOpen, setBonosOpen] = useState(false);
   const {
     localidades,
     loading: localidadesLoading,
@@ -673,6 +675,11 @@ export default function AdminDashboardPage() {
           <Route size={18} />
           Tarifas
         </button>
+        {/* Bonos de bienvenida (20270122100000), aparte de las membresías. */}
+        <button className="tz-footer-btn tz-footer-btn-stock tz-pie-clientes is-alt3" onClick={() => setBonosOpen(true)}>
+          <Gift size={18} />
+          Bonos
+        </button>
         <button className="tz-footer-btn tz-footer-btn-ajustes tz-pie-admin is-alt" onClick={() => setAjustesOpen(true)}>
           <SlidersHorizontal size={18} />
           Ajustes
@@ -863,6 +870,25 @@ export default function AdminDashboardPage() {
         />
       )}
       {tarifasOpen && <TarifasModal categorias={categoriasCRUD} onClose={() => setTarifasOpen(false)} />}
+      {bonosOpen && (
+        <GestorBonosModal
+          tabla="taxi_bonos"
+          tablaCanjes="taxi_bonos_canjes"
+          campoPlan="paquete_id"
+          roles={[
+            { key: "conductor", label: "Conductor", planes: membresiasDP.map((p) => ({ id: p.id, nombre: p.nombre })) },
+            {
+              key: "recolector",
+              label: "Punto P",
+              planes: (paquetesRecolectores || [])
+                .filter((p) => p.tipo_item === TIPO_MEMBRESIA_BOLETA && p.activo !== false)
+                .map((p) => ({ id: p.id, nombre: p.nombre })),
+            },
+          ]}
+          subtitulo="Cada conductor o Punto P nuevo recibe el bono vigente de su rol una sola vez por teléfono y DNI (si hay varios en campaña, el más nuevo). Reemplaza los 30 días de bienvenida."
+          onClose={() => setBonosOpen(false)}
+        />
+      )}
       {categoriasOpen && (
         <CategoriasModal
           categorias={categoriasCRUD}
