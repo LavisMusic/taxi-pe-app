@@ -48,6 +48,7 @@ export default function AuraDonPeje({
   analizador = null, // el del micrófono al dictar (o null en iPhone)
   onTocar,
   onMantener,
+  soloToque = false, // iPhone: tocar para hablar (sin mantener)
   onSoltar,
   onCancelar,
 }) {
@@ -86,7 +87,9 @@ export default function AuraDonPeje({
       /* sin captura: igual funciona */
     }
     const g = { x: e.clientX, y: e.clientY, mantenido: false, t: 0 };
-    g.t = setTimeout(() => {
+    // iPhone: Safari solo deja empezar a dictar en el mismo toque (al
+    // levantar el dedo), no un rato después: ahí todo es un toque.
+    if (!soloToque) g.t = setTimeout(() => {
       g.mantenido = true;
       navigator.vibrate?.(18);
       onMantener?.();
@@ -133,7 +136,15 @@ export default function AuraDonPeje({
       <button
         type="button"
         className="tz-aura-dp-toque"
-        aria-label={dormido ? "Despertar a Don Peje" : "Don Peje: toca para hablar con él, mantén presionado para dictarle"}
+        aria-label={
+          soloToque
+            ? escuchando
+              ? "Enviar lo que dijiste a Don Peje"
+              : "Toca para hablarle a Don Peje"
+            : dormido
+              ? "Despertar a Don Peje"
+              : "Don Peje: toca para hablar con él, mantén presionado para dictarle"
+        }
         onPointerDown={abajo}
         onPointerUp={arriba}
         onPointerCancel={cancelar}

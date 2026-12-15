@@ -775,7 +775,7 @@ export default function GuiaDonPeje({
     } catch {
       /* sin almacenamiento */
     }
-    const pista = "Mantén presionada el aura para hablarme.";
+    const pista = esIOS() ? "Toca el aura para hablarme y tócala otra vez para enviar." : "Mantén presionada el aura para hablarme.";
     setSaludo(ya ? `¿Qué necesitas? ${pista}` : `¡Hola, ${primerNombre}! ¿Qué necesitas? ${pista}`);
   };
 
@@ -1600,6 +1600,21 @@ export default function GuiaDonPeje({
     setModo("dormido");
   };
   function tocarAura() {
+    // iPhone: tocar para hablar. Empieza a escuchar en el mismo toque (lo
+    // único que Safari permite), sin audio encendido; otro toque lo corta y
+    // lo envía, y un silencio lo envía solo. El cuadro se cierra con la luna.
+    if (esIOS()) {
+      if (escucha.escuchando) return escucha.cortar();
+      callar();
+      pausarAudio();
+      if (modo === "dormido") {
+        guardar({ dormido: false });
+        setModo("charla");
+      }
+      setOido("");
+      escucha.iniciar();
+      return;
+    }
     despertarAudio();
     desbloquearVoz();
     if (escucha.escuchando) return escucha.cortar();
@@ -1688,6 +1703,7 @@ export default function GuiaDonPeje({
           hablando={vozHablando}
           analizador={escucha.analizador}
           onTocar={tocarAura}
+          soloToque={esIOS()}
           onMantener={mantenerAura}
           onSoltar={soltarAura}
           onCancelar={() => escucha.cancelar()}

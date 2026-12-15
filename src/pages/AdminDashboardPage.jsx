@@ -57,6 +57,7 @@ import UsuariosModal from "../components/admin/UsuariosModal";
 import CategoriasModal from "../components/admin/CategoriasModal";
 import TarifasModal from "../components/admin/TarifasModal";
 import GestorBonosModal from "../components/GestorBonosModal";
+import BotonIrAlPie from "../components/BotonIrAlPie";
 import PeticionesModal from "../components/admin/PeticionesModal";
 import PanelVentaRegistrada from "../components/PanelVentaRegistrada";
 import { ventaParaPanel } from "../lib/ventaBoleta";
@@ -636,6 +637,8 @@ export default function AdminDashboardPage() {
           onCerrar={() => setOpcionesDP(null)}
         />
       )}
+      {/* La flecha flotante del admin de negocio (Caja): baja hasta el pie. */}
+      <BotonIrAlPie />
       <PiePagina className="tz-page-footer-admin-grid">
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
