@@ -49,7 +49,6 @@ export default function AuraDonPeje({
   pulso = null, // () => cuándo oyó voz el dictado (iPhone: el aura salta con eso)
   onTocar,
   onMantener,
-  soloToque = false, // iPhone: tocar para hablar (sin mantener)
   onSoltar,
   onCancelar,
 }) {
@@ -88,22 +87,15 @@ export default function AuraDonPeje({
 
   // Toque o mantener.
   const gesto = useRef(null);
-  const toqueValido = useRef(false);
   const abajo = (e) => {
     if (e.button != null && e.button !== 0) return;
-    // iPhone: sin capturar el dedo (Safari no abre el micrófono si el toque
-    // no termina en un click normal).
-    if (!soloToque) {
-      try {
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      } catch {
-        /* sin captura: igual funciona */
-      }
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* sin captura: igual funciona */
     }
     const g = { x: e.clientX, y: e.clientY, mantenido: false, t: 0 };
-    // iPhone: Safari solo deja empezar a dictar en el mismo toque (al
-    // levantar el dedo), no un rato después: ahí todo es un toque.
-    if (!soloToque) g.t = setTimeout(() => {
+    g.t = setTimeout(() => {
       g.mantenido = true;
       navigator.vibrate?.(18);
       onMantener?.();
@@ -116,12 +108,6 @@ export default function AuraDonPeje({
     if (!g) return;
     clearTimeout(g.t);
     const lejos = Math.hypot(e.clientX - g.x, e.clientY - g.y) > CANCELAR_PX;
-    // iPhone: el dictado se arranca en el click (como el micrófono del cuadro,
-    // que sí funcionaba): Safari no siempre da el micrófono desde pointerup.
-    if (soloToque) {
-      toqueValido.current = !lejos;
-      return;
-    }
     if (g.mantenido) (lejos ? onCancelar : onSoltar)?.();
     else if (!lejos) onTocar?.();
   };
@@ -157,11 +143,7 @@ export default function AuraDonPeje({
         type="button"
         className="tz-aura-dp-toque"
         aria-label={
-          soloToque
-            ? escuchando
-              ? "Enviar lo que dijiste a Don Peje"
-              : "Toca para hablarle a Don Peje"
-            : dormido
+          dormido
               ? "Despertar a Don Peje"
               : "Don Peje: toca para hablar con él, mantén presionado para dictarle"
         }
@@ -170,11 +152,7 @@ export default function AuraDonPeje({
         onPointerCancel={cancelar}
         onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => {
-          if (e.detail === 0) return onTocar?.(); // teclado
-          if (soloToque && toqueValido.current) {
-            toqueValido.current = false;
-            onTocar?.();
-          }
+          if (e.detail === 0) onTocar?.(); // teclado
         }}
       />
     </div>,

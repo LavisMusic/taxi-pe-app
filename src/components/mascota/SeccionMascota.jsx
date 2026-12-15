@@ -46,7 +46,7 @@ export default function SeccionMascota({ onRepetir }) {
         <Bot size={15} /> Don Peje
       </h3>
       <p className="tz-config-nota">
-        Tu asistente: el aura de la esquina. Mantenla presionada para dictarle (en iPhone: tócala para hablar y otra vez para enviar).
+        Tu asistente: el aura de la esquina. Mantenla presionada para dictarle y suéltala para enviar.
       </p>
       {/* Mismo botón que "Avisos activados" de este modal. */}
       <div className="tz-chatfijo-avisos-fila tz-mascota-opciones">
