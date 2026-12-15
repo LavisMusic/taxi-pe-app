@@ -40,6 +40,7 @@ export default function PruebaDictado() {
     let i = 0;
     let otro = false;
     r.lang = idiomas[0];
+    anotar(`página segura: ${window.isSecureContext ? "sí" : "NO"} · ${location.host}`);
     anotar(`idioma ${r.lang}`);
     r.interimResults = true;
     r.continuous = false;
