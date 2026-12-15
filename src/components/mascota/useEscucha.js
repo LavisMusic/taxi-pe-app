@@ -24,11 +24,35 @@ const MENSAJE_ERROR = {
     "Este navegador no transcribe la voz. En iPhone usa Safari (sin navegación privada) con Dictado activado (Ajustes › General › Teclado).",
   "not-allowed": "No hay permiso para el micrófono o el dictado. Actívalo en los ajustes del navegador e intenta de nuevo.",
   "service-not-allowed":
-    "El dictado está apagado en este teléfono. En iPhone: Ajustes › General › Teclado › Activar Dictado.",
+    "El iPhone no deja usar su reconocimiento de voz. Revisa: Ajustes › Siri › activar Siri (o «Escuchar…»), y Ajustes › General › Teclado › Activar Dictado.",
   "audio-capture": "No se pudo usar el micrófono. Cierra otras apps que lo estén usando e intenta de nuevo.",
   "no-speech": "No te escuché. Toca el micrófono y habla cerca del teléfono.",
   network: "El dictado necesita internet. Revisa tu conexión e intenta de nuevo.",
 };
+// Idioma del dictado. iPhone rechaza al instante («service-not-allowed» o
+// «language-not-supported») un idioma que su reconocedor no tiene (es-PE
+// puede no estar): se prueban otros de español y el que funciona se guarda.
+const CLAVE_IDIOMA = "tz-dictado-idioma";
+const ERRORES_IDIOMA = new Set(["service-not-allowed", "language-not-supported"]);
+export function idiomasDictado() {
+  let guardado = "";
+  try {
+    guardado = localStorage.getItem(CLAVE_IDIOMA) || "";
+  } catch {
+    /* sin almacenamiento */
+  }
+  const nav = typeof navigator !== "undefined" && /^es/i.test(navigator.language || "") ? navigator.language : "";
+  return [...new Set([guardado, "es-PE", nav, "es-MX", "es-US", "es-ES", "es-419"].filter(Boolean))];
+}
+export function recordarIdiomaDictado(l) {
+  try {
+    localStorage.setItem(CLAVE_IDIOMA, l);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+export const esErrorDeIdioma = (codigo) => ERRORES_IDIOMA.has(codigo);
+
 export function useEscucha(alTerminar) {
   const [escuchando, setEscuchando] = useState(false);
   const [texto, setTexto] = useState("");
@@ -140,11 +164,19 @@ export function useEscucha(alTerminar) {
     }
     // Primero el dictado, en el mismo toque.
     const r = new Reconocer();
-    r.lang = "es-PE";
+    const idiomas = idiomasDictado();
+    let iIdioma = 0;
+    let otroIdioma = false;
+    let oyo = false;
+    r.lang = idiomas[0];
     r.interimResults = true;
     r.continuous = continuo && !enIOS;
     setEtapa("abriendo");
-    r.onaudiostart = () => setEtapa("microfono");
+    r.onaudiostart = () => {
+      oyo = true;
+      recordarIdiomaDictado(r.lang);
+      setEtapa("microfono");
+    };
     r.onsoundstart = () => {
       ultimaVoz.current = performance.now();
       setEtapa("sonido");
@@ -168,9 +200,25 @@ export function useEscucha(alTerminar) {
     r.onerror = (e) => {
       const codigo = e?.error || "";
       if (codigo === "aborted") return;
+      // Idioma que el teléfono no tiene: se prueba el siguiente (en onend).
+      if (esErrorDeIdioma(codigo) && !oyo && iIdioma < idiomas.length - 1) {
+        otroIdioma = true;
+        return;
+      }
       fallar(MENSAJE_ERROR[codigo] || "No se pudo transcribir. Intenta de nuevo.");
     };
     r.onend = () => {
+      if (otroIdioma && !cancelado.current && rec.current === r) {
+        otroIdioma = false;
+        iIdioma += 1;
+        r.lang = idiomas[iIdioma];
+        try {
+          r.start();
+          return;
+        } catch {
+          fallar(MENSAJE_ERROR["service-not-allowed"]);
+        }
+      }
       // iPhone, aura todavía presionada: se vuelve a encender (lo dicho queda).
       if (enIOS && sostenido.current && !cancelado.current && !errorRef.current && rec.current === r) {
         final.current = visible.current ? visible.current + " " : final.current;

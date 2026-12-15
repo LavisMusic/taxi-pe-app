@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Mic, AudioLines, Square } from "lucide-react";
+import { idiomasDictado, recordarIdiomaDictado, esErrorDeIdioma } from "./mascota/useEscucha";
 
 // Prueba del dictado y del micrófono, sin nada más de la app — MISMO archivo
 // en Taxi-PE y Caja (src/components/PruebaDictado.jsx). Va en «Permisos» de
@@ -35,11 +36,18 @@ export default function PruebaDictado() {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!R) return anotar("❌ Este navegador no tiene dictado (SpeechRecognition)");
     const r = new R();
-    r.lang = "es-PE";
+    const idiomas = idiomasDictado();
+    let i = 0;
+    let otro = false;
+    r.lang = idiomas[0];
+    anotar(`idioma ${r.lang}`);
     r.interimResults = true;
     r.continuous = false;
     r.onstart = () => anotar("▶️ start: arrancó");
-    r.onaudiostart = () => anotar("🎙️ audiostart: tiene el micrófono");
+    r.onaudiostart = () => {
+      recordarIdiomaDictado(r.lang);
+      anotar(`🎙️ audiostart: tiene el micrófono (idioma ${r.lang}, guardado para Don Peje)`);
+    };
     r.onsoundstart = () => anotar("🔊 soundstart: oye sonido");
     r.onspeechstart = () => anotar("🗣️ speechstart: oye voz");
     r.onresult = (e) => {
@@ -47,10 +55,25 @@ export default function PruebaDictado() {
       anotar(`📝 result${e.results[e.results.length - 1]?.isFinal ? " (final)" : ""}: «${t}»`);
     };
     r.onnomatch = () => anotar("nomatch: no entendió");
-    r.onerror = (e) => anotar(`❌ error: ${e.error}${e.message ? " — " + e.message : ""}`);
+    r.onerror = (e) => {
+      anotar(`❌ error: ${e.error}${e.message ? " — " + e.message : ""}`);
+      if (esErrorDeIdioma(e.error) && i < idiomas.length - 1) otro = true;
+    };
     r.onspeechend = () => anotar("speechend");
     r.onaudioend = () => anotar("audioend");
     r.onend = () => {
+      if (otro) {
+        otro = false;
+        i += 1;
+        r.lang = idiomas[i];
+        try {
+          r.start();
+          anotar(`↻ probando idioma ${r.lang}`);
+          return;
+        } catch (e) {
+          anotar("❌ start() falló: " + e.message);
+        }
+      }
       anotar("⏹️ end: terminó");
       rec.current = null;
       setActivo(null);
