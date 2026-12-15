@@ -46,6 +46,7 @@ export default function AuraDonPeje({
   escuchando = false,
   hablando = false,
   analizador = null, // el del micrófono al dictar (o null en iPhone)
+  pulso = null, // () => cuándo oyó voz el dictado (iPhone: el aura salta con eso)
   onTocar,
   onMantener,
   soloToque = false, // iPhone: tocar para hablar (sin mantener)
@@ -54,8 +55,8 @@ export default function AuraDonPeje({
 }) {
   // Nivel de la luz: respira en reposo, salta con la voz de Don Peje.
   const nivel = useRef(0.05);
-  const estado = useRef({ dormido, hablando, escuchando });
-  estado.current = { dormido, hablando, escuchando };
+  const estado = useRef({ dormido, hablando, escuchando, pulso });
+  estado.current = { dormido, hablando, escuchando, pulso };
   useEffect(() => {
     let raf;
     let prox = 0;
@@ -66,7 +67,15 @@ export default function AuraDonPeje({
           nivel.current = 0.3 + Math.random() * 0.55;
           prox = t + 70 + Math.random() * 90;
         }
-      } else if (e.escuchando) nivel.current = 0.12 + Math.sin(t / 260) * 0.06;
+      } else if (e.escuchando) {
+        const oyo = e.pulso?.() || 0;
+        if (oyo && t - oyo < 450) {
+          if (t > prox) {
+            nivel.current = 0.32 + Math.random() * 0.5;
+            prox = t + 60 + Math.random() * 80;
+          }
+        } else nivel.current = 0.12 + Math.sin(t / 260) * 0.06;
+      }
       else nivel.current = e.dormido ? 0.015 : 0.05 + (Math.sin(t / 700) + 1) * 0.04;
       raf = requestAnimationFrame(paso);
     };

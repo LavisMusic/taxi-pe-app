@@ -9141,6 +9141,11 @@ export default function Styles() {
       .tz-ajustes-campo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-size: 12.5px; color: var(--text-dim); }
       .tz-ajustes-campo > :last-child { flex: 0 1 230px; min-width: 0; }
       .tz-ajustes-fila, .tz-mascota-opciones { flex-wrap: wrap; gap: 8px; }
+      /* Velocidad de la voz: un botón con el número centrado; cada toque la cambia. */
+      .tz-mascota-vel { min-width: 66px; justify-content: center; font-family: 'Orbitron', sans-serif; font-weight: 800; letter-spacing: .02em; }
+      .tz-mascota-vel span { display: inline-block; animation: tz-mascota-vel-in .4s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-mascota-vel-in { from { opacity: 0; transform: translateY(8px) scale(.6); } to { opacity: 1; transform: none; } }
+      .tz-mascota-vel:active { transform: scale(.92); }
       .tz-chatfijo-avisos.tz-mascota-accion:not(.is-activo) { border-color: rgba(43,232,255,0.5); color: var(--cyan); }
       .tz-montos-ocultos .tz-stat-value.tz-pink, .tz-montos-ocultos .tz-stat-value.tz-green, .tz-montos-ocultos .tz-stat-sub,
       .tz-montos-ocultos .tz-payment-menu-amount {

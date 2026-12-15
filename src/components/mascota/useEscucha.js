@@ -33,6 +33,11 @@ export function useEscucha(alTerminar) {
   const [escuchando, setEscuchando] = useState(false);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState("");
+  // Qué va pasando con el dictado (iPhone no da el micrófono al aura: así se
+  // ve que sí oye): "abriendo" | "microfono" | "sonido" | "voz" | "".
+  const [etapa, setEtapa] = useState("");
+  const ultimaVoz = useRef(0); // cuándo oyó voz por última vez (performance.now)
+  const pulso = useCallback(() => ultimaVoz.current, []);
   const errorRef = useRef("");
   const fallar = (m) => {
     errorRef.current = m;
@@ -59,12 +64,16 @@ export function useEscucha(alTerminar) {
   const detener = useCallback(() => {
     sostenido.current = false;
     if (rec.current) {
+      const r = rec.current;
       try {
-        rec.current.stop();
+        r.stop();
       } catch {
         /* ya detenido */
       }
-      return; // el texto final llega en onend
+      // El texto final llega en onend; si Safari no lo manda, se termina igual
+      // (si no, el aura quedaba «escuchando» y no se podía volver a usar).
+      setTimeout(() => r.__acabar?.(), 1800);
+      return;
     }
     cerrarAudio();
     setEscuchando(false);
@@ -90,6 +99,7 @@ export function useEscucha(alTerminar) {
     }
     cerrarAudio();
     setEscuchando(false);
+    setEtapa("");
     setTexto("");
     visible.current = "";
     fin.current?.(dicho, "");
@@ -108,6 +118,7 @@ export function useEscucha(alTerminar) {
     }
     cerrarAudio();
     setEscuchando(false);
+    setEtapa("");
     setTexto("");
   }, []);
 
@@ -132,7 +143,19 @@ export function useEscucha(alTerminar) {
     r.lang = "es-PE";
     r.interimResults = true;
     r.continuous = continuo && !enIOS;
+    setEtapa("abriendo");
+    r.onaudiostart = () => setEtapa("microfono");
+    r.onsoundstart = () => {
+      ultimaVoz.current = performance.now();
+      setEtapa("sonido");
+    };
+    r.onspeechstart = () => {
+      ultimaVoz.current = performance.now();
+      setEtapa("voz");
+    };
     r.onresult = (e) => {
+      ultimaVoz.current = performance.now();
+      setEtapa("voz");
       let parcial = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
@@ -158,9 +181,17 @@ export function useEscucha(alTerminar) {
           /* no se pudo: se entrega lo que hay */
         }
       }
+      r.__acabar();
+    };
+    // Termina una sola vez (onend o la red de seguridad de detener()).
+    let acabado = false;
+    r.__acabar = () => {
+      if (acabado) return;
+      acabado = true;
       if (rec.current === r) rec.current = null;
       cerrarAudio();
       setEscuchando(false);
+      setEtapa("");
       if (!cancelado.current) fin.current?.(final.current.trim(), errorRef.current);
     };
     rec.current = r;
@@ -203,7 +234,7 @@ export function useEscucha(alTerminar) {
     []
   );
 
-  return { escuchando, texto, error, analizador, iniciar, detener, cortar, cancelar };
+  return { escuchando, texto, error, etapa, pulso, analizador, iniciar, detener, cortar, cancelar };
 }
 
 // Órdenes simples (sin IA todavía): qué quiso decir.

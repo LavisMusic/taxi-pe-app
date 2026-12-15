@@ -4,6 +4,7 @@ import { SlidersHorizontal, X, Eye, EyeOff, LayoutGrid, Bell, BellOff, Volume2, 
 import SeccionMascota from "./mascota/SeccionMascota";
 import SeccionIATaxi from "./SeccionIATaxi";
 import Select from "./Select";
+import { SeccionPermisos } from "./PermisosDispositivo";
 import { activarPushAdmin } from "../lib/push";
 import { useAjustesPlataforma, guardarAjustesPlataforma } from "../lib/ajustesPlataforma";
 
@@ -273,6 +274,7 @@ export default function AjustesPanelModal({ ajustes, cambiar, localidades = [], 
           <SeccionGracia />
           <SeccionIATaxi />
 
+          <SeccionPermisos />
           <SeccionMascota onRepetir={onClose} />
         </div>
       </div>

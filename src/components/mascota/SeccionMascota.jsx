@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bot, Volume2, VolumeX, RotateCcw, Gauge } from "lucide-react";
 import { EVENTO_GUIA_REPETIR, EVENTO_SONIDO, CLAVE_SONIDO_DONPEJE } from "./GuiaDonPeje";
-import { VELOCIDADES_VOZ, EVENTO_VELOCIDAD_VOZ, velocidadVoz, guardarVelocidadVoz, textoVelocidad } from "./vozDonPeje";
+import { EVENTO_VELOCIDAD_VOZ, velocidadVoz, guardarVelocidadVoz, siguienteVelocidad, textoVelocidad } from "./vozDonPeje";
 
 const leerSonido = () => {
   try {
@@ -46,7 +46,7 @@ export default function SeccionMascota({ onRepetir }) {
         <Bot size={15} /> Don Peje
       </h3>
       <p className="tz-config-nota">
-        Tu asistente: el aura de la esquina. Tócala para hablar con él o mantenla presionada para dictarle.
+        Tu asistente: el aura de la esquina. Mantenla presionada para dictarle (en iPhone: tócala para hablar y otra vez para enviar).
       </p>
       {/* Mismo botón que "Avisos activados" de este modal. */}
       <div className="tz-chatfijo-avisos-fila tz-mascota-opciones">
@@ -63,22 +63,19 @@ export default function SeccionMascota({ onRepetir }) {
           <RotateCcw size={13} /> Repetir la guía
         </button>
       </div>
-      {/* Velocidad de su voz (como las notas de voz). */}
-      <div className="tz-chatfijo-avisos-fila tz-mascota-opciones" role="group" aria-label="Velocidad de la voz">
+      {/* Velocidad de su voz: un solo botón con el número; cada toque la cambia. */}
+      <div className="tz-chatfijo-avisos-fila tz-mascota-opciones">
         <span className="tz-config-nota" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 5 }}>
           <Gauge size={13} /> Velocidad de la voz
         </span>
-        {VELOCIDADES_VOZ.map((v) => (
-          <button
-            key={v}
-            type="button"
-            className={`tz-chatfijo-avisos ${velocidad === v ? "is-activo" : ""}`}
-            onClick={() => setVelocidad(guardarVelocidadVoz(v))}
-            aria-pressed={velocidad === v}
-          >
-            {textoVelocidad(v)}
-          </button>
-        ))}
+        <button
+          type="button"
+          className="tz-chatfijo-avisos is-activo tz-mascota-vel"
+          onClick={() => setVelocidad(guardarVelocidadVoz(siguienteVelocidad(velocidad)))}
+          aria-label={`Velocidad de la voz: ${textoVelocidad(velocidad)}. Toca para cambiarla`}
+        >
+          <span key={velocidad}>{textoVelocidad(velocidad)}</span>
+        </button>
       </div>
     </section>
   );

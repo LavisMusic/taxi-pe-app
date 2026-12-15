@@ -417,6 +417,13 @@ function NubeSvg({ ancho, alto, puntos }) {
 // 'plan' | 'membresia' }; lo escucha la pantalla que sabe abrir el pago).
 export const EVENTO_CHAT_DONPEJE = "tz-donpeje-chat";
 export const EVENTO_MEJORAR_DONPEJE = "tz-donpeje-mejorar";
+// Lo que va pasando con el dictado, en la burbuja (useEscucha `etapa`).
+const ETAPA_ESCUCHA = {
+  abriendo: "Abriendo el micrófono…",
+  microfono: "🎙️ Micrófono abierto: habla",
+  sonido: "Te oigo…",
+  voz: "Te estoy entendiendo…",
+};
 // Otra pantalla le hace decir algo (y lo anota en la conversación):
 // detail { texto, yo?: lo que hizo el usuario, emocion?, accion? }.
 export const EVENTO_DECIR_DONPEJE = "tz-donpeje-decir";
@@ -1599,6 +1606,12 @@ export default function GuiaDonPeje({
     guardar({ dormido: true });
     setModo("dormido");
   };
+  // Al dormir (la luna) o cerrar, la escucha se corta: si no, el aura
+  // quedaba «escuchando» y no se podía volver a usar.
+  useEffect(() => {
+    if (modo === "dormido" && escucha.escuchando) escucha.cancelar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modo]);
   function tocarAura() {
     // iPhone: tocar para hablar. Empieza a escuchar en el mismo toque (lo
     // único que Safari permite), sin audio encendido; otro toque lo corta y
@@ -1702,6 +1715,7 @@ export default function GuiaDonPeje({
           escuchando={escucha.escuchando}
           hablando={vozHablando}
           analizador={escucha.analizador}
+          pulso={escucha.pulso}
           onTocar={tocarAura}
           soloToque={esIOS()}
           onMantener={mantenerAura}
@@ -1802,7 +1816,7 @@ export default function GuiaDonPeje({
                     })}
                     {escucha.escuchando && (
                       <div className="tz-guia-msj is-yo is-vivo" aria-live="polite">
-                        {escucha.texto ? recorteTranscripcion(escucha.texto, 160) : "Te escucho…"}
+                        {escucha.texto ? recorteTranscripcion(escucha.texto, 160) : ETAPA_ESCUCHA[escucha.etapa] || "Te escucho…"}
                       </div>
                     )}
                   </div>

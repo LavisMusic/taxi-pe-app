@@ -4,6 +4,7 @@ import { Settings, X, Loader2, BellRing, Smartphone } from "lucide-react";
 import { useAvisosCuenta } from "../hooks/useMensajesPlataforma";
 import { InterruptorAvisos } from "./mensajes/ChatsFijados";
 import AvisosDispositivo from "./mensajes/AvisosDispositivo";
+import PermisosDispositivo from "./PermisosDispositivo";
 
 // "Configuraciones y permisos" — MISMO archivo en Taxi-PE y Caja
 // (src/components/ConfiguracionesModal.jsx). Lo que antes estaba dentro de
@@ -40,6 +41,8 @@ export default function ConfiguracionesModal({ usuarioId, onClose, children = nu
             <Smartphone size={15} /> Este dispositivo
           </h3>
           <AvisosDispositivo siempre />
+          {/* Micrófono y ubicación (todos los roles). */}
+          <PermisosDispositivo />
         </section>
 
         {children}
