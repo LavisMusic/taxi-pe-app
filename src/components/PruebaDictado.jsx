@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Mic, AudioLines, Square } from "lucide-react";
-import { idiomasDictado, recordarIdiomaDictado, esErrorDeIdioma } from "./mascota/useEscucha";
+import { idiomasDictado, recordarIdiomaDictado, esErrorDeIdioma, AYUDA_RECONOCIMIENTO } from "./mascota/useEscucha";
 
 // Prueba del dictado y del micrófono, sin nada más de la app — MISMO archivo
 // en Taxi-PE y Caja (src/components/PruebaDictado.jsx). Va en «Permisos» de
@@ -58,26 +58,42 @@ export default function PruebaDictado() {
     r.onnomatch = () => anotar("nomatch: no entendió");
     r.onerror = (e) => {
       anotar(`❌ error: ${e.error}${e.message ? " — " + e.message : ""}`);
-      if (esErrorDeIdioma(e.error) && i < idiomas.length - 1) otro = true;
+      if (esErrorDeIdioma(e.error, e.message) && i < idiomas.length - 1) {
+        otro = true;
+        setTimeout(siguiente, 250);
+        return;
+      }
+      if (/permission check/i.test(e.message || "")) anotar("👉 " + AYUDA_RECONOCIMIENTO);
+      // Safari a veces no manda onend tras un error: se termina igual.
+      setTimeout(terminar, 400);
+    };
+    let terminado = false;
+    const terminar = () => {
+      if (terminado) return;
+      terminado = true;
+      anotar("⏹️ end: terminó");
+      rec.current = null;
+      setActivo(null);
+    };
+    const siguiente = () => {
+      if (!otro) return false;
+      otro = false;
+      i += 1;
+      r.lang = idiomas[i];
+      try {
+        r.start();
+        anotar(`↻ probando idioma ${r.lang}`);
+      } catch (err) {
+        anotar("❌ start() falló: " + err.message);
+        terminar();
+      }
+      return true;
     };
     r.onspeechend = () => anotar("speechend");
     r.onaudioend = () => anotar("audioend");
     r.onend = () => {
-      if (otro) {
-        otro = false;
-        i += 1;
-        r.lang = idiomas[i];
-        try {
-          r.start();
-          anotar(`↻ probando idioma ${r.lang}`);
-          return;
-        } catch (e) {
-          anotar("❌ start() falló: " + e.message);
-        }
-      }
-      anotar("⏹️ end: terminó");
-      rec.current = null;
-      setActivo(null);
+      if (siguiente()) return;
+      terminar();
     };
     rec.current = r;
     try {

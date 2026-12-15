@@ -24,7 +24,7 @@ const MENSAJE_ERROR = {
     "Este navegador no transcribe la voz. En iPhone usa Safari (sin navegación privada) con Dictado activado (Ajustes › General › Teclado).",
   "not-allowed": "No hay permiso para el micrófono o el dictado. Actívalo en los ajustes del navegador e intenta de nuevo.",
   "service-not-allowed":
-    "El iPhone no deja usar su reconocimiento de voz. Revisa: Ajustes › Siri › activar Siri (o «Escuchar…»), y Ajustes › General › Teclado › Activar Dictado.",
+    "El iPhone tiene bloqueado el Reconocimiento de voz para Safari. Revisa: Ajustes › Privacidad y seguridad › Reconocimiento de voz (Safari activado); Ajustes › General › Teclado › Activar Dictado; y en Tiempo en pantalla › Restricciones › Apps permitidas: Siri y Dictado.",
   "audio-capture": "No se pudo usar el micrófono. Cierra otras apps que lo estén usando e intenta de nuevo.",
   "no-speech": "No te escuché. Toca el micrófono y habla cerca del teléfono.",
   network: "El dictado necesita internet. Revisa tu conexión e intenta de nuevo.",
@@ -51,7 +51,11 @@ export function recordarIdiomaDictado(l) {
     /* sin almacenamiento */
   }
 }
-export const esErrorDeIdioma = (codigo) => ERRORES_IDIOMA.has(codigo);
+// Solo cuando es el idioma: «permission check has failed» es el permiso
+// de Reconocimiento de voz del iPhone (otro idioma no lo arregla).
+export const esErrorDeIdioma = (codigo, mensaje = "") =>
+  codigo === "language-not-supported" || (ERRORES_IDIOMA.has(codigo) && /not available|not supported/i.test(mensaje));
+export const AYUDA_RECONOCIMIENTO = "El iPhone tiene bloqueado el Reconocimiento de voz para Safari. Revisa: Ajustes › Privacidad y seguridad › Reconocimiento de voz (Safari activado); Ajustes › General › Teclado › Activar Dictado; y en Tiempo en pantalla › Restricciones › Apps permitidas: Siri y Dictado.";
 
 export function useEscucha(alTerminar) {
   const [escuchando, setEscuchando] = useState(false);
@@ -200,25 +204,34 @@ export function useEscucha(alTerminar) {
     r.onerror = (e) => {
       const codigo = e?.error || "";
       if (codigo === "aborted") return;
-      // Idioma que el teléfono no tiene: se prueba el siguiente (en onend).
-      if (esErrorDeIdioma(codigo) && !oyo && iIdioma < idiomas.length - 1) {
+      // Idioma que el teléfono no tiene: se prueba el siguiente (en onend,
+      // o enseguida si Safari no manda onend tras el error).
+      if (esErrorDeIdioma(codigo, e?.message) && !oyo && iIdioma < idiomas.length - 1) {
         otroIdioma = true;
+        setTimeout(otroIntento, 250);
         return;
       }
       fallar(MENSAJE_ERROR[codigo] || "No se pudo transcribir. Intenta de nuevo.");
+      // Tras un error Safari a veces no manda onend: se termina igual (si no,
+      // el aura quedaba «escuchando» y no se podía volver a usar).
+      setTimeout(() => r.__acabar?.(), 400);
+    };
+    const otroIntento = () => {
+      if (!otroIdioma || cancelado.current || rec.current !== r) return false;
+      otroIdioma = false;
+      iIdioma += 1;
+      r.lang = idiomas[iIdioma];
+      try {
+        r.start();
+        return true;
+      } catch {
+        fallar(MENSAJE_ERROR["service-not-allowed"]);
+        r.__acabar?.();
+        return true;
+      }
     };
     r.onend = () => {
-      if (otroIdioma && !cancelado.current && rec.current === r) {
-        otroIdioma = false;
-        iIdioma += 1;
-        r.lang = idiomas[iIdioma];
-        try {
-          r.start();
-          return;
-        } catch {
-          fallar(MENSAJE_ERROR["service-not-allowed"]);
-        }
-      }
+      if (otroIntento()) return;
       // iPhone, aura todavía presionada: se vuelve a encender (lo dicho queda).
       if (enIOS && sostenido.current && !cancelado.current && !errorRef.current && rec.current === r) {
         final.current = visible.current ? visible.current + " " : final.current;
