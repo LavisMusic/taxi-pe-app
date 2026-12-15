@@ -16,7 +16,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(datos.title || "Taxi PE", {
       body: datos.body || "Tienes un mensaje nuevo.",
       icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      badge: "/favicon-96.png",
       tag: datos.tag,
       data: { url: datos.url || "/", canal: datos.canal || null, anuncio: datos.anuncio || null },
     })

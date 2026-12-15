@@ -61,7 +61,7 @@ export function tocarAviso() {
 function notificar(titulo, cuerpo) {
   try {
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(titulo, { body: cuerpo, icon: "/favicon.svg", tag: titulo });
+      new Notification(titulo, { body: cuerpo, icon: "/icon-192.png", tag: titulo });
     }
   } catch {
     /* en algunos móviles solo el service worker puede notificar */
