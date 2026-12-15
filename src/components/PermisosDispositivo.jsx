@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Mic, MapPin, Check, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { esIOS } from "../lib/push";
+import PruebaDictado from "./PruebaDictado";
 
 // Permisos de este dispositivo: micrófono (hablarle a Don Peje, notas de
 // voz) y ubicación (mapas, radar, delivery) — MISMO archivo en Taxi-PE y
@@ -105,6 +106,14 @@ export default function PermisosDispositivo() {
       {PERMISOS.map((p) => (
         <FilaPermiso key={p.id} p={p} />
       ))}
+      {esIOS() && (
+        <p className="tz-permiso-nota">
+          En iPhone, Safari vuelve a preguntar por el micrófono cada vez que recargas la página. Para que lo recuerde:
+          Ajustes › Apps › Safari › Micrófono › <b>Permitir</b>.
+        </p>
+      )}
+      {/* Si el dictado no funciona: qué responde el teléfono, sin la app de por medio. */}
+      <PruebaDictado />
     </div>
   );
 }
@@ -140,6 +149,7 @@ const CSS_PERMISOS = `
 .tz-permiso-estado { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; color: #39ffac;
   animation: tz-permiso-in .4s cubic-bezier(.34,1.56,.64,1) both; }
 .tz-permiso-btn { white-space: nowrap; }
+.tz-permiso-nota { margin: 0; font-size: 12px; line-height: 1.4; color: var(--text-dim, #a9a3c9); }
 .tz-permiso-ayuda { grid-column: 1 / -1; margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.4; color: #ffc48a; }
 .tz-permiso-ayuda svg { flex-shrink: 0; margin-top: 1px; }
 `;
