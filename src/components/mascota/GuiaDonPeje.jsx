@@ -1618,8 +1618,9 @@ export default function GuiaDonPeje({
     // lo envía, y un silencio lo envía solo. El cuadro se cierra con la luna.
     if (esIOS()) {
       if (escucha.escuchando) return escucha.cortar();
+      // Igual que el micrófono del cuadro (que sí dictaba en iPhone).
       callar();
-      pausarAudio();
+      despertarAudio();
       if (modo === "dormido") {
         guardar({ dormido: false });
         setModo("charla");

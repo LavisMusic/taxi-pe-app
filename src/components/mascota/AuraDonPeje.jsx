@@ -88,12 +88,17 @@ export default function AuraDonPeje({
 
   // Toque o mantener.
   const gesto = useRef(null);
+  const toqueValido = useRef(false);
   const abajo = (e) => {
     if (e.button != null && e.button !== 0) return;
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    } catch {
-      /* sin captura: igual funciona */
+    // iPhone: sin capturar el dedo (Safari no abre el micrófono si el toque
+    // no termina en un click normal).
+    if (!soloToque) {
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* sin captura: igual funciona */
+      }
     }
     const g = { x: e.clientX, y: e.clientY, mantenido: false, t: 0 };
     // iPhone: Safari solo deja empezar a dictar en el mismo toque (al
@@ -111,6 +116,12 @@ export default function AuraDonPeje({
     if (!g) return;
     clearTimeout(g.t);
     const lejos = Math.hypot(e.clientX - g.x, e.clientY - g.y) > CANCELAR_PX;
+    // iPhone: el dictado se arranca en el click (como el micrófono del cuadro,
+    // que sí funcionaba): Safari no siempre da el micrófono desde pointerup.
+    if (soloToque) {
+      toqueValido.current = !lejos;
+      return;
+    }
     if (g.mantenido) (lejos ? onCancelar : onSoltar)?.();
     else if (!lejos) onTocar?.();
   };
@@ -159,7 +170,11 @@ export default function AuraDonPeje({
         onPointerCancel={cancelar}
         onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => {
-          if (e.detail === 0) onTocar?.(); // teclado
+          if (e.detail === 0) return onTocar?.(); // teclado
+          if (soloToque && toqueValido.current) {
+            toqueValido.current = false;
+            onTocar?.();
+          }
         }}
       />
     </div>,
