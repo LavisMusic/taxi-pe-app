@@ -101,10 +101,11 @@ export function hablar(texto, { onInicio, onFin } = {}) {
   s.speak(u);
 }
 
+// Solo si de verdad está hablando: en iPhone, tocar el sintetizador de voz
+// deja al dictado sin micrófono (se quedaba esperando y no oía nada).
 export function callar() {
   if (!soportaVoz()) return;
   actual = null;
-  window.speechSynthesis.cancel();
+  const s = window.speechSynthesis;
+  if (s.speaking || s.pending) s.cancel();
 }
-
-if (soportaVoz()) window.speechSynthesis.getVoices();

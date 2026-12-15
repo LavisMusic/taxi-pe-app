@@ -419,8 +419,6 @@ export const EVENTO_CHAT_DONPEJE = "tz-donpeje-chat";
 export const EVENTO_MEJORAR_DONPEJE = "tz-donpeje-mejorar";
 // Lo que va pasando con el dictado, en la burbuja (useEscucha `etapa`).
 const ETAPA_ESCUCHA = {
-  abriendo: "Abriendo el micrófono…",
-  microfono: "🎙️ Micrófono abierto: habla",
   sonido: "Te oigo…",
   voz: "Te estoy entendiendo…",
 };
@@ -1444,7 +1442,7 @@ export default function GuiaDonPeje({
   };
   const enviarChat = ({ texto: t, imagen, via }) => {
     despertarAudio();
-    desbloquearVoz();
+    if (sonidoRef.current) desbloquearVoz(); // con la voz apagada no se toca (iPhone: dictado)
     anotar({ de: "yo", texto: t, imagen, ...(via ? { via } : {}) });
     responderEnChat(t, { imagen, ...(via === "voz" ? { voz: true } : {}) });
   };
@@ -1577,7 +1575,7 @@ export default function GuiaDonPeje({
     return () => window.removeEventListener(EVENTO_VELOCIDAD_VOZ, f);
   }, []);
   const cambiarVelocidad = () => {
-    desbloquearVoz();
+    if (sonidoRef.current) desbloquearVoz(); // con la voz apagada no se toca (iPhone: dictado)
     const v = guardarVelocidadVoz(siguienteVelocidad(velocidad));
     setVelocidad(v);
     if (vozHablando && sonido && texto) hablar(texto, { onInicio: () => setVozHablando(true), onFin: () => setVozHablando(false) });
@@ -1585,7 +1583,7 @@ export default function GuiaDonPeje({
 
   const alternarSonido = () => {
     despertarAudio();
-    desbloquearVoz();
+    if (!sonido) desbloquearVoz(); // solo al encenderla
     if (sonido) callar();
     setSonido((s) => {
       try {
@@ -1630,7 +1628,7 @@ export default function GuiaDonPeje({
       return;
     }
     despertarAudio();
-    desbloquearVoz();
+    if (sonidoRef.current) desbloquearVoz(); // con la voz apagada no se toca (iPhone: dictado)
     if (escucha.escuchando) return escucha.cortar();
     if (modo === "dormido") return despertar();
     cerrarCuadro();
@@ -1641,7 +1639,7 @@ export default function GuiaDonPeje({
     if (esIOS()) pausarAudio();
     else {
       despertarAudio();
-      desbloquearVoz();
+      if (sonidoRef.current) desbloquearVoz(); // con la voz apagada no se toca (iPhone: dictado)
     }
     if (modo === "dormido") {
       guardar({ dormido: false });
