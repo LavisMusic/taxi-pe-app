@@ -14,6 +14,7 @@ import {
 import { usePaquetes } from "../../hooks/usePaquetes";
 import { useMiRecargaConductor } from "../../hooks/useRecargasConductor";
 import TarjetasPlanes from "../TarjetasPlanes";
+import TarjetaBono from "../TarjetaBono";
 import { itemsDeMembresias } from "../../lib/membresias";
 import DatosPagoComprobante from "../DatosPagoComprobante";
 import { useContactoPlataforma } from "../../hooks/useContactoPlataforma";
@@ -28,6 +29,14 @@ import { useSeguirDespliegue } from "../../lib/seguirDespliegue";
 // de Peticiones. Misma regla que la recarga del Admin: con la membresía
 // vigente no se recarga ni membresía ni gemas.
 // Solo membresías (los créditos ya no existen, fase 3b).
+// Bono de bienvenida (20270122100000): su tarjeta va primero en la lista.
+const cargarBono = () => supabase.rpc("taxi_mi_bono", { p_rol: "conductor" }).then(({ data, error }) => (error ? null : data));
+const canjearBono = async () => {
+  const { data, error } = await supabase.rpc("taxi_bono_mes_gratis", { p_rol: "conductor" });
+  if (error) throw new Error(error.message);
+  return data;
+};
+
 const METODOS = [
   { key: METODO_PAGO_YAPE, label: "Yape" },
   { key: METODO_PAGO_PLIN, label: "Plin" },
@@ -185,6 +194,7 @@ export default function RecargarConductorModal({ conductor, onClose, mejorarA = 
           <p className="tz-success">Tu última solicitud ({ultima.paquete_nombre}) fue aprobada.</p>
         )}
         {modoMejora && motivo && <p className="tz-mejora-motivo">{motivo}</p>}
+        {!modoMejora && <TarjetaBono cargar={cargarBono} canjear={canjearBono} />}
         <label className="tz-field-label">{modoMejora ? "1. Elige tu nueva membresía" : "1. Elige tu membresía"}</label>
         {/* Mismo selector que la renovación del negocio y el recolector
             (TarjetasPlanes.jsx): píldora "Por mes | Por año" y tarjetas. */}

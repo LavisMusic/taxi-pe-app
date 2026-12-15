@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   LogOut,
-  Pencil,
   UserRound,
   Zap,
   Car,
@@ -10,7 +9,6 @@ import {
   Bike,
   CalendarClock,
   MessageCircle,
-  Save,
   Loader2,
   X,
   Receipt,
@@ -44,8 +42,9 @@ import {
 import { formatDate, formatSoles } from "../utils/format";
 import Styles from "../components/Styles";
 import PerfilConductorModal from "../components/PerfilConductorModal";
-import ConductorPublicCard from "../components/ConductorPublicCard";
 import ConductorChatInboxModal from "../components/ConductorChatInboxModal";
+import CarrerasConductor from "../components/conductor/CarrerasConductor";
+import { useAmigos } from "../lib/amigos";
 import { useMensajesPlataforma } from "../hooks/useMensajesPlataforma";
 import { useAbrirMensajesDesdeAviso } from "../hooks/useAbrirMensajesDesdeAviso";
 import AnimacionNeonBienvenida from "../components/AnimacionNeonBienvenida";
@@ -60,6 +59,7 @@ import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import PanelesConductor from "../components/conductor/PanelesConductor";
 import PanelDelivery from "../components/conductor/PanelDelivery";
+import SolicitudesFlotantes from "../components/conductor/SolicitudesFlotantes";
 import { CerrarTurnoModal, HistorialTurnosModal, EstadisticasModal } from "../components/conductor/TurnoConductorModales";
 import { useTurnoConductor, useEstadisticasConductor } from "../hooks/useTurnoConductor";
 import { useTurnoCaja } from "../hooks/useTurnoCaja";
@@ -73,6 +73,7 @@ import GuiaDonPeje, { EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaD
 import { normalizar } from "../lib/donPejeTaxi";
 import SeccionMascota from "../components/mascota/SeccionMascota";
 import SeccionZonasTrabajo from "../components/conductor/SeccionZonasTrabajo";
+import SeccionYape from "../components/conductor/SeccionYape";
 import TextoMaquina from "../components/TextoMaquina";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
@@ -80,6 +81,7 @@ import { useAnuncioActivo } from "../hooks/useAnuncioActivo";
 import { useMiSancion, apelarSancion } from "../hooks/useMiSancion";
 import AvisoSancion from "../components/AvisoSancion";
 import { useConductorPresenciaTrack } from "../hooks/useConductorPresenciaTrack";
+import PiePagina from "../components/PiePagina";
 
 // Ruta /conductor — entra por RequireUsuarioRol rol="conductor".
 // Mobile-first a propósito: una sola columna angosta (max 420px,
@@ -105,7 +107,10 @@ export default function ConductorPage() {
   // "Conectado ahora" para el visor del Admin (por el id de su cuenta).
   useConductorPresenciaTrack(usuario?.id);
   const [mostrandoVerificacion, setMostrandoVerificacion] = useState(false);
-  const { unreadCount, alertaSenas, descartarAlertaSenas, pasajerosEnCarrera } = useHilosChatConductor(conductor?.id);
+  const { hilos: hilosChat, unreadCount, alertaSenas, descartarAlertaSenas, pasajerosEnCarrera } = useHilosChatConductor(conductor?.id);
+  // Amigos (clientes frecuentes) y sus solicitudes (cuentan en Mensajes).
+  const amigos = useAmigos(usuario?.id);
+  const solicitudesAmistad = amigos.filter((a) => a.estado === "pendiente" && !a.yo_envie).length;
   // Texto bajo el logo: el nombre y después las descripciones del Admin
   // para conductores; y los anuncios para conductores (o para ambos).
   const descripcionesConductor = useDescripcionesPublico("conductores");
@@ -113,8 +118,12 @@ export default function ConductorPage() {
   // Panel de Categorías e Íconos: la propia categoría del conductor —
   // el mismo ícono que ya se ve en RadarGlobal.jsx ahora también en el
   // mapa interno de SU bandeja de chats (ConductorChatInboxModal.jsx).
-  const { categorias: categoriasPublicas } = useCategoriasPublicas();
-  const iconoCategoriaUrl = categoriasPublicas.find((cat) => cat.id === conductor?.categoria_id)?.icono_url || null;
+  const { categorias: categoriasPublicas, loading: cargandoCategorias } = useCategoriasPublicas();
+  // "cargando" mientras cargan las categorías: los mapas no muestran el 🚖
+  // genérico antes de su ícono.
+  const iconoCategoriaUrl = cargandoCategorias
+    ? "cargando"
+    : categoriasPublicas.find((cat) => cat.id === conductor?.categoria_id)?.icono_url || null;
 
   // Animación Épica de Bienvenida — Fase Neón, en 3 partes (bug/pedido:
   // antes era una sola cosa, "muestra el paquete destacado al primer
@@ -256,6 +265,13 @@ export default function ConductorPage() {
   // panel se desmonta solo apenas no le quedan entregas activas.
   const [exitoEntrega, setExitoEntrega] = useState(false);
   const [toggleError, setToggleError] = useState("");
+  // Al pasar a Ocupado con el delivery encendido: las tiendas dejan de verlo.
+  const [avisoOcupado, setAvisoOcupado] = useState(false);
+  useEffect(() => {
+    if (!avisoOcupado) return undefined;
+    const t = setTimeout(() => setAvisoOcupado(false), 7000);
+    return () => clearTimeout(t);
+  }, [avisoOcupado]);
   const [editandoPerfil, setEditandoPerfil] = useState(false);
   const pendientesReputacion = usePendientesReputacion(conductor ? "conductor" : null);
   const [mensajesOpen, setMensajesOpen] = useState(false);
@@ -265,7 +281,12 @@ export default function ConductorPage() {
   useEffect(() => {
     const abrir = (ev) => {
       if (!ev.detail?.id) return;
-      setEntregaDesdePanel({ id: ev.detail.id, hilo: ev.detail.hilo || "cajero_conductor" });
+      setEntregaDesdePanel({
+        id: ev.detail.id,
+        hilo: ev.detail.hilo || "cajero_conductor",
+        nombre: ev.detail.nombre || null,
+        logo: ev.detail.logo || null,
+      });
       setMensajesOpen(true);
     };
     window.addEventListener("tz-abrir-chat-entrega", abrir);
@@ -282,9 +303,6 @@ export default function ConductorPage() {
   // lista de hilos); si el conductor tocó "Ver Chat" desde la alerta de
   // "Hacer Señas", entra directo a esa conversación.
   const [pasajeroDesdeAlerta, setPasajeroDesdeAlerta] = useState(null);
-  const [descripcion, setDescripcion] = useState("");
-  const [editandoDescripcion, setEditandoDescripcion] = useState(false);
-  const [savingDescripcion, setSavingDescripcion] = useState(false);
 
   const estadoActivo = conductor?.estado === ESTADO_CONDUCTOR_ACTIVO;
 
@@ -437,6 +455,10 @@ export default function ConductorPage() {
     setToggling(false);
     if (setError) {
       setToggleError(setError.code === "22023" ? setError.message : "No se pudo actualizar tu estado. Intenta de nuevo.");
+    } else {
+      setAvisoOcupado(nuevoEstado === ESTADO_CONDUCTOR_OCUPADO && !!conductor.modo_delivery);
+      // Caja relee la lista al toque (el RPC ya lo marca no disponible en Ocupado).
+      if (conductor.modo_delivery) avisarRepartoDisponible(conductor.id, true);
     }
   };
 
@@ -574,6 +596,7 @@ export default function ConductorPage() {
                       mejorarPorZonas(max);
                     }}
                   />
+                  <SeccionYape />
                   <SeccionMascota />
                 </>
               )}
@@ -607,6 +630,7 @@ export default function ConductorPage() {
                     // no leídos, un punto encendido mientras haya un reparto.
                     const total =
                       unreadCount +
+                      solicitudesAmistad +
                       plataforma.totalNoLeidos +
                       Object.values(repartos.noLeidos || {}).reduce((s, x) => s + (x.total || 0), 0);
                     if (total > 0) return <span className="tz-header-btn-badge">{total > 9 ? "+9" : total}</span>;
@@ -690,7 +714,7 @@ export default function ConductorPage() {
         ) : !conductor ? (
           <div className="tz-empty">
             <p>
-              Tu cuenta todavía no está vinculada a un perfil de conductor. Pídele a un recolector
+              Tu cuenta todavía no está vinculada a un perfil de conductor. Pídele a un Punto P
               que verifique tu número de teléfono, o contacta al administrador.
             </p>
           </div>
@@ -719,97 +743,23 @@ export default function ConductorPage() {
             }
             viajes={
           <>
-            {!conductor.aprobado && (
-              <div className={`tz-cuenta-temporal ${rechazado ? "tz-cuenta-rechazada" : ""}`}>
-                {rechazado ? (
-                  <p>
-                    <strong>El Admin rechazó tu verificación.</strong> Revisa tus datos y envíala de nuevo antes de que
-                    pasen los 7 días, o tu cuenta se eliminará. Hasta entonces no puedes conectarte.
-                  </p>
-                ) : enRevision ? (
-                  <p>Tu verificación está en revisión del Admin. Mientras tanto trabajas como Económico.</p>
-                ) : (
-                  <p>
-                    Tu cuenta es temporal: verifícala dentro de los 7 días desde tu registro o se eliminará junto con tu
-                    membresía de bienvenida. Mientras tanto trabajas como Económico.
-                  </p>
-                )}
-                {(rechazado || !enRevision) && (
-                  <button
-                    type="button"
-                    className={`tz-scan-btn ${rechazado ? "tz-btn-reenviar" : "tz-payment-save"}`}
-                    onClick={() => setMostrandoVerificacion(true)}
-                  >
-                    {rechazado ? "Enviar mi verificación de nuevo" : "Verificar mi cuenta"}
-                  </button>
-                )}
-                {/* Solo mientras no envió la verificación: el formulario ya
-                    pide el vehículo (en revisión o al reenviarla). */}
-                {!enRevision && !rechazado && (
-                  <>
-                    <label className="tz-field-label">Tu vehículo</label>
-                    <Dropdown
-                      value={conductor.categoria_id ?? ""}
-                      onChange={elegirVehiculo}
-                      options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
-                      placeholder="¿Qué vehículo manejas?"
-                      disabled={guardandoVehiculo}
-                      ariaLabel="Tu vehículo"
-                    />
-                  </>
-                )}
-              </div>
-            )}
-            {/* Aviso antes de vencer y días de gracia (20261214110000). */}
-            {(enGracia || porVencer) && (
-              <div className={`tz-aviso-vence ${enGracia ? "is-gracia" : ""}`} role="status">
-                <CalendarClock size={18} />
-                <span>
-                  {enGracia ? (
-                    <>
-                      <strong>Tu membresía venció.</strong> Estás en días de gracia hasta el {formatDate(graciaHasta)}: renuévala
-                      para seguir trabajando después.
-                    </>
-                  ) : (
-                    <>
-                      <strong>
-                        Tu membresía vence {diasRestantes === 0 ? "hoy" : `en ${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}.
-                      </strong>{" "}
-                      Renuévala a tiempo{diasGracia > 0 ? ` (tienes ${diasGracia} día${diasGracia === 1 ? "" : "s"} de gracia)` : ""}.
-                    </>
-                  )}
-                </span>
-              </div>
-            )}
-            {/* Solo la vigencia: los créditos ya no existen (fase 3b). */}
-            <section className="tz-stats tz-stats-centrados" style={{ gridTemplateColumns: "1fr", marginBottom: 4 }}>
-              <div className={`tz-stat-chip ${vencida ? "" : "tz-stat-chip-green"}`}>
+            {/* Medidores de hoy, solo de los viajes (los repartos, en Delivery):
+                mismo alto que los de Delivery, así los dos círculos quedan
+                en el mismo lugar. */}
+            <section className="tz-stats tz-stats-centrados" style={{ gridTemplateColumns: "repeat(2, 1fr)", marginBottom: 4 }}>
+              <div className="tz-stat-chip">
                 <span className="tz-stat-label">
-                  <CalendarClock size={13} /> Vigencia
+                  <Car size={13} /> Viajes hoy
                 </span>
-                <span className="tz-stat-value" style={{ color: vencida ? "var(--danger)" : "var(--green)" }}>
-                  {diasRestantes == null ? "—" : vencida ? "Vencida" : `${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}
+                <span className="tz-stat-value tz-cyan">{estadisticas?.hoy ? estadisticas.hoy.viajes : "—"}</span>
+              </div>
+              <div className="tz-stat-chip tz-stat-chip-green">
+                <span className="tz-stat-label">
+                  <Wallet size={13} /> Ganado hoy
                 </span>
-                {conductor.vencimiento_suscripcion && (
-                  <span className="tz-stat-sub">{formatDate(conductor.vencimiento_suscripcion)}</span>
-                )}
+                <span className="tz-stat-value tz-green">{estadisticas?.hoy ? formatSoles(estadisticas.hoy.ganado_viajes) : "—"}</span>
               </div>
             </section>
-            {gemasCobradas && (
-              <GemasRecolectadas
-                color="verde"
-                recolectadas={gemasCobradas.recolectadas}
-                apartadas={gemasCobradas.apartadas}
-                tope={gemasCobradas.tope}
-                valor={Number(gemasCobradas.valor) || 0.1}
-                montoMeta={montoMeta}
-                activo={gemasCobradas.activo}
-                clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
-                onMeta={abrirMeta}
-              />
-            )}
-            {modalMeta}
-
             <button
               type="button"
               // Paywall del Conductor: rojo + "Inhabilitado" pisa
@@ -894,70 +844,103 @@ export default function ConductorPage() {
             </button>
 
             {toggleError && <p className="tz-error" style={{ textAlign: "center" }}>{toggleError}</p>}
+            {avisoOcupado && (
+              <p className="tz-aviso-ocupado" role="status">
+                🛵 En Ocupado, las tiendas no te ven como repartidor. Vuelve a Activo para recibir pedidos de delivery.
+              </p>
+            )}
             <AvisoSancion sancion={sancionConductor} rol="conductor" apelar={apelarSancion} />
 
-            <div className="tz-method-history" style={{ marginTop: 18 }}>
-              <span className="tz-method-history-label">Mi perfil de chat</span>
-              <p className="tz-camera-note" style={{ margin: "0 0 8px" }}>
-                Esto es lo que ve un pasajero al abrir el chat contigo.
-              </p>
-
-              {editandoDescripcion ? (
-                <div className="tz-add-entry" style={{ marginTop: 8 }}>
-                  <textarea
-                    className="tz-text-input"
-                    rows={3}
-                    maxLength={100}
-                    placeholder="Ej. Mototaxi disponible en San Ramón, atiendo de 6am a 9pm."
-                    value={descripcion}
-                    onChange={(e) => setDescripcion(e.target.value)}
-                  />
-                  <p className="tz-camera-note" style={{ margin: "2px 0 0", textAlign: "right" }}>
-                    {descripcion.length}/100
+            {gemasCobradas && (
+              <div className="tz-gemas-bajo-estado">
+              <GemasRecolectadas
+                color="verde"
+                recolectadas={gemasCobradas.recolectadas}
+                apartadas={gemasCobradas.apartadas}
+                tope={gemasCobradas.tope}
+                valor={Number(gemasCobradas.valor) || 0.1}
+                montoMeta={montoMeta}
+                activo={gemasCobradas.activo}
+                clave={conductor?.id ? `tz-gemrec-conductor-${conductor.id}` : null}
+                onMeta={abrirMeta}
+              />
+              </div>
+            )}
+            {modalMeta}
+            {!conductor.aprobado && (
+              <div className={`tz-cuenta-temporal ${rechazado ? "tz-cuenta-rechazada" : ""}`}>
+                {rechazado ? (
+                  <p>
+                    <strong>El Admin rechazó tu verificación.</strong> Revisa tus datos y envíala de nuevo antes de que
+                    pasen los 7 días, o tu cuenta se eliminará. Hasta entonces no puedes conectarte.
                   </p>
-                  <div className="tz-add-entry-actions">
-                    <button className="tz-camera-cancel" onClick={() => setEditandoDescripcion(false)} disabled={savingDescripcion}>
-                      Cancelar
-                    </button>
-                    <button
-                      className="tz-pw-submit tz-payment-save"
-                      disabled={savingDescripcion}
-                      onClick={async () => {
-                        setSavingDescripcion(true);
-                        await actualizar(conductor.id, { descripcion: descripcion.trim() || null });
-                        setSavingDescripcion(false);
-                        setEditandoDescripcion(false);
-                      }}
-                    >
-                      {savingDescripcion ? <Loader2 size={16} className="tz-spin" /> : <Save size={16} />}
-                      Guardar
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="tz-camera-cancel tz-image-manager-btn"
-                  style={{ marginTop: 8 }}
-                  onClick={() => {
-                    setDescripcion(conductor.descripcion || "");
-                    setEditandoDescripcion(true);
-                  }}
-                >
-                  <Pencil size={14} /> {conductor.descripcion ? "Editar descripción" : "Agregar descripción"}
-                </button>
-              )}
-
-              {/* Vista previa en vivo — EXACTAMENTE la misma tarjeta
-                 (glow por nivel_servicio incluido) que ve un pasajero
-                 en la Home o al abrir el chat, para que el conductor
-                 sepa qué está mostrando sin tener que pedirle a nadie
-                 que le mande captura. */}
-              <p className="tz-field-label" style={{ marginTop: 14 }}>
-                Vista previa
-              </p>
-              <ConductorPublicCard conductor={conductor} isLoggedIn />
-            </div>
+                ) : enRevision ? (
+                  <p>Tu verificación está en revisión del Admin. Mientras tanto trabajas como Económico.</p>
+                ) : (
+                  <p>
+                    Tu cuenta es temporal: verifícala dentro de los 7 días desde tu registro o se eliminará junto con tu
+                    membresía de bienvenida. Mientras tanto trabajas como Económico.
+                  </p>
+                )}
+                {(rechazado || !enRevision) && (
+                  <button
+                    type="button"
+                    className={`tz-scan-btn ${rechazado ? "tz-btn-reenviar" : "tz-payment-save"}`}
+                    onClick={() => setMostrandoVerificacion(true)}
+                  >
+                    {rechazado ? "Enviar mi verificación de nuevo" : "Verificar mi cuenta"}
+                  </button>
+                )}
+                {/* Solo mientras no envió la verificación: el formulario ya
+                    pide el vehículo (en revisión o al reenviarla). */}
+                {!enRevision && !rechazado && (
+                  <>
+                    <label className="tz-field-label">Tu vehículo</label>
+                    <Dropdown
+                      value={conductor.categoria_id ?? ""}
+                      onChange={elegirVehiculo}
+                      options={categoriasPublicas.map((cat) => ({ value: cat.id, label: cat.nombre }))}
+                      placeholder="¿Qué vehículo manejas?"
+                      disabled={guardandoVehiculo}
+                      ariaLabel="Tu vehículo"
+                    />
+                  </>
+                )}
+              </div>
+            )}
+            {/* Aviso antes de vencer y días de gracia (20261214110000). */}
+            {(enGracia || porVencer) && (
+              <div className={`tz-aviso-vence ${enGracia ? "is-gracia" : ""}`} role="status">
+                <CalendarClock size={18} />
+                <span>
+                  {enGracia ? (
+                    <>
+                      <strong>Tu membresía venció.</strong> Estás en días de gracia hasta el {formatDate(graciaHasta)}: renuévala
+                      para seguir trabajando después.
+                    </>
+                  ) : (
+                    <>
+                      <strong>
+                        Tu membresía vence {diasRestantes === 0 ? "hoy" : `en ${diasRestantes} día${diasRestantes === 1 ? "" : "s"}`}.
+                      </strong>{" "}
+                      Renuévala a tiempo{diasGracia > 0 ? ` (tienes ${diasGracia} día${diasGracia === 1 ? "" : "s"} de gracia)` : ""}.
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
+            {/* Bajo las gemas (como los repartos en Delivery): clientes
+                frecuentes en chips y las carreras (solicitudes y en curso). */}
+            <CarrerasConductor
+              conductorId={conductor.id}
+              hilos={hilosChat}
+              pasajerosEnCarrera={pasajerosEnCarrera}
+              amigos={amigos}
+              onAbrir={(pid) => {
+                setPasajeroDesdeAlerta(pid);
+                setMensajesOpen(true);
+              }}
+            />
           </>
             }
           />
@@ -973,9 +956,11 @@ export default function ConductorPage() {
           resolverLocal={resolverLocalDP}
         />
       )}
+      {/* Solicitudes de firma (negocios) y de clientes frecuentes: botón abajo a la derecha. */}
+      {conductor && <SolicitudesFlotantes conductorId={conductor.id} amigos={amigos} />}
       {/* Pie de página del turno — fuera del cubo: no gira al deslizar. */}
       {conductor && (
-        <footer className="tz-page-footer">
+        <PiePagina>
           <button className="tz-footer-btn tz-footer-btn-cierre" onClick={() => setModalTurno("cerrar")}>
             <Receipt size={14} /> Cerrar turno
           </button>
@@ -997,7 +982,7 @@ export default function ConductorPage() {
           <button className="tz-footer-btn tz-footer-btn-salir" onClick={logout}>
             <LogOut size={14} /> Cerrar sesión
           </button>
-        </footer>
+        </PiePagina>
       )}
 
       {(modalTurno === "cerrar" || cierreTurnoObligatorio) && conductor && (
@@ -1106,7 +1091,13 @@ export default function ConductorPage() {
             <span className="tz-senas-alert-icon" aria-hidden="true">
               🙋‍♂️
             </span>
-            <h2>{estadoActivo ? "¡Alguien necesita tu servicio!" : "¡Alguien quiere unirse a la carrera!"}</h2>
+            <h2>{alertaSenas.precio ? "¡Nueva solicitud de viaje!" : estadoActivo ? "¡Alguien necesita tu servicio!" : "¡Alguien quiere unirse a la carrera!"}</h2>
+            {alertaSenas.precio && (
+              <p className="tz-senas-alert-detalle">
+                <strong>{alertaSenas.precio}</strong>
+                {alertaSenas.destino ? ` · ${alertaSenas.destino}` : ""}
+              </p>
+            )}
             <button
               type="button"
               className="tz-scan-btn tz-senas-alert-btn"
@@ -1116,7 +1107,7 @@ export default function ConductorPage() {
                 descartarAlertaSenas();
               }}
             >
-              Ver Chat
+              {alertaSenas.precio ? "Ver solicitud" : "Ver Chat"}
             </button>
           </div>
         </div>

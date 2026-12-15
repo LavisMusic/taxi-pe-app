@@ -7,12 +7,21 @@ import ComprobanteScannerModal from "./ComprobanteScannerModal";
 import { formatSoles } from "../../utils/format";
 import { METODOS_PAGO, METODO_PAGO_EFECTIVO, TIPO_ITEM_MEMBRESIA } from "../../lib/taxiEnums";
 import TarjetasPlanes from "../TarjetasPlanes";
+import TarjetaBono from "../TarjetaBono";
 import { itemsDeMembresias } from "../../lib/membresias";
 import DatosPagoComprobante from "../DatosPagoComprobante";
 import { useContactoPlataforma } from "../../hooks/useContactoPlataforma";
 import { supabase } from "../../supabaseClient";
 import CanjeGemas, { canjeElegido } from "../CanjeGemas";
 import { useSeguirDespliegue } from "../../lib/seguirDespliegue";
+
+// Bono de bienvenida (20270122100000): su tarjeta va primero en la lista.
+const cargarBono = () => supabase.rpc("taxi_mi_bono", { p_rol: "recolector" }).then(({ data, error }) => (error ? null : data));
+const canjearBono = async () => {
+  const { data, error } = await supabase.rpc("taxi_bono_mes_gratis", { p_rol: "recolector" });
+  if (error) throw new Error(error.message);
+  return data;
+};
 
 const METODOS_AUTORECARGA = METODOS_PAGO.filter((m) => m.key !== METODO_PAGO_EFECTIVO);
 
@@ -146,6 +155,7 @@ export default function AutorecargaRecolectorModal({ recolector, paquetes, glowP
           </h2>
           {modoMejora && motivo && <p className="tz-mejora-motivo">{motivo}</p>}
 
+          {!modoMejora && <TarjetaBono cargar={cargarBono} canjear={canjearBono} />}
           <label className="tz-field-label">{modoMejora ? "1. Elige tu nueva membresía" : "1. Elige tu membresía"}</label>
           {/* Mismo selector que la renovación del negocio y el conductor
               (TarjetasPlanes.jsx): píldora "Por mes | Por año" y tarjetas. */}

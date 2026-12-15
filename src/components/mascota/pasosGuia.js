@@ -163,7 +163,7 @@ export const PASOS = {
   recolector: [
     {
       id: "hola",
-      texto: "¡Hola, {nombre}! Soy Don Peje, el robot asistente de Taxi PE. Te enseño a usar tu panel de recolector. ¿Vamos?",
+      texto: "¡Hola, {nombre}! Soy Don Peje, el robot asistente de Taxi PE. Te enseño a usar tu panel de Punto P. ¿Vamos?",
       boton: "¡Vamos!",
       accion: "saludar",
     },
@@ -191,7 +191,7 @@ export const PASOS = {
       pantalla: true,
       nombre: "la recarga de tu saldo",
       claves: ["mi saldo", "mi cupo", "autorecarga", "recargar mi", "recarga mi"],
-      texto: "Cuando se te acabe el cupo, recarga tu saldo de recolector desde aquí.",
+      texto: "Cuando se te acabe el cupo, recarga tu saldo de Punto P desde aquí.",
     },
     {
       id: "cierre",
@@ -277,7 +277,7 @@ PASOS.admin = [
     pantalla: true,
     nombre: "Usuarios",
     claves: ["usuarios", "pasajeros", "recolectores"],
-    texto: "En Usuarios ves y administras a todos: pasajeros, conductores y recolectores.",
+    texto: "En Usuarios ves y administras a todos: pasajeros, conductores y Puntos P.",
   },
   {
     id: "membresias",
@@ -285,7 +285,7 @@ PASOS.admin = [
     pantalla: true,
     nombre: "Configurar membresías",
     claves: ["membresias", "paquetes", "planes"],
-    texto: "Aquí configuras las membresías y paquetes que venden tus recolectores.",
+    texto: "Aquí configuras las membresías y paquetes que venden tus Puntos P.",
   },
   {
     id: "dashboard",

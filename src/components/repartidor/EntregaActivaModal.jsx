@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { X, MapPin, Store, PackageCheck, QrCode, KeyRound, Loader2, Check, CheckCheck, User, Bike } from "lucide-react";
+import { X, MapPin, Store, PackageCheck, QrCode, KeyRound, Loader2, Check, CheckCheck, User, Bike, Banknote, Smartphone } from "lucide-react";
 import { useEntregaChat } from "../../hooks/useEntregaChat";
 import { useEscribiendo } from "../../hooks/useEscribiendo";
 import { supabase } from "../../supabaseClient";
@@ -12,9 +12,12 @@ import EntradaChat from "../chat/EntradaChat";
 import AdjuntoMensaje from "../chat/AdjuntoMensaje";
 import { claseNota } from "../../lib/adjuntosChat";
 import MapaEntrega from "./MapaEntrega";
+import NombreEntrega from "./NombreEntrega";
+import PagoATienda, { COMO_PAGO } from "./PagoATienda";
 
 // Pantalla de la entrega en curso para el repartidor. Ver DELIVERY.md §7.
-//   aceptado → (la tienda paga el envío + "Recibí el pago") → en_ruta → entregado
+//   aceptado → (paga los productos en la tienda + la tienda confirma) → en_ruta → entregado
+//   (entregas de antes de 20270115100000: la tienda le pagaba el envío)
 //
 // Finalizar: primero SIEMPRE el QR del cliente (codifica el PIN). Tras 3
 // intentos fallidos —o si no hay cámara / se niega el permiso— se
@@ -154,17 +157,43 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
     noRecibidoAt: filaPago.envio_no_recibido_at || null,
   };
   pago.falta = !!filaPago.pago_envio_requerido && pago.tarifa > 0 && !pago.recibidoAt;
+  // Modelo 20270115100000: él paga los productos y la tienda lo confirma.
+  const prod = {
+    requerido: !!filaPago.pago_producto_requerido,
+    monto: Number(filaPago.producto_monto ?? filaPago.total ?? 0),
+    metodo: filaPago.producto_pago_metodo || null,
+    pagadoAt: filaPago.producto_pagado_at || null,
+    recibidoAt: filaPago.producto_recibido_at || null,
+    noRecibidoAt: filaPago.producto_no_recibido_at || null,
+  };
+  prod.falta = prod.requerido && !prod.recibidoAt;
+  const cobroCliente = Number(filaPago.total || 0) + pago.tarifa;
+  const metodoCliente = filaPago.cliente_metodo_pago || null;
   const releerPago = async () => {
     const { data } = await supabase.rpc("rpc_entrega_activa_conductor", { p_conductor_id: conductorId });
     const fila = (data || []).find((e) => e.id === entrega.id);
     if (fila) setPagoLeido(fila);
   };
   useEffect(() => {
-    if (estado !== "aceptado" || !pago.falta) return undefined;
+    if (estado !== "aceptado" || !(pago.falta || prod.falta)) return undefined;
     const t = setInterval(releerPago, 5000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estado, pago.falta, entrega.id]);
+  }, [estado, pago.falta, prod.falta, entrega.id]);
+
+  // «Pagué por Yape / en efectivo»: la tienda lo confirma en Caja.
+  const [pagando, setPagando] = useState(null);
+  const pagueProducto = async (metodo) => {
+    setPagando(metodo);
+    setMsg("");
+    const { data, error: e } = await supabase.rpc("rpc_entrega_pague_producto", {
+      p_entrega_id: entrega.id,
+      p_metodo: metodo,
+    });
+    setPagando(null);
+    if (e || (data?.status && data.status !== "ok")) setMsg("No se pudo avisar a la tienda. Intenta de nuevo.");
+    releerPago();
+  };
 
   const confirmarPago = async (recibido) => {
     setBusy(true);
@@ -198,6 +227,9 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
     setBusy(false);
     if (r?.status === "falta_pago_envio") {
       setMsg("Primero confirma que recibiste el pago del envío.");
+      releerPago();
+    } else if (r?.status === "falta_pago_producto") {
+      setMsg("La tienda todavía no confirma tu pago.");
       releerPago();
     } else if (r?.status && r.status !== "ok") setMsg(`No se pudo (${r.status}).`);
   };
@@ -311,7 +343,15 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
             </span>
             <span className="tz-dlv-rep-info">
               <small className="tz-dlv-rep-rol">Llevas el pedido a</small>
-              <strong>{entrega.cliente_nombre || caraCliente?.usuario || "Cliente"}</strong>
+              <strong>
+                <NombreEntrega
+                  entregaId={entrega.id}
+                  tipo="cliente"
+                  nombre={entrega.cliente_nombre || caraCliente?.usuario || "Cliente"}
+                  foto={caraCliente?.foto || null}
+                  detalle={entrega.direccion_entrega || null}
+                />
+              </strong>
               <span className="tz-dlv-rep-placa">
                 <MapPin size={12} />
                 {direccionMeta ? (
@@ -330,12 +370,14 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
           </div>
         ) : (
           <div className="tz-dlv-conductor-card">
-            <span className="tz-dlv-rep-foto">
+            <span className={`tz-dlv-rep-foto ${entrega.caja_logo_url ? "is-logo" : ""}`}>
               {entrega.caja_logo_url ? <img src={entrega.caja_logo_url} alt="" /> : <Store size={18} />}
             </span>
             <span className="tz-dlv-rep-info">
               <small className="tz-dlv-rep-rol">Recoges el pedido en</small>
-              <strong>{entrega.caja_sucursal || "La tienda"}</strong>
+              <strong>
+                <NombreEntrega entregaId={entrega.id} tipo="negocio" nombre={entrega.caja_sucursal || "La tienda"} foto={entrega.caja_logo_url || null} />
+              </strong>
               <span className="tz-dlv-rep-placa">
                 <MapPin size={12} />
                 {direccionMeta ? (
@@ -383,14 +425,67 @@ export default function EntregaActivaModal({ entrega, conductorId, onClose, avan
               <p className="tz-pago-envio-nota">Al confirmarlo sales directo a la entrega.</p>
             </div>
           )}
-          {/* Solo entregas sin cobro de envío (las de antes del contrato):
-              con cobro, "Recibí el pago" ya marca el recojo. */}
-          {estado === "aceptado" && !pago.falta && (
+          {/* Modelo 20270115100000: paga los productos en la tienda. */}
+          {estado === "aceptado" && prod.falta && !prod.pagadoAt && (
+            <div className="tz-pago-envio tz-pago-envio-pagado">
+              <p>
+                🏪 Al llegar, paga <strong>{formatSoles(prod.monto)}</strong> por los productos. Con la confirmación de la
+                tienda sales con el pedido. ¿Cómo le pagas?
+              </p>
+              <PagoATienda entregaId={entrega.id} pagando={pagando} onPague={pagueProducto} />
+            </div>
+          )}
+          {estado === "aceptado" && prod.falta && prod.pagadoAt && (
+            <div className={`tz-pago-envio ${prod.noRecibidoAt ? "tz-pago-envio-alerta" : "tz-pago-envio-espera"}`}>
+              {prod.noRecibidoAt ? (
+                <>
+                  <p>
+                    ⚠️ La tienda dice que todavía no recibió tu pago de <strong>{formatSoles(prod.monto)}</strong>. Revísalo con
+                    ella.
+                  </p>
+                  <PagoATienda entregaId={entrega.id} pagando={pagando} onPague={pagueProducto} />
+                </>
+              ) : (
+                <>
+                  <Loader2 size={15} className="tz-spin" />
+                  <span>
+                    Le avisaste que pagaste {formatSoles(prod.monto)} {COMO_PAGO[prod.metodo] || ""}.
+                    Esperando que la tienda lo confirme…
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+          {estado === "aceptado" && prod.requerido && prod.recibidoAt && (
+            <>
+              <div className="tz-pago-envio tz-pago-envio-pagado">
+                <p style={{ margin: 0 }}>
+                  <CheckCheck size={14} style={{ verticalAlign: "-2px" }} /> La tienda confirmó tu pago. Ya puedes salir.
+                </p>
+              </div>
+              <button className="tz-scan-btn tz-payment-save" style={{ width: "100%" }} disabled={busy} onClick={marcarRecogido}>
+                {busy ? <Loader2 size={16} className="tz-spin" /> : <PackageCheck size={16} />} Salir con el pedido
+              </button>
+            </>
+          )}
+          {/* Solo entregas sin cobro de envío ni pago de productos (las de
+              antes): con cobro, "Recibí el pago" ya marca el recojo. */}
+          {estado === "aceptado" && !pago.falta && !prod.requerido && (
             <button className="tz-scan-btn tz-payment-save" style={{ width: "100%" }} disabled={busy} onClick={marcarRecogido}>
               {busy ? <Loader2 size={16} className="tz-spin" /> : <PackageCheck size={16} />} Pedido recogido
             </button>
           )}
 
+          {estado === "en_ruta" && prod.requerido && (
+            <div className="tz-pago-envio tz-pago-envio-espera tz-cobro-cliente">
+              {metodoCliente === "EFECTIVO" ? <Banknote size={15} /> : <Smartphone size={15} />}
+              <span>
+                Cobra al cliente <strong>{formatSoles(cobroCliente)}</strong>
+                {pago.tarifa > 0 ? ` (productos ${formatSoles(Number(filaPago.total || 0))} + envío ${formatSoles(pago.tarifa)})` : ""}{" "}
+                {{ EFECTIVO: "en efectivo", YAPE: "por Yape", PLIN: "por Plin", OTROS: "por el medio que acuerden" }[metodoCliente] || ""}.
+              </span>
+            </div>
+          )}
           {estado === "en_ruta" && (
             <>
               <button

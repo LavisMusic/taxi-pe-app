@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { useEscribiendo } from "./useEscribiendo";
+import { ventanaChatsMs } from "../lib/ajustesPlataforma";
 
 // Últimos mensajes vistos por conversación ("conductor-pasajero").
 const cacheMensajes = new Map(); // clave -> { lista, at }
@@ -153,7 +154,7 @@ export function useChatMensajes(conductorId, pasajeroId) {
       const { data, error: fetchError } = await supabase
         .from("chat_mensajes")
         .select(
-          "id, conductor_id, pasajero_id, remitente, mensaje, tipo, estado_oferta, destino_lat, destino_lng, origen_lat, origen_lng, leido, created_at, viaje_fin_at, gema_usada, gema_estado, gema_valor, gemas_cantidad"
+          "id, conductor_id, pasajero_id, remitente, mensaje, tipo, estado_oferta, destino_lat, destino_lng, origen_lat, origen_lng, leido, created_at, viaje_fin_at, gema_usada, gema_estado, gema_valor, gemas_cantidad, viaje_km, destino_nombre, cierre, metodo_pago"
         )
         .eq("conductor_id", conductorId)
         .eq("pasajero_id", pasajeroId)
@@ -391,6 +392,16 @@ export function useChatMensajes(conductorId, pasajeroId) {
   const cancelarViaje = useCallback(
     async (mensajeOfertaId, remitentePropio) => {
       try {
+        // Estado + aviso en el chat en UNA sola llamada (20270108100000).
+        // Sin esa migración todavía, sigue el camino de siempre.
+        if (mensajeOfertaId) {
+          const { data, error: rpcError } = await supabase.rpc("taxi_cancelar_viaje", { p_mensaje_id: mensajeOfertaId });
+          if (!rpcError) {
+            if (data?.status === "ok" || data?.status === "ya_resuelta") return { error: null };
+            return { error: new Error(data?.status || "no_cancelado") };
+          }
+          if (!/taxi_cancelar_viaje|PGRST202|function/i.test(rpcError.message || rpcError.code || "")) return { error: rpcError };
+        }
         if (mensajeOfertaId) {
           const { error: updateError } = await supabase
             .from("chat_mensajes")
@@ -535,6 +546,37 @@ export function useChatMensajes(conductorId, pasajeroId) {
     }
   }, [conductorId, pasajeroId]);
 
+  // Viaje con precio fijo (20270106100000): el conductor acepta o rechaza
+  // la solicitud del pasajero; el pasajero la retira; al terminar la cuenta
+  // atrás cualquiera de los dos la cierra como vencida (decide la base).
+  // Devuelven { status } o { error }.
+  const rpcSolicitud = async (fn, args) => {
+    try {
+      const { data, error: e } = await supabase.rpc(fn, args);
+      if (e) {
+        console.error(fn + ":", e);
+        return { error: e };
+      }
+      return { status: data?.status ?? "ok", ...(data || {}) };
+    } catch (err) {
+      return { error: err };
+    }
+  };
+  const responderSolicitud = useCallback(
+    async (mensajeId, aceptar) => {
+      const r = await rpcSolicitud("taxi_responder_solicitud", { p_mensaje_id: mensajeId, p_aceptar: !!aceptar });
+      if (!r.error) window.dispatchEvent(new Event("tz-gemas-cambio"));
+      return r;
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const cancelarSolicitud = useCallback((mensajeId) => rpcSolicitud("taxi_cancelar_solicitud", { p_mensaje_id: mensajeId }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const vencerSolicitudes = useCallback(async () => {
+    const r = await rpcSolicitud("taxi_vencer_solicitudes", {});
+    refresh();
+    return r;
+  }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
     mensajes,
     loading,
@@ -542,6 +584,9 @@ export function useChatMensajes(conductorId, pasajeroId) {
     otroEscribiendo,
     enviarMensaje,
     responderOferta,
+    responderSolicitud,
+    cancelarSolicitud,
+    vencerSolicitudes,
     marcarPasajeroRecogido,
     cancelarViaje,
     finalizarViaje,
@@ -614,7 +659,7 @@ export function useHilosChatConductor(conductorId) {
       // solo lo de las últimas 24 h y nada de antes de su último turno
       // cerrado (al cerrar caja se limpian SUS chats; el pasajero los sigue
       // viendo). Los viajes en curso se calculan con todo igual.
-      const corte = Math.max(Date.now() - 24 * 60 * 60 * 1000, turno?.hasta ? new Date(turno.hasta).getTime() : 0);
+      const corte = Math.max(Date.now() - ventanaChatsMs(), turno?.hasta ? new Date(turno.hasta).getTime() : 0);
 
       if (fetchError) {
         setError("No se pudo cargar la bandeja de mensajes.");
@@ -685,6 +730,10 @@ export function useHilosChatConductor(conductorId) {
         (payload) => {
           if (payload?.eventType === "INSERT" && payload?.new?.tipo === TIPO_MENSAJE_SENAS) {
             setAlertaSenas({ pasajeroId: payload.new.pasajero_id, mensajeId: payload.new.id });
+          }
+          // Solicitud de viaje con precio fijo: el mismo aviso a pantalla completa.
+          if (payload?.eventType === "INSERT" && payload?.new?.tipo === TIPO_MENSAJE_OFERTA && payload?.new?.remitente === REMITENTE_PASAJERO) {
+            setAlertaSenas({ pasajeroId: payload.new.pasajero_id, mensajeId: payload.new.id, precio: payload.new.mensaje, destino: payload.new.destino_nombre });
           }
           refresh();
         }

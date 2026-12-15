@@ -10,6 +10,8 @@ import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import BotonReportar from "../components/BotonReportar";
 import { reportarServicio, servicioParaReportar } from "../lib/reportar";
 import { NIVELES_SERVICIO } from "../lib/taxiEnums";
+import PortadaConductor from "../components/PortadaConductor";
+import BotonAmistad from "../components/amigos/BotonAmistad";
 
 /* /conductores/<usuario> (fase 2 de Reportes y reputación): la página
    pública del conductor — portada, foto, datos, reputación y comentarios
@@ -102,13 +104,20 @@ export default function PerfilConductorPage() {
       ) : (
         <main className="tz-pc">
           <section className="tz-pc-tarjeta">
-            <div className="tz-pc-portada" style={perfil.foto_portada_url ? { backgroundImage: `url(${perfil.foto_portada_url})` } : undefined} />
+            <PortadaConductor
+              url={perfil.foto_portada_url}
+              esMio={!!perfil.es_mio}
+              conductorId={perfil.id}
+              onGuardada={(u) => setPerfil((p) => (p ? { ...p, foto_portada_url: u } : p))}
+            />
             <div className="tz-pc-foto">
               {perfil.foto_url ? <img src={perfil.foto_url} alt="" /> : <span>{(perfil.nombre || "?").slice(0, 1)}</span>}
             </div>
             <h1 className="tz-pc-nombre">{perfil.nombre}</h1>
             {perfil.nombre_usuario && <p className="tz-pc-usuario">@{perfil.nombre_usuario}</p>}
             <InsigniaReputacion rep={perfil.reputacion} etiquetas={perfil.etiquetas} tipo="conductor" id={perfil.id} />
+            {/* Amigos: el pasajero que ya lo calificó le manda la solicitud. */}
+            {usuario?.rol === "pasajero" && !perfil.es_mio && <BotonAmistad usuarioId={usuario.id} otroId={perfil.id} />}
             {/* Reportes, fase B: el pasajero que viajó con él (30 días). */}
             {usuario?.rol === "pasajero" && !perfil.es_mio && (
               <BotonReportar
@@ -182,7 +191,26 @@ const ESTILO = `
 .tz-pc-vehiculo span { display: inline-flex; align-items: center; gap: 5px; }
 .tz-pc-placa { padding: 3px 10px; border-radius: 8px; font-weight: 900; letter-spacing: .08em; color: #ff2f9e; background: rgba(255,47,158,0.1);
   border: 1px solid rgba(255,47,158,0.4); text-shadow: 0 0 8px rgba(255,47,158,0.5); }
-.tz-pc-desc { margin: 4px 0 0; max-width: 520px; font-size: 13.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; }
+/* La descripción no se sale de la tarjeta: las palabras largas se parten y
+   ocupa todo el ancho disponible (dos líneas bien aprovechadas). */
+.tz-pc-desc { margin: 4px 0 0; width: 100%; max-width: 560px; box-sizing: border-box; padding: 0 6px; font-size: 13.5px; line-height: 1.45;
+  color: var(--text); white-space: pre-line; overflow-wrap: anywhere; word-break: break-word; text-wrap: pretty; }
+.tz-pc-portada { position: relative; touch-action: pan-y; }
+.tz-pc-portada.is-editando { cursor: grab; touch-action: none; box-shadow: inset 0 0 0 2px rgba(43,232,255,0.7); }
+.tz-pc-portada.is-editando:active { cursor: grabbing; }
+.tz-pc-portada-acciones { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 8px; z-index: 2; }
+.tz-pc-portada-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  color: #fff; background: rgba(10,7,22,0.65); border: 1px solid rgba(43,232,255,0.55); box-shadow: 0 0 12px rgba(43,232,255,0.35);
+  backdrop-filter: blur(4px); transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+  animation: tz-pc-foto .5s cubic-bezier(.34,1.56,.64,1) both; }
+.tz-pc-portada-btn:hover { transform: scale(1.1); box-shadow: 0 0 18px rgba(43,232,255,0.6); }
+.tz-pc-portada-btn:active { transform: scale(.92); }
+.tz-pc-portada-btn.is-ok { background: #39ffac; color: #06251a; border-color: #39ffac; box-shadow: 0 0 18px rgba(57,255,172,0.6); }
+.tz-pc-portada-btn.is-cancelar { border-color: rgba(255,84,112,0.6); color: #ff5470; }
+.tz-pc-portada-pista { position: absolute; left: 50%; top: 10px; translate: -50% 0; display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(10,7,22,0.6);
+  pointer-events: none; animation: tz-pc-in .4s cubic-bezier(.34,1.56,.64,1) both; }
+.tz-pc-portada-error { position: absolute; left: 10px; bottom: 12px; padding: 3px 8px; border-radius: 8px; font-size: 12px; color: #fff; background: rgba(255,84,112,0.85); }
 .tz-pc-seccion h2 { margin: 0 0 10px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #ffd84a; }
 @keyframes tz-pc-in { from { opacity: 0; transform: translateY(14px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes tz-pc-portada { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }

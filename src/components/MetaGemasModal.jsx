@@ -24,7 +24,9 @@ import TarjetasTramos from "./TarjetasTramos";
 //     menos (o ya venció y está en días de gracia), botón "Canjear mis
 //     gemas" que lleva a renovar con el descuento.
 //   onClose()
-export default function MetaGemasModal({ color = "celeste", periodo = "plan", cargar, subir, intro = false, onCanjear, diasCanje = 3, onClose }) {
+// onEntendido: «Entendido» de la explicación (no vuelve a salir para esa
+// cuenta, lib/avisoVisto.js); sin él, «Entendido» solo cierra.
+export default function MetaGemasModal({ color = "celeste", periodo = "plan", cargar, subir, intro = false, onCanjear, diasCanje = 3, onClose, onEntendido }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
   const [verIntro, setVerIntro] = useState(intro);
@@ -110,7 +112,7 @@ export default function MetaGemasModal({ color = "celeste", periodo = "plan", ca
               <button type="button" className="tz-metag-btn-sec" onClick={() => setVerIntro(false)}>
                 Ver mi meta
               </button>
-              <button type="button" className="tz-metag-btn" onClick={onClose}>
+              <button type="button" className="tz-metag-btn" onClick={onEntendido || onClose}>
                 Entendido
               </button>
             </div>

@@ -15,7 +15,7 @@ const usd = (n) => (n <= 0 ? "US$ 0" : n < 0.01 ? "< US$ 0.01" : `US$ ${n.toFixe
 const ROLES = [
   { id: "todos", nombre: "Todos", icono: Bot },
   { id: "conductor", nombre: "Conductores", icono: Car },
-  { id: "recolector", nombre: "Recolectores", icono: Package },
+  { id: "recolector", nombre: "Puntos P", icono: Package },
   { id: "pasajero", nombre: "Pasajeros", icono: UserRound },
   { id: "admin", nombre: "Admin", icono: Crown },
 ];
@@ -90,7 +90,7 @@ export default function SeccionIATaxi() {
       </h3>
       <p className="tz-config-nota">
         Don Peje responde con IA (DeepSeek) en su chat y por micrófono, lee el dashboard de cada uno y lleva a cada paso de la guía. Apagada, o sin
-        tokens, solo entiende órdenes simples. Conductores y recolectores reciben sus tokens de su membresía (Configurar membresías).
+        tokens, solo entiende órdenes simples. Conductores y Puntos P reciben sus tokens de su membresía (Configurar membresías).
       </p>
       <div className="tz-chatfijo-avisos-fila tz-ajustes-fila">
         <Interruptor activo={!!ia.activa} onClick={() => cambiar({ activa: !ia.activa })} />

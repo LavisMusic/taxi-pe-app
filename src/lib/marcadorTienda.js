@@ -18,8 +18,8 @@ const CSS = `
 .tz-mt-cara img { width: 100%; height: 100%; object-fit: cover; }
 .tz-mt-emoji { font-size: calc(var(--tam) * .5); line-height: 1; }
 .tz-mt-nombre { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
-  white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
-  font: 800 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; letter-spacing: .01em;
+  white-space: nowrap; max-width: 135px; overflow: hidden; text-overflow: ellipsis;
+  font: 800 10px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; letter-spacing: .01em;
   text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px rgba(0,0,0,.9); pointer-events: none; }
 @keyframes tz-mt-entra { from { opacity: 0; transform: scale(.3) translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes tz-mt-luz {

@@ -100,7 +100,7 @@ export default function LoginPage() {
             style={{ display: "block", width: "100%", textAlign: "center", margin: "8px 0 0" }}
             onClick={() => navigate("/registro-conductor")}
           >
-            ¿Un recolector ya te registró como conductor? Crea tu cuenta
+            ¿Un Punto P ya te registró como conductor? Crea tu cuenta
           </button>
         )}
       </div>

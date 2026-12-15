@@ -38,7 +38,7 @@ export function useRecargasRecolector() {
     }
 
     if (fetchError) {
-      setError("No se pudieron cargar las recargas de recolectores.");
+      setError("No se pudieron cargar las recargas de Puntos P.");
       setPeticiones([]);
     } else {
       setPeticiones(data ?? []);
@@ -112,7 +112,7 @@ export function useRecargasRecolector() {
       if (autoAprobar) {
         const { error: beneficioError } = await aplicarBeneficio(peticionCreada.id);
         if (beneficioError) {
-          return { error: new Error("La compra se registró, pero no se pudo activar la membresía del recolector.") };
+          return { error: new Error("La compra se registró, pero no se pudo activar la membresía del Punto P.") };
         }
       }
       if (usarGemas) window.dispatchEvent(new Event("tz-gemas-cambio"));

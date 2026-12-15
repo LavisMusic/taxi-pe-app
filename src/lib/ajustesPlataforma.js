@@ -12,6 +12,10 @@ const DEFECTO = {
   dias_gracia_conductor: 0,
   dias_gracia_recolector: 0,
   dias_aviso_vence: 3,
+  // Borrado de chats y radio de búsqueda (20270109100000).
+  borrado_chats: "mensual",
+  radio_busqueda_activo: true,
+  radio_busqueda_km: 12,
 };
 
 let actual = { ...DEFECTO };
@@ -46,6 +50,17 @@ export function iniciarAjustesPlataforma() {
     })
     .subscribe();
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && leer());
+}
+
+export function ajustesPlataforma() {
+  return actual;
+}
+
+// Cuánto hacia atrás se muestran los chats: lo que la base todavía guarda
+// (24 h si se borran a diario; si es mensual, hasta el último día 1 a las
+// 12 am de Lima menos 24 h, ~32 días como mucho).
+export function ventanaChatsMs() {
+  return actual.borrado_chats === "diario" ? 24 * 60 * 60 * 1000 : 32 * 24 * 60 * 60 * 1000;
 }
 
 export function useAjustesPlataforma() {

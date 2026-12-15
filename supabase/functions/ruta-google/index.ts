@@ -5,7 +5,9 @@
 // y el botón «Rutas» del conductor (alternativas). La llama lib/googleMapas.js:
 //   supabase.functions.invoke('ruta-google', { body: {
 //     origen: {lat, lng}, destino: {lat, lng}, paradas?: [{lat, lng}],
-//     alternativas?: boolean, trafico?: boolean } })
+//     alternativas?: boolean, trafico?: boolean, pasos?: boolean } })
+// pasos: las indicaciones del primer tramo (navegación por voz del
+// conductor / repartidor, NavegacionVoz.jsx).
 // Responde { rutas: [{ distancia_m, duracion_s, sin_trafico_s, polilinea,
 // descripcion, etiquetas, tramos? }] } o { fuera: 'sin_clave' | 'limite' | 'error' }
 // (la app dibuja entonces la línea recta, como antes).
@@ -80,7 +82,8 @@ async function calcularRutas(
   destino: Punto,
   paradas: Punto[],
   alternativas: boolean,
-  trafico: boolean
+  trafico: boolean,
+  pasos = false
 ) {
   const cuerpo: Record<string, unknown> = {
     origin: ubicacion(origen),
@@ -100,7 +103,10 @@ async function calcularRutas(
       "X-Goog-Api-Key": clave,
       "X-Goog-FieldMask":
         "routes.distanceMeters,routes.duration,routes.staticDuration,routes.polyline.encodedPolyline,routes.description,routes.routeLabels" +
-          (paradas.length ? ",routes.legs.distanceMeters,routes.legs.duration,routes.legs.polyline.encodedPolyline" : ""),
+          (paradas.length ? ",routes.legs.distanceMeters,routes.legs.duration,routes.legs.polyline.encodedPolyline" : "") +
+          (pasos
+            ? ",routes.legs.steps.navigationInstruction,routes.legs.steps.startLocation,routes.legs.steps.distanceMeters"
+            : ""),
     },
     body: JSON.stringify(cuerpo),
   });
@@ -125,10 +131,31 @@ async function calcularRutas(
             polilinea: String((l.polyline as Record<string, unknown>)?.encodedPolyline ?? ""),
           }))
         : undefined,
+      pasos: pasos ? pasosDe(x) : undefined,
     }))
     .filter((x: { polilinea: string }) => x.polilinea)
     .slice(0, 3);
   return rutas;
+}
+
+// Indicaciones del primer tramo: { t: texto, m: maniobra, lat, lng, d: metros }.
+function pasosDe(x: Record<string, unknown>) {
+  const tramo = Array.isArray(x.legs) ? (x.legs[0] as Record<string, unknown>) : null;
+  const lista = Array.isArray(tramo?.steps) ? (tramo!.steps as Record<string, unknown>[]) : [];
+  return lista
+    .map((s) => {
+      const ni = (s.navigationInstruction ?? {}) as Record<string, unknown>;
+      const ll = ((s.startLocation as Record<string, unknown>)?.latLng ?? {}) as Record<string, unknown>;
+      return {
+        t: String(ni.instructions ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+        m: String(ni.maneuver ?? ""),
+        lat: Number(ll.latitude),
+        lng: Number(ll.longitude),
+        d: Number(s.distanceMeters) || 0,
+      };
+    })
+    .filter((p) => p.t && Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    .slice(0, 80);
 }
 
 Deno.serve(async (req) => {
@@ -171,7 +198,15 @@ Deno.serve(async (req) => {
   if (!permitido(uid)) return json(200, { fuera: "limite" });
 
   try {
-    const rutas = await calcularRutas(clave, origen, destino, paradas, body.alternativas === true, body.trafico !== false);
+    const rutas = await calcularRutas(
+      clave,
+      origen,
+      destino,
+      paradas,
+      body.alternativas === true,
+      body.trafico !== false,
+      body.pasos === true
+    );
     if (!rutas || !rutas.length) return json(200, { fuera: "error" });
     return json(200, { rutas });
   } catch (e) {

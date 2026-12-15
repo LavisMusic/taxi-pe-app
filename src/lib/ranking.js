@@ -39,7 +39,7 @@ export function buildTopRanking({ ventas, conductores, usuarios, repartidores = 
   const recolectoresRanking = [...porRecolector.entries()]
     .map(([id, acc]) => ({
       id,
-      nombre: usuariosById.get(id)?.nombre ?? "Recolector eliminado",
+      nombre: usuariosById.get(id)?.nombre ?? "Punto P eliminado",
       total: acc.total,
       ventas: acc.ventas,
     }))

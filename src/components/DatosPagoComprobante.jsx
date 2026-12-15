@@ -19,7 +19,7 @@ import BotonPegarComprobante from "./BotonPegarComprobante";
    en el borde inferior del modal. Sin datos para copiar, aparecen de una.
    El botón de enviar lo pone cada modal (aparece cuando ya hay archivo).
 
-   `datos`: { yape_plin, titular, cuenta } — de la plataforma
+   `datos`: { yape_plin, cuenta } — de la plataforma
    (plataforma_contacto) o del negocio (negocios.pago_*). */
 
 export async function copiarTexto(texto) {
@@ -45,28 +45,44 @@ export async function copiarTexto(texto) {
   }
 }
 
-export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null }) {
-  const [copiado, setCopiado] = useState(false);
+// El número (o la cuenta) nunca se muestra: solo se copia. Al copiarlo,
+// el botón se recoge en uno chiquito «Copiar de nuevo» que lo vuelve a
+// desplegar (igual que el Yape del conductor en el chat, YapeEnChat.jsx).
+// `que`: lo que se copia ("número", "cuenta").
+export function BotonCopiar({ etiqueta, valor, onCopiado = null, que = "número" }) {
+  const [estado, setEstado] = useState("listo"); // listo | copiado | recogido
+  const [fallo, setFallo] = useState(false);
   if (!valor) return null;
+  if (estado === "recogido") {
+    return (
+      <button type="button" className="tz-renovar-copiar-mini" onClick={() => setEstado("listo")}>
+        <Copy size={13} /> Copiar de nuevo
+      </button>
+    );
+  }
+  const copiado = estado === "copiado";
   return (
     <button
       type="button"
-      className={`tz-renovar-copiar ${copiado ? "tz-renovar-copiar-ok" : ""}`}
+      className={`tz-renovar-copiar tz-renovar-copiar-oculto ${copiado ? "tz-renovar-copiar-ok" : ""}`}
       onClick={async () => {
+        if (copiado) return;
         // La espera del comprobante arranca al tocar "Copiar", aunque el
         // navegador no deje copiar (si no, el cliente quedaba sin botones).
         onCopiado?.();
         if (await copiarTexto(valor)) {
-          setCopiado(true);
-          setTimeout(() => setCopiado(false), 1800);
+          setFallo(false);
+          setEstado("copiado");
+          setTimeout(() => setEstado("recogido"), 1100);
+        } else {
+          setFallo(true);
         }
       }}
     >
       <span className="tz-renovar-copiar-etiqueta">{etiqueta}</span>
-      <span className="tz-renovar-copiar-valor">{valor}</span>
-      {titular && <span className="tz-renovar-copiar-titular">Titular: {titular}</span>}
       <span className="tz-renovar-copiar-accion">
-        {copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? "¡Copiado!" : "Copiar"}
+        {copiado ? <Check size={15} /> : <Copy size={15} />}{" "}
+        {copiado ? "¡Copiado!" : fallo ? "No se pudo, toca otra vez" : `Copiar ${que}`}
       </span>
     </button>
   );
@@ -74,9 +90,16 @@ export function BotonCopiar({ etiqueta, valor, titular = null, onCopiado = null 
 
 const ESPERA_MS = 8000;
 
+// ¿El cliente está fuera de la página? (en su app de pago, otra pestaña u
+// otra ventana). La barra solo avanza mientras está fuera.
+function estaFuera() {
+  return document.visibilityState === "hidden" || !document.hasFocus();
+}
+
 // Línea de carga pegada al borde inferior del modal (fixed, medida sobre
 // el modal: el modal hace scroll y una línea "absolute" se iría con él).
-function LineaEspera({ ancla }) {
+// `progreso` 0..1: avanza solo mientras el cliente está fuera.
+function LineaEspera({ ancla, progreso }) {
   const [caja, setCaja] = useState(null);
   useEffect(() => {
     const modal = ancla?.closest(".tz-modal");
@@ -93,7 +116,10 @@ function LineaEspera({ ancla }) {
   if (!caja) return null;
   return createPortal(
     <span className="tz-pagoc-espera" style={{ left: caja.left, width: caja.width, top: caja.top }} aria-hidden="true">
-      <span className="tz-pagoc-espera-fill" style={{ animationDuration: `${ESPERA_MS}ms` }} />
+      <span
+        className="tz-pagoc-espera-fill"
+        style={{ animation: "none", transform: `scaleX(${Math.min(1, progreso)})`, transition: "transform .25s linear" }}
+      />
     </span>,
     document.body
   );
@@ -124,8 +150,11 @@ export default function DatosPagoComprobante({
   const tipo = tipoDePago(metodo);
   const valor = tipo === "cuenta" ? datos?.cuenta : datos?.yape_plin;
   const raiz = useRef(null);
-  // "copiar" → (copia) → "contando" 8 s → "listo": recién ahí los botones.
+  // "copiar" → (copia) → "contando": la barra avanza solo mientras el
+  // cliente está fuera pagando (8 s acumulados) y se pausa mientras se queda
+  // en la página → "listo": recién ahí los botones.
   const [espera, setEspera] = useState("copiar");
+  const [progreso, setProgreso] = useState(0);
   useEffect(() => {
     setEspera(archivo || !valor ? "listo" : "copiar");
     // Al cambiar de método o de datos vuelve a empezar.
@@ -134,10 +163,37 @@ export default function DatosPagoComprobante({
   useEffect(() => {
     if (archivo) setEspera("listo");
   }, [archivo]);
+  // Tiempo fuera acumulado con marcas de tiempo (el celular congela los
+  // timers mientras la página está oculta: al volver se suma lo que pasó).
   useEffect(() => {
     if (espera !== "contando") return undefined;
-    const t = setTimeout(() => setEspera("listo"), ESPERA_MS);
-    return () => clearTimeout(t);
+    let acumulado = 0;
+    let desde = estaFuera() ? Date.now() : null;
+    const total = () => acumulado + (desde != null ? Date.now() - desde : 0);
+    const revisar = () => {
+      const fuera = estaFuera();
+      if (fuera && desde == null) desde = Date.now();
+      else if (!fuera && desde != null) {
+        acumulado += Date.now() - desde;
+        desde = null;
+      }
+      const t = total();
+      setProgreso(t / ESPERA_MS);
+      if (t >= ESPERA_MS) setEspera("listo");
+    };
+    setProgreso(0);
+    const id = setInterval(revisar, 200);
+    document.addEventListener("visibilitychange", revisar);
+    window.addEventListener("blur", revisar);
+    window.addEventListener("focus", revisar);
+    window.addEventListener("pageshow", revisar);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", revisar);
+      window.removeEventListener("blur", revisar);
+      window.removeEventListener("focus", revisar);
+      window.removeEventListener("pageshow", revisar);
+    };
   }, [espera]);
   useEffect(() => {
     onListoComprobante?.(espera === "listo");
@@ -145,7 +201,7 @@ export default function DatosPagoComprobante({
   }, [espera]);
 
   if (!tipo) return null;
-  const etiqueta = tipo === "cuenta" ? "Transfiere a" : tipo === "plin" ? "Plinea a" : "Yapea a";
+  const etiqueta = tipo === "cuenta" ? "Transferencia (CCI)" : tipo === "plin" ? "Plin" : "Yape";
 
   const elegir = (e) => {
     const f = e.target.files?.[0];
@@ -160,17 +216,18 @@ export default function DatosPagoComprobante({
         <div className="tz-pagoc-datos">
           <BotonCopiar
             etiqueta={etiqueta}
+            que={tipo === "cuenta" ? "cuenta" : "número"}
             valor={valor}
-            titular={datos?.titular || null}
             onCopiado={() => setEspera((e) => (e === "copiar" ? "contando" : e))}
           />
           {espera === "copiar" && <p className="tz-pagoc-pista">Copia el número, paga y vuelve: aquí adjuntas tu comprobante.</p>}
+          {espera === "contando" && <p className="tz-pagoc-pista">Abre tu app de pago y paga; al volver aquí adjuntas tu comprobante.</p>}
         </div>
       ) : (
         <p className="tz-stock-editor-sub tz-pagoc-sin-datos">{sinDatosTexto}</p>
       )}
 
-      {espera === "contando" && <LineaEspera ancla={raiz.current} />}
+      {espera === "contando" && <LineaEspera ancla={raiz.current} progreso={progreso} />}
 
       {pedirComprobante && espera === "listo" && (
         <div className="tz-pagoc-comprobante">

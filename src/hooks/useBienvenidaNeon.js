@@ -2,61 +2,88 @@ import { useCallback, useEffect, useState } from "react";
 
 const PREFIJO = "tz-bienvenida-neon-";
 
-// Decide si a ESTE usuario le toca ver la Animación de Bienvenida, y
-// expone `marcarVista` para que <AnimacionNeonBienvenida> la marque
-// como vista recién cuando termina de verdad (fade-out incluido).
+// Decide si a ESTE usuario le toca ver la Animación de Bienvenida — MISMO
+// archivo en Taxi-PE y Caja (src/hooks/useBienvenidaNeon.js).
 //
-// Pedido: "la bienvenida debe aparecer cada vez que se accede, en todos
-// los roles". Antes era "una sola vez por cuenta, para siempre"
-// (localStorage) y después de la primera vez no volvía a salir nunca.
-// Ahora es UNA VEZ POR ACCESO: el flag vive en sessionStorage, que se
-// borra solo al cerrar la pestaña/app — volver a abrir la app = nueva
-// bienvenida; un F5 en medio del uso NO la repite. Y al cerrar sesión se
-// limpia a mano (reiniciarBienvenidas, llamado desde el logout), así
-// que volver a iniciar sesión en la misma pestaña también la muestra.
+// Pedido (13-dic): la bienvenida sale SOLO al iniciar sesión. No al
+// recargar, ni al volver a una pestaña después de un rato en otra, ni al
+// reabrir la app con la sesión todavía abierta. Antes vivía en
+// sessionStorage y se marcaba al TERMINAR la animación: si Safari
+// recargaba la pestaña al volver (sobre todo en modo privado) o se salía
+// a mitad de la animación, volvía a salir.
 //
-// `storageKey` identifica AL USUARIO (normalmente `usuario.id`).
+// Ahora:
+// - lo visto se guarda en localStorage por cuenta (`storageKey`, el id) y
+//   apenas EMPIEZA a mostrarse;
+// - al iniciar sesión se borra lo de esa cuenta (reiniciarBienvenidas(id),
+//   desde el login) y al cerrar sesión también: el próximo ingreso la
+//   vuelve a mostrar.
 // `disponible` es aparte porque suele depender de datos que todavía
 // están cargando — mientras no haya nada que mostrar, no se "gasta".
 //
 // Empieza asumiendo "ya vista" a propósito: así no se alcanza a pintar
 // un frame de animación antes de poder leer el storage.
+function yaSeVio(clave) {
+  try {
+    if (window.localStorage.getItem(PREFIJO + clave) === "1") return true;
+    // Marca de la versión anterior (por pestaña): se pasa a la nueva.
+    if (window.sessionStorage.getItem(PREFIJO + clave) === "1") {
+      window.localStorage.setItem(PREFIJO + clave, "1");
+      return true;
+    }
+    return false;
+  } catch {
+    // Storage bloqueado: mejor no mostrarla a que rompa algo.
+    return true;
+  }
+}
+
+function guardarVista(clave) {
+  try {
+    window.localStorage.setItem(PREFIJO + clave, "1");
+  } catch {
+    // No es crítico.
+  }
+}
+
 export function useBienvenidaNeon(storageKey, disponible) {
   const [yaVista, setYaVista] = useState(true);
 
   useEffect(() => {
     if (!storageKey) return;
-    try {
-      setYaVista(window.sessionStorage.getItem(PREFIJO + storageKey) === "1");
-    } catch {
-      // Storage bloqueado: mejor no mostrarla a que rompa algo.
-      setYaVista(true);
-    }
+    setYaVista(yaSeVio(storageKey));
   }, [storageKey]);
+
+  const mostrar = !!disponible && !!storageKey && !yaVista;
+
+  // Se guarda apenas empieza: recargar o volver a la pestaña a mitad de la
+  // animación ya no la repite.
+  useEffect(() => {
+    if (mostrar) guardarVista(storageKey);
+  }, [mostrar, storageKey]);
 
   const marcarVista = useCallback(() => {
     if (!storageKey) return;
-    // Apaga 'mostrar' en ESTA sesión ya mismo (sin depender de releer
-    // el storage en un próximo mount).
     setYaVista(true);
-    try {
-      window.sessionStorage.setItem(PREFIJO + storageKey, "1");
-    } catch {
-      // No es crítico — en el peor caso, se vuelve a mostrar.
-    }
+    guardarVista(storageKey);
   }, [storageKey]);
 
-  return { mostrar: !!disponible && !!storageKey && !yaVista, marcarVista };
+  return { mostrar, marcarVista };
 }
 
-// Llamar al cerrar sesión: la próxima vez que alguien inicie sesión en
-// esta misma pestaña vuelve a ver su bienvenida.
-export function reiniciarBienvenidas() {
-  try {
-    Object.keys(window.sessionStorage)
-      .filter((k) => k.startsWith(PREFIJO))
-      .forEach((k) => window.sessionStorage.removeItem(k));
-  } catch {
-    // Storage bloqueado: nada que limpiar.
+// Al iniciar o cerrar sesión: la próxima vez que esa cuenta entre vuelve a
+// ver su bienvenida. Con `clave` (el id de la cuenta) solo la de esa
+// cuenta — las de otras cuentas abiertas en otras pestañas no se tocan;
+// sin `clave`, todas.
+export function reiniciarBienvenidas(clave = null) {
+  for (const s of ["localStorage", "sessionStorage"]) {
+    try {
+      const st = window[s];
+      Object.keys(st)
+        .filter((k) => (clave ? k === PREFIJO + clave : k.startsWith(PREFIJO)))
+        .forEach((k) => st.removeItem(k));
+    } catch {
+      // Storage bloqueado: nada que limpiar.
+    }
   }
 }

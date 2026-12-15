@@ -259,6 +259,11 @@ Deno.serve(async (req) => {
       if ("mantenimiento_mensaje" in d) p.mantenimiento_mensaje = texto(d.mantenimiento_mensaje, 300) ?? "";
       const u = Number(d.umbral_reportes);
       if (d.umbral_reportes != null && Number.isInteger(u) && u >= 0 && u <= 100) p.umbral_reportes = u;
+      // Borrado de chats (diario / mensual) y radio de búsqueda (20270109100000).
+      if (d.borrado_chats === "diario" || d.borrado_chats === "mensual") p.borrado_chats = d.borrado_chats;
+      if (typeof d.radio_busqueda_activo === "boolean") p.radio_busqueda_activo = d.radio_busqueda_activo;
+      const km = Number(d.radio_busqueda_km);
+      if (d.radio_busqueda_km != null && Number.isInteger(km) && km >= 1 && km <= 200) p.radio_busqueda_km = km;
       const { data, error } = await db.rpc("taxi_guardar_ajustes_plataforma", { p });
       if (error) return jsonResponse(500, { error: error.message });
       return jsonResponse(200, { ok: true, ajustes: data });

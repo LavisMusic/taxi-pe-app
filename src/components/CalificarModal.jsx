@@ -13,12 +13,14 @@ import { ReportarModal } from "./MisReportes";
    (aparece "Borrar mi calificación", con confirmación).
    reportar = { item, enviar(item, motivo, descripcion, archivo), avisoDonde }:
    "¿Tuviste un problema? Reportar" — en vez de estrellas se manda un
-   reporte, y el servicio sale de "Por calificar" (onCerrar(true)). */
+   reporte, y el servicio sale de "Por calificar" (onCerrar(true)).
+   extraListo: algo más en el "¡Gracias!" (ej. «Enviar solicitud de amistad»
+   en Taxi PE); con él no se cierra solo. */
 
 const TEXTOS = ["", "Malo", "Regular", "Bien", "Muy bien", "¡Excelente!"];
 const MAX = 280;
 
-export default function CalificarModal({ nombre, foto, titulo, detalle, onEnviar, onCerrar, inicial, onBorrar, reportar = null }) {
+export default function CalificarModal({ nombre, foto, titulo, detalle, onEnviar, onCerrar, inicial, onBorrar, reportar = null, extraListo = null }) {
   const [reportando, setReportando] = useState(false);
   const editando = !!inicial?.estrellas;
   const [estrellas, setEstrellas] = useState(inicial?.estrellas || 0);
@@ -40,11 +42,12 @@ export default function CalificarModal({ nombre, foto, titulo, detalle, onEnviar
     setListo(true);
   };
 
+  const conExtra = !!extraListo && !borrado;
   useEffect(() => {
-    if (!listo) return undefined;
+    if (!listo || conExtra) return undefined;
     const t = setTimeout(() => onCerrar?.(true), 1700);
     return () => clearTimeout(t);
-  }, [listo, onCerrar]);
+  }, [listo, onCerrar, conExtra]);
 
   const enviar = async () => {
     if (!estrellas) return setError("Elige de 1 a 5 estrellas.");
@@ -90,6 +93,11 @@ export default function CalificarModal({ nombre, foto, titulo, detalle, onEnviar
             </div>
             <strong>{borrado ? "Calificación borrada" : editando ? "¡Actualizada!" : "¡Gracias!"}</strong>
             <span>{borrado ? "Ya no cuenta en su reputación." : "Tu calificación ayuda a toda la comunidad."}</span>
+            {conExtra && (
+              <div className="tz-calif-extra" onClick={(e) => e.stopPropagation()}>
+                {extraListo}
+              </div>
+            )}
             <em className="tz-calif-saltar">Toca para continuar</em>
           </div>
         ) : (
@@ -156,6 +164,8 @@ export default function CalificarModal({ nombre, foto, titulo, detalle, onEnviar
 }
 
 const ESTILO = `
+.tz-calif-extra { margin: 14px 0 4px; display: flex; justify-content: center; animation: tz-calif-extra-in .55s .35s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes tz-calif-extra-in { from { opacity: 0; transform: translateY(8px) scale(.9); filter: drop-shadow(0 0 12px rgba(43,232,255,.7)); } to { opacity: 1; transform: none; filter: none; } }
 .tz-calif-fondo { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px;
   background: rgba(5,3,12,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: tz-calif-fade .3s ease both;
   transition: background .5s ease, backdrop-filter .5s ease, -webkit-backdrop-filter .5s ease; }

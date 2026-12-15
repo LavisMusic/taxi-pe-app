@@ -56,6 +56,20 @@ function ReciboTurno({ t, titulo, compacto = false }) {
         <span>Ganado en envíos</span>
         <strong>{formatSoles(t.ganado_envios)}</strong>
       </div>
+      {/* Saldo para repartos (20270115100000): con cuánto trabajó y cuánto
+          pagó en las tiendas (lo devuelto por cancelados ya está restado). */}
+      {Number(t.saldo_fijado) > 0 && (
+        <>
+          <div className="tz-receipt-row">
+            <span>Saldo para repartos</span>
+            <strong>{formatSoles(t.saldo_fijado)}</strong>
+          </div>
+          <div className="tz-receipt-row">
+            <span>Pagado en tiendas</span>
+            <strong>{formatSoles(Number(t.saldo_usado || 0) - Number(t.saldo_devuelto || 0))}</strong>
+          </div>
+        </>
+      )}
       <div className="tz-receipt-divider" />
       <div className="tz-receipt-row">
         <span>Tiempo como taxi</span>
@@ -91,6 +105,9 @@ function textoTurnoWhatsapp(t) {
     "",
     `Viajes: ${t.viajes ?? 0} (${formatSoles(t.ganado_viajes)})`,
     `Repartos: ${t.entregas ?? 0} (${formatSoles(t.ganado_envios)})`,
+    ...(Number(t.saldo_fijado) > 0
+      ? [`Saldo para repartos: ${formatSoles(t.saldo_fijado)} · pagado en tiendas: ${formatSoles(Number(t.saldo_usado || 0) - Number(t.saldo_devuelto || 0))}`]
+      : []),
     `Tiempo como taxi: ${formatMinutos(t.minutos_taxi)}`,
     `Tiempo en delivery: ${formatMinutos(t.minutos_delivery)}`,
     `*Ganado del turno: ${formatSoles(total)}*`,

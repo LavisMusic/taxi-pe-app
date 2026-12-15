@@ -1,9 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
-import { divIconLuz, htmlLuz } from "./RutaNeon";
+import { divIconLuz, htmlLuz, marcadorGoogle } from "./RutaNeon";
+import MapaGoogle from "./MapaGoogle";
+import { metros, useGoogleMapas } from "../lib/googleMapas";
+import { direccionDe, textoCorto } from "../lib/direccionGoogle";
+import { supabase } from "../supabaseClient";
+import { useBuscadorGoogle } from "../hooks/useBuscadorGoogle";
+import { useDestinosPasajero } from "../hooks/useDestinosPasajero";
+import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
 import "leaflet/dist/leaflet.css";
-import { X, Loader2, MapPin, LocateFixed } from "lucide-react";
+import { X, Loader2, MapPin, LocateFixed, Plus, Minus, History, ChevronDown, Users } from "lucide-react";
+import TarjetasConductoresRadar from "./TarjetasConductoresRadar";
 import { useRadarPublico } from "../hooks/useRadarPublico";
 import { useBuscadorDireccion } from "../hooks/useBuscadorDireccion";
 import { coordsDeLocalidad } from "../hooks/useLocalidades";
@@ -23,7 +31,9 @@ import { MAPBOX_TILE_URL, MAPBOX_ATTRIBUTION } from "../lib/mapboxConfig";
 // llega ya resuelto desde afuera (buscado por `categoria_id`, ver el
 // `.map()` de más abajo) para no repetir el `.find()` por cada
 // vehículo en cada render del ícono.
-function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
+// Spec del ícono (className/html/tamaño/ancla): Leaflet lo envuelve en un
+// divIcon y Google lo pinta tal cual en su capa (mismo HTML, misma luz).
+function specVehiculo(conductor, color, iconoCategoriaUrl) {
   const libre = conductor.estado === ESTADO_CONDUCTOR_ACTIVO;
   const estadoLabel = libre ? "LIBRE" : "EN CARRERA";
   const estadoClase = libre ? "tz-vehiculo-badge-libre" : "tz-vehiculo-badge-carrera";
@@ -32,10 +42,14 @@ function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
   // — es el dato que de verdad le importa a un pasajero nuevo mirando
   // el radar ("¿me puedo subir acá?"), no cuántos ya viajan.
   const disponibles = Math.max(0, totales - (conductor.asientos_ocupados ?? 0));
-  const vehiculoHtml = iconoCategoriaUrl
+  // "cargando": el ícono de su categoría todavía no llegó — no se muestra
+  // nada (antes asomaba el 🚖 un momento); null: la categoría no tiene ícono.
+  const vehiculoHtml = iconoCategoriaUrl && iconoCategoriaUrl !== "cargando"
     ? `<img class="tz-radar-marker-vehiculo-img" src="${iconoCategoriaUrl}" alt="" style="--tz-marker-color:${color}" />`
-    : `<span class="tz-radar-marker tz-radar-marker-vehiculo" style="--tz-marker-color:${color}">🚖</span>`;
-  return L.divIcon({
+    : iconoCategoriaUrl === "cargando"
+      ? `<span class="tz-radar-marker tz-radar-marker-vehiculo" style="--tz-marker-color:${color};visibility:hidden"></span>`
+      : `<span class="tz-radar-marker tz-radar-marker-vehiculo" style="--tz-marker-color:${color}">🚖</span>`;
+  return {
     className: "tz-radar-marker-wrap",
     html: `<div class="tz-vehiculo-marker-group">
         <div class="tz-vehiculo-luz">${htmlLuz(vehiculoHtml, color, false)}</div>
@@ -47,25 +61,25 @@ function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
     // Círculo del vehículo a 48x48 (w-12 h-12) — más grande que el pin
     // genérico de 26px que sigue usando MapaViaje.jsx (ese vive en un
     // mapa mucho más chico, 48px ahí se comería medio panel).
-    iconSize: [166, 38],
-    iconAnchor: [19, 19],
-  });
+    iconSize: [160, 30],
+    iconAnchor: [15, 15],
+  };
+}
+function iconoVehiculo(conductor, color, iconoCategoriaUrl) {
+  return L.divIcon(specVehiculo(conductor, color, iconoCategoriaUrl));
 }
 
 // Pin del destino elegido en el Buscador Inteligente (HomePage.jsx) —
 // distinto de los vehículos: forma de bandera clavada (iconAnchor abajo
 // al centro, no centrado como los puntos redondos de arriba) y color
 // dorado para que no se confunda con ningún nivel de servicio.
-const ICONO_DESTINO = divIconLuz(
-  {
-    className: "tz-radar-marker-wrap",
-    html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
-    iconSize: [30, 30],
-    iconAnchor: [15, 28],
-  },
-  "#ffd23d",
-  false
-);
+const SPEC_DESTINO = {
+  className: "tz-radar-marker-wrap",
+  html: '<span class="tz-radar-marker tz-radar-marker-destino">🚩</span>',
+  iconSize: [30, 30],
+  iconAnchor: [15, 28],
+};
+const ICONO_DESTINO = divIconLuz(SPEC_DESTINO, "#ffd23d", false);
 
 // MapContainer solo usa `centro`/`zoom` para el montaje inicial — si el
 // GPS del pasajero resuelve DESPUÉS del primer render (lo normal, es
@@ -129,7 +143,13 @@ export default function RadarGlobal({
   // Don Peje: el destino que dijo, ya escrito en el buscador (él elige la
   // dirección de la lista).
   buscarInicial = "",
+  // Pasajero con sesión: chips de Casa, Trabajo y destinos frecuentes.
+  pasajero = false,
 }) {
+  // Google Maps (fase 2, parte 3): el radar, el buscador y el nombre del
+  // punto pasan a Google; sin clave o si Google falla, Leaflet como antes.
+  const estadoGoogle = useGoogleMapas();
+  const conGoogle = estadoGoogle === "ok";
   const [centro, setCentro] = useState(() =>
     destino
       ? [destino.lat, destino.lon]
@@ -159,17 +179,98 @@ export default function RadarGlobal({
   // `modoManual` (ver más abajo) siga activo.
   const [textoBusqueda, setTextoBusqueda] = useState(buscarInicial || "");
   const [mostrarSugerencias, setMostrarSugerencias] = useState(!!buscarInicial);
-  const { sugerencias, buscando } = useBuscadorDireccion(textoBusqueda, localidadFiltro, viewboxCoords);
+  // Con Google, Places (sus resultados solo sobre su mapa); si no, el de
+  // OpenStreetMap de siempre.
+  const buscadorGoogle = useBuscadorGoogle(conGoogle ? textoBusqueda : "", centro, conGoogle);
+  const buscadorOsm = useBuscadorDireccion(conGoogle ? "" : textoBusqueda, localidadFiltro, viewboxCoords);
+  const sugerencias = conGoogle
+    ? buscadorGoogle.sugerencias.map((s) => ({ key: s.id, principal: s.principal, secundario: s.secundario, s }))
+    : buscadorOsm.sugerencias.map((s) => ({ key: s.place_id, principal: s.display_name, secundario: "", s }));
+  const buscando = conGoogle ? buscadorGoogle.buscando : buscadorOsm.buscando;
+  const [eligiendo, setEligiendo] = useState(false);
 
-  const seleccionarDestinoBuscado = (sugerencia) => {
-    const lat = Number(sugerencia.lat);
-    const lon = Number(sugerencia.lon);
-    if (Number.isNaN(lat) || Number.isNaN(lon)) return;
-    setCentro([lat, lon]);
+  // Lo elegido en el buscador o en un chip NO queda como destino de una
+  // vez: el mapa va hasta ahí y el pasajero toca CONFIRMAR (antes el botón
+  // desaparecía y no había cómo confirmar). Si no movió el mapa, se usa el
+  // nombre de Google/del chip tal cual.
+  const [pendiente, setPendiente] = useState(null);
+  const [zoomVista, setZoomVista] = useState(zoomInicial);
+  const irA = (d) => {
+    setPendiente(d);
+    setZoomVista(17);
+    setCentro([d.lat, d.lon]);
     setMostrarSugerencias(false);
-    setTextoBusqueda(sugerencia.display_name ?? "");
-    onDestinoElegido?.({ lat, lon, nombre: sugerencia.display_name });
+    setErrorManual("");
   };
+
+  const seleccionarDestinoBuscado = async (item) => {
+    let d = null;
+    if (conGoogle) {
+      setEligiendo(true);
+      try {
+        d = await buscadorGoogle.elegir(item.s);
+      } catch (err) {
+        console.error("No se pudo abrir el lugar de Google:", err);
+      } finally {
+        setEligiendo(false);
+      }
+    } else {
+      const lat = Number(item.s.lat);
+      const lon = Number(item.s.lon);
+      if (!Number.isNaN(lat) && !Number.isNaN(lon)) d = { lat, lon, nombre: item.s.display_name };
+    }
+    if (!d) return;
+    setTextoBusqueda(d.nombre ?? "");
+    irA(d);
+  };
+
+  // Casa, Trabajo y frecuentes (en la cuenta del pasajero).
+  const destinosGuardados = useDestinosPasajero(pasajero);
+  // 'casa' | 'trabajo' mientras mueve el mapa para guardarlo.
+  const [guardarFijo, setGuardarFijo] = useState(null);
+  const elegirGuardado = (p) => {
+    setGuardarFijo(null);
+    setTextoBusqueda(p.nombre || "");
+    irA({ lat: p.lat, lon: p.lng, nombre: p.nombre });
+  };
+  // Frecuentes: una línea; la flechita despliega hasta 3.
+  const [chipsAbiertos, setChipsAbiertos] = useState(false);
+  const CHIPS_ALTO_MAX = 300;
+  const chipsRef = useRef(null);
+  const [chipsDesbordan, setChipsDesbordan] = useState(false);
+  useEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return undefined;
+    // Cerrada: los chips que caen en la 2.ª línea se esconden (sin
+    // moverse, así la medida no salta) y aparece la flechita.
+    const medir = () => {
+      const chips = [...el.children];
+      if (!chips.length) return;
+      const arriba = chips[0].offsetTop;
+      let desborda = false;
+      chips.forEach((c) => {
+        const abajo = c.offsetTop > arriba + 4;
+        if (abajo) desborda = true;
+        c.classList.toggle("is-fuera", abajo && !chipsAbiertos);
+      });
+      setChipsDesbordan(desborda);
+      // Abierta: se despliega hasta el alto real de todos los chips (antes
+      // un tope fijo cortaba la última línea a la mitad); si son demasiados,
+      // se desplaza con un desvanecido abajo.
+      if (chipsAbiertos) {
+        const alto = el.scrollHeight;
+        el.style.maxHeight = `${Math.min(alto, CHIPS_ALTO_MAX)}px`;
+        el.classList.toggle("is-desplaza", alto > CHIPS_ALTO_MAX + 1);
+      } else {
+        el.style.maxHeight = "";
+        el.classList.remove("is-desplaza");
+      }
+    };
+    medir();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
 
   // Modo de Selección Manual: activo exactamente cuando el pasajero NO
   // escribió ni eligió nada en el Buscador Inteligente (destino vacío).
@@ -189,9 +290,51 @@ export default function RadarGlobal({
   const [avisoConfirmar, setAvisoConfirmar] = useState(0);
   const timerAvisoRef = useRef(null);
   useEffect(() => () => clearTimeout(timerAvisoRef.current), []);
+  // Radar en Google: la bandera fija sigue el centro del mapa, y cada
+  // cambio de `centro` (GPS, buscador, chips) mueve el mapa.
+  const mapaG = useRef(null);
+  const modoManualRef = useRef(modoManual);
+  modoManualRef.current = modoManual;
+  const alMapaGoogle = useCallback((m) => {
+    mapaG.current = m;
+    if (!m) return;
+    m.addListener("center_changed", () => {
+      if (!modoManualRef.current) return;
+      const c = m.getCenter();
+      if (c) setCentroManual([c.lat(), c.lng()]);
+    });
+  }, []);
+  useEffect(() => {
+    const m = mapaG.current;
+    if (!m) return;
+    m.setCenter({ lat: centro[0], lng: centro[1] });
+    m.setZoom(zoomVista);
+  }, [centro, zoomVista]);
+  const zoomarG = (d) => {
+    const m = mapaG.current;
+    if (m) m.setZoom(Math.max(3, Math.min(21, Math.round(m.getZoom() || 15) + d)));
+  };
+  const avisarMapa = (texto) => {
+    setAvisoGps(texto);
+    clearTimeout(timerAvisoRef.current);
+    timerAvisoRef.current = setTimeout(() => setAvisoGps(""), 3200);
+  };
+
   // «Usar mi ubicación»: vuelve a pedir el GPS y centra el mapa ahí.
   const [ubicandome, setUbicandome] = useState(false);
+  // Dónde está el pasajero (GPS), para la distancia en las tarjetas.
+  const [miPos, setMiPos] = useState(null);
+  // Tarjetas de conductores (como las de los repartidores en la Caja).
+  const [verTarjetas, setVerTarjetas] = useState(false);
+  const [vistoId, setVistoId] = useState(null);
   const [avisoGps, setAvisoGps] = useState("");
+  // Al confirmar la ubicación (o elegirla en el buscador) se abren solas
+  // las tarjetas de los conductores cercanos.
+  const habiaDestino = useRef(!!destino);
+  useEffect(() => {
+    if (destino && !habiaDestino.current) setVerTarjetas(true);
+    habiaDestino.current = !!destino;
+  }, [destino]);
   const usarMiUbicacion = () => {
     if (!navigator.geolocation) {
       setAvisoGps("Este equipo no puede dar tu ubicación.");
@@ -202,13 +345,12 @@ export default function RadarGlobal({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCentro([pos.coords.latitude, pos.coords.longitude]);
+        setMiPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setUbicandome(false);
       },
       () => {
         setUbicandome(false);
-        setAvisoGps("No pudimos obtener tu ubicación. Revisa el permiso de ubicación.");
-        clearTimeout(timerAvisoRef.current);
-        timerAvisoRef.current = setTimeout(() => setAvisoGps(""), 3200);
+        avisarMapa("No pudimos obtener tu ubicación. Revisa el permiso de ubicación.");
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -244,9 +386,22 @@ export default function RadarGlobal({
     setGeocodificando(true);
     setErrorManual("");
     const [lat, lon] = centroManual;
+    const tipoFijo = guardarFijo;
+    // Lo buscado / el chip, sin mover el mapa: su nombre tal cual.
+    const nombreElegido =
+      pendiente?.nombre && metros({ lat, lng: lon }, { lat: pendiente.lat, lng: pendiente.lon }) < 40 ? pendiente.nombre : null;
     debounceGeocodeRef.current = setTimeout(async () => {
       try {
-        const nombre = await reverseGeocode(lat, lon);
+        let nombre = nombreElegido;
+        if (!nombre && conGoogle) nombre = textoCorto(await direccionDe(supabase, lat, lon)) || null;
+        if (!nombre) nombre = await reverseGeocode(lat, lon);
+        if (tipoFijo) {
+          const error = await destinosGuardados.fijar(tipoFijo, { lat, lon, nombre });
+          setGuardarFijo(null);
+          avisarMapa(error ? "No se pudo guardar. Intenta de nuevo." : tipoFijo === "casa" ? "🏠 Casa guardada" : "💼 Trabajo guardado");
+          return;
+        }
+        setPendiente(null);
         onDestinoElegido?.({ lat, lon, nombre });
       } catch (err) {
         console.error("No se pudo resolver el nombre del destino manual:", err);
@@ -254,20 +409,22 @@ export default function RadarGlobal({
       } finally {
         setGeocodificando(false);
       }
-    }, 800);
+    }, nombreElegido ? 0 : 800);
   };
 
   useEffect(() => {
-    // Ya sabemos exactamente dónde centrar — pedir el GPS acá encima
-    // solo movería el mapa lejos del destino que el pasajero eligió.
-    if (destino) return;
     if (!navigator.geolocation) {
       setResolviendoGps(false);
       return;
     }
+    // Con destino ya elegido el mapa NO se mueve (se queda mirando el
+    // destino); el GPS solo dice dónde está el pasajero: desde ahí se
+    // buscan los conductores (radio de búsqueda) y se mide la distancia.
+    const conDestino = !!destino;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCentro([pos.coords.latitude, pos.coords.longitude]);
+        if (!conDestino) setCentro([pos.coords.latitude, pos.coords.longitude]);
+        setMiPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setResolviendoGps(false);
       },
       () => {
@@ -302,19 +459,72 @@ export default function RadarGlobal({
   // localidad, no solo la que el pasajero ya había elegido en la Home.
   // Mismo criterio que esa misma lista (!localidadFiltro muestra todos,
   // sin filtro elegido).
+  // Radio de búsqueda (Ajustes del superadmin, 12 km por defecto) desde el
+  // punto de recojo: donde está el pasajero (GPS); sin GPS, el centro de su
+  // distrito o localidad (nunca el destino, que es a donde va).
+  const ajustesPlat = useAjustesPlataforma();
+  const recojo =
+    miPos ||
+    (centroFiltro
+      ? { lat: centroFiltro.lat, lng: centroFiltro.lon }
+      : (() => {
+          const [lat, lng] = coordsDeLocalidad(localidades, localidadFiltro);
+          return { lat, lng };
+        })());
+  const radioM = ajustesPlat.radio_busqueda_activo === false ? Infinity : (Number(ajustesPlat.radio_busqueda_km) || 12) * 1000;
   const vehiculosEnRadar = useMemo(
     () =>
       (conductores ?? []).filter(
         (c) =>
           posiciones[c.id] &&
           (c.asientos_ocupados ?? 0) < (c.asientos_totales ?? 4) &&
-          (filtroConductor ? filtroConductor(c) : !localidadFiltro || c.localidad === localidadFiltro)
+          (filtroConductor ? filtroConductor(c) : !localidadFiltro || c.localidad === localidadFiltro) &&
+          metros(recojo, posiciones[c.id]) <= radioM
       ),
-    [conductores, posiciones, localidadFiltro, filtroConductor]
+    [conductores, posiciones, localidadFiltro, filtroConductor, recojo.lat, recojo.lng, radioM] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // La tarjeta elegida enfoca su vehículo: los demás se esconden del mapa y,
+  // con el destino ya confirmado, el mapa va hasta él (sin destino, mover el
+  // mapa cambiaría el punto del pin, así que solo se esconden los demás).
+  useEffect(() => {
+    if (vistoId && !vehiculosEnRadar.some((c) => c.id === vistoId)) setVistoId(null);
+  }, [vehiculosEnRadar, vistoId]);
+  const verConductor = (c) => {
+    setVistoId(c ? c.id : null);
+    const p = c && posiciones[c.id];
+    if (!p || !destino) return;
+    if (mapaG.current) mapaG.current.panTo({ lat: p.lat, lng: p.lng });
+    else setCentro([p.lat, p.lng]);
+  };
+  const vehiculosEnMapa = vistoId ? vehiculosEnRadar.filter((c) => c.id === vistoId) : vehiculosEnRadar;
+
+  const marcadoresGoogle = conGoogle
+    ? [
+        ...(destino ? [marcadorGoogle("destino", { lat: destino.lat, lng: destino.lon }, SPEC_DESTINO, "#ffd23d", false, 1)] : []),
+        ...vehiculosEnMapa.map((c) => {
+          const spec = specVehiculo(
+            c,
+            MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
+            categorias.length ? categorias.find((cat) => cat.id === c.categoria_id)?.icono_url || null : "cargando"
+          );
+          return {
+            key: c.id,
+            lat: posiciones[c.id].lat,
+            lng: posiciones[c.id].lng,
+            html: spec.html,
+            className: spec.className,
+            tam: spec.iconSize,
+            ancla: spec.iconAnchor,
+            z: 2,
+            onClick: () => tocarVehiculo(c),
+          };
+        }),
+      ]
+    : [];
+
   return (
-    <div className="tz-modal-backdrop">
+    <div className="tz-modal-backdrop tz-radar-full">
       <div className="tz-radar-modal" onClick={(e) => e.stopPropagation()}>
         <button className="tz-anuncio-close" onClick={onClose} aria-label="Cerrar radar">
           <X size={18} />
@@ -363,21 +573,82 @@ export default function RadarGlobal({
               onBlur={() => setTimeout(() => setMostrarSugerencias(false), 150)}
             />
             {mostrarSugerencias && textoBusqueda.trim().length >= 2 && (
-              <div className="tz-buscador-dropdown">
-                {buscando ? (
+              // pointerdown sin efecto: el input no pierde el foco al tocar
+              // una sugerencia (en el iPhone la lista se cerraba antes).
+              <div className="tz-buscador-dropdown" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+                {buscando || eligiendo ? (
                   <p className="tz-buscador-empty">
                     <Loader2 size={13} className="tz-spin" /> Buscando…
                   </p>
+                ) : conGoogle && textoBusqueda.trim().length < 3 ? (
+                  <p className="tz-buscador-empty">Escribe un poco más…</p>
                 ) : sugerencias.length === 0 ? (
                   <p className="tz-buscador-empty">Sin resultados para "{textoBusqueda}".</p>
                 ) : (
-                  sugerencias.map((s) => (
-                    <button key={s.place_id} type="button" className="tz-buscador-item" onClick={() => seleccionarDestinoBuscado(s)}>
+                  sugerencias.map((it) => (
+                    <button key={it.key} type="button" className="tz-buscador-item" onClick={() => seleccionarDestinoBuscado(it)}>
                       <MapPin size={14} />
-                      <span>{s.display_name}</span>
+                      <span>
+                        {it.principal}
+                        {it.secundario && <small className="tz-buscador-item-sec">{it.secundario}</small>}
+                      </span>
                     </button>
                   ))
                 )}
+              </div>
+            )}
+            {/* Casa, Trabajo y los destinos frecuentes (hasta 5). */}
+            {pasajero && !(mostrarSugerencias && textoBusqueda.trim().length >= 2) && (
+              <div className={`tz-radar-chips-caja${chipsAbiertos ? " is-abierta" : ""}${chipsDesbordan ? " con-flecha" : ""}`}>
+              <div className="tz-radar-chips" ref={chipsRef}>
+                {[
+                  ["casa", "🏠", "Casa", destinosGuardados.casa],
+                  ["trabajo", "💼", "Trabajo", destinosGuardados.trabajo],
+                ].map(([tipo, emoji, etiqueta, punto], i) =>
+                  punto ? (
+                    <span key={tipo} className="tz-radar-chip is-fijo" style={{ "--i": i }}>
+                      <button type="button" className="tz-radar-chip-main" onClick={() => elegirGuardado(punto)} title={punto.nombre}>
+                        {emoji} {etiqueta}
+                      </button>
+                      <button type="button" className="tz-radar-chip-x" onClick={() => destinosGuardados.borrar(punto.id)} aria-label={`Borrar ${etiqueta}`}>
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ) : (
+                    <span key={tipo} className={`tz-radar-chip is-nuevo${guardarFijo === tipo ? " is-activo" : ""}`} style={{ "--i": i }}>
+                      <button
+                        type="button"
+                        className="tz-radar-chip-main"
+                        onClick={() => setGuardarFijo((g) => (g === tipo ? null : tipo))}
+                        title={`Guardar ${etiqueta}`}
+                      >
+                        {emoji} <Plus size={12} /> {etiqueta}
+                      </button>
+                    </span>
+                  )
+                )}
+                {destinosGuardados.frecuentes.map((f, i) => (
+                  <span key={f.id} className="tz-radar-chip" style={{ "--i": i + 2 }}>
+                    <button type="button" className="tz-radar-chip-main" onClick={() => elegirGuardado(f)} title={f.nombre}>
+                      <History size={12} /> <span className="tz-radar-chip-txt">{f.nombre}</span>
+                    </button>
+                    <button type="button" className="tz-radar-chip-x" onClick={() => destinosGuardados.borrar(f.id)} aria-label={`Borrar ${f.nombre}`}>
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              {chipsDesbordan && (
+                <button
+                  type="button"
+                  className="tz-radar-chips-flecha"
+                  onClick={() => setChipsAbiertos((v) => !v)}
+                  aria-label={chipsAbiertos ? "Ver menos lugares" : "Ver más lugares"}
+                  title={chipsAbiertos ? "Ver menos" : "Ver más"}
+                >
+                  <ChevronDown size={16} />
+                </button>
+              )}
               </div>
             )}
           </div>
@@ -390,32 +661,84 @@ export default function RadarGlobal({
           </div>
         )}
 
-        <MapContainer center={centro} zoom={zoomInicial} className="tz-radar-map" scrollWheelZoom zoomControl={false}>
-          <Recentrador centro={centro} zoom={zoomInicial} />
-          <RastreadorCentroManual activo={modoManual} onMover={setCentroManual} />
-          {/* Fix UI: el control de zoom por default de Leaflet vive
-             arriba a la izquierda — justo donde cae la barra de
-             búsqueda de direcciones (`tz-radar-buscador-wrap`),
-             tapándolo. Se desactiva el default (`zoomControl={false}`
-             arriba) y se reubica acá, abajo a la derecha, lejos de
-             cualquier otro control superpuesto. */}
-          <ZoomControl position="bottomright" />
-          {/* Migración Mapbox (Fase 1): estilo 'dark-v11'. */}
-          <TileLayer attribution={MAPBOX_ATTRIBUTION} url={MAPBOX_TILE_URL} />
-          {destino && <Marker position={[destino.lat, destino.lon]} icon={ICONO_DESTINO} />}
-          {vehiculosEnRadar.map((c) => (
-            <Marker
-              key={c.id}
-              position={[posiciones[c.id].lat, posiciones[c.id].lng]}
-              icon={iconoVehiculo(
-                c,
-                MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
-                categorias.find((cat) => cat.id === c.categoria_id)?.icono_url
-              )}
-              eventHandlers={{ click: () => tocarVehiculo(c) }}
+        {conGoogle ? (
+          <div className="tz-radar-map tz-radar-map-g">
+            <MapaGoogle
+              ampliable={false}
+              className="tz-radar-gm"
+              centro={{ lat: centro[0], lng: centro[1] }}
+              zoom={zoomInicial}
+              marcadores={marcadoresGoogle}
+              onMapa={alMapaGoogle}
             />
-          ))}
-        </MapContainer>
+            <div className="tz-radar-zoom-g">
+              <button type="button" onClick={() => zoomarG(1)} aria-label="Acercar" title="Acercar">
+                <Plus size={17} />
+              </button>
+              <span />
+              <button type="button" onClick={() => zoomarG(-1)} aria-label="Alejar" title="Alejar">
+                <Minus size={17} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <MapContainer center={centro} zoom={zoomInicial} className="tz-radar-map" scrollWheelZoom zoomControl={false}>
+            <Recentrador centro={centro} zoom={zoomVista} />
+            <RastreadorCentroManual activo={modoManual} onMover={setCentroManual} />
+            {/* Fix UI: el control de zoom por default de Leaflet vive
+               arriba a la izquierda — justo donde cae la barra de
+               búsqueda de direcciones (`tz-radar-buscador-wrap`),
+               tapándolo. Se desactiva el default (`zoomControl={false}`
+               arriba) y se reubica acá, abajo a la derecha, lejos de
+               cualquier otro control superpuesto. */}
+            <ZoomControl position="bottomright" />
+            {/* Migración Mapbox (Fase 1): estilo 'dark-v11'. */}
+            <TileLayer attribution={MAPBOX_ATTRIBUTION} url={MAPBOX_TILE_URL} />
+            {destino && <Marker position={[destino.lat, destino.lon]} icon={ICONO_DESTINO} />}
+            {vehiculosEnMapa.map((c) => (
+              <Marker
+                key={c.id}
+                position={[posiciones[c.id].lat, posiciones[c.id].lng]}
+                icon={iconoVehiculo(
+                  c,
+                  MAPA_NIVEL_COLOR[c.nivel_servicio] || MAPA_NIVEL_COLOR.economico,
+                  categorias.length ? categorias.find((cat) => cat.id === c.categoria_id)?.icono_url || null : "cargando"
+                )}
+                eventHandlers={{ click: () => tocarVehiculo(c) }}
+              />
+            ))}
+          </MapContainer>
+        )}
+
+        {!resolviendoGps && (
+          <button
+            type="button"
+            className={`tz-radar-ver-conductores${verTarjetas ? " is-on" : ""}`}
+            onClick={() => {
+              setVerTarjetas((v) => !v);
+              setVistoId(null);
+            }}
+            aria-pressed={verTarjetas}
+            aria-label={verTarjetas ? "Ocultar conductores" : "Ver conductores disponibles"}
+            title={verTarjetas ? "Ocultar conductores" : "Ver conductores disponibles"}
+          >
+            {verTarjetas ? <X size={18} /> : <Users size={18} />}
+            {!verTarjetas && <b className="tz-radar-ver-conductores-n">{vehiculosEnRadar.length}</b>}
+          </button>
+        )}
+        {verTarjetas && !resolviendoGps && (
+          <div className={`tz-rutas-cards tz-radar-cards${modoManual ? " con-buscador" : ""}`} role="list" aria-label="Conductores disponibles">
+            <TarjetasConductoresRadar
+              conductores={vehiculosEnRadar}
+              posiciones={posiciones}
+              categorias={categorias}
+              miPos={miPos}
+              visto={vistoId}
+              onVer={verConductor}
+              onPedir={tocarVehiculo}
+            />
+          </div>
+        )}
 
         <button
           type="button"
@@ -452,11 +775,23 @@ export default function RadarGlobal({
                 <>
                   <Loader2 className="tz-spin" size={16} /> Buscando lugar…
                 </>
+              ) : guardarFijo ? (
+                `GUARDAR ${guardarFijo === "casa" ? "CASA" : "TRABAJO"}`
               ) : (
                 "CONFIRMAR"
               )}
             </button>
-            {avisoConfirmar > 0 ? (
+            {guardarFijo && (
+              <div className="tz-radar-guardar-aviso" key={guardarFijo}>
+                <span>
+                  Mueve el mapa hasta {guardarFijo === "casa" ? "tu casa" : "tu trabajo"} y toca GUARDAR.
+                </span>
+                <button type="button" onClick={() => setGuardarFijo(null)}>
+                  Cancelar
+                </button>
+              </div>
+            )}
+            {!guardarFijo && avisoConfirmar > 0 ? (
               <p key={`aviso-${avisoConfirmar}`} className="tz-radar-aviso-confirmar" role="alert">
                 📍 Primero confirma tu ubicación de destino para pedir el taxi.
               </p>

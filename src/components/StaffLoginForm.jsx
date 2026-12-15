@@ -145,7 +145,7 @@ export default function StaffLoginForm({ onSuccess, telefonoInicial = "" }) {
       <>
         <AvisoTop aviso={aviso} />
         <p className="tz-success">
-          ✓ Tu cuenta de recolector está en revisión. Podrás entrar cuando el Admin la apruebe en el Centro de
+          ✓ Tu cuenta de Punto P está en revisión. Podrás entrar cuando el Admin la apruebe en el Centro de
           Peticiones.
         </p>
         <button type="button" className="tz-camera-cancel" style={{ width: "100%" }} onClick={() => setEnRevision(false)}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car } from "lucide-react";
+import { BookOpen, LogOut, Trophy, Users, Receipt, TrendingDown, Settings, LayoutGrid, Inbox, Wallet, CreditCard, MapPin, Loader2, MessageSquareText, BarChart3, ShieldAlert, SlidersHorizontal, Car, Route, Gift } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { useLocalidades } from "../hooks/useLocalidades";
@@ -55,6 +55,9 @@ import GestorDescripcionesModal from "../components/admin/GestorDescripcionesMod
 import AdminLocalidadesModal from "../components/admin/AdminLocalidadesModal";
 import UsuariosModal from "../components/admin/UsuariosModal";
 import CategoriasModal from "../components/admin/CategoriasModal";
+import TarifasModal from "../components/admin/TarifasModal";
+import GestorBonosModal from "../components/GestorBonosModal";
+import BotonIrAlPie from "../components/BotonIrAlPie";
 import PeticionesModal from "../components/admin/PeticionesModal";
 import PanelVentaRegistrada from "../components/PanelVentaRegistrada";
 import { ventaParaPanel } from "../lib/ventaBoleta";
@@ -85,6 +88,7 @@ import PagosMetodoModal from "../components/admin/PagosMetodoModal";
 import GestorRecargaConductorModal from "../components/admin/GestorRecargaConductorModal";
 import GestorPlanRecolectorModal from "../components/admin/GestorPlanRecolectorModal";
 import logo from "../assets/logo.webp";
+import PiePagina from "../components/PiePagina";
 
 // Opciones del dropdown "Pagos" del header: Efectivo/Yape/Plin/Otros
 // abren PagosMetodoModal (medidores Hoy/Histórico + historial) — Efectivo
@@ -290,6 +294,8 @@ export default function AdminDashboardPage() {
   const [descripcionesOpen, setDescripcionesOpen] = useState(false);
   const gestorDescripciones = useDescripciones();
   const [localidadesOpen, setLocalidadesOpen] = useState(false);
+  const [tarifasOpen, setTarifasOpen] = useState(false);
+  const [bonosOpen, setBonosOpen] = useState(false);
   const {
     localidades,
     loading: localidadesLoading,
@@ -631,7 +637,9 @@ export default function AdminDashboardPage() {
           onCerrar={() => setOpcionesDP(null)}
         />
       )}
-      <footer className="tz-page-footer tz-page-footer-admin-grid">
+      {/* La flecha flotante del admin de negocio (Caja): baja hasta el pie. */}
+      <BotonIrAlPie />
+      <PiePagina className="tz-page-footer-admin-grid">
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
           Cerrar Caja
@@ -665,6 +673,16 @@ export default function AdminDashboardPage() {
           <MapPin size={18} />
           Localidades
         </button>
+        {/* Viaje con precio fijo: tarifa mínima y precio por km. */}
+        <button className="tz-footer-btn tz-footer-btn-localidades tz-pie-admin is-alt2" onClick={() => setTarifasOpen(true)}>
+          <Route size={18} />
+          Tarifas
+        </button>
+        {/* Bonos de bienvenida (20270122100000), aparte de las membresías. */}
+        <button className="tz-footer-btn tz-footer-btn-stock tz-pie-clientes is-alt3" onClick={() => setBonosOpen(true)}>
+          <Gift size={18} />
+          Bonos
+        </button>
         <button className="tz-footer-btn tz-footer-btn-ajustes tz-pie-admin is-alt" onClick={() => setAjustesOpen(true)}>
           <SlidersHorizontal size={18} />
           Ajustes
@@ -673,7 +691,7 @@ export default function AdminDashboardPage() {
           <LogOut size={18} />
           Cerrar sesión
         </button>
-      </footer>
+      </PiePagina>
 
       {reportesOpen && (
         <ReportesAdminModal
@@ -826,7 +844,7 @@ export default function AdminDashboardPage() {
             },
             {
               key: "recolectores",
-              label: "Recolectores",
+              label: "Puntos P",
               conCupo: true,
               paquetes: paquetesRecolectores,
               loading: paquetesRecolectoresLoading,
@@ -852,6 +870,26 @@ export default function AdminDashboardPage() {
           eliminarLocalidad={eliminarLocalidad}
           reordenarLocalidades={reordenarLocalidades}
           onClose={() => setLocalidadesOpen(false)}
+        />
+      )}
+      {tarifasOpen && <TarifasModal categorias={categoriasCRUD} onClose={() => setTarifasOpen(false)} />}
+      {bonosOpen && (
+        <GestorBonosModal
+          tabla="taxi_bonos"
+          tablaCanjes="taxi_bonos_canjes"
+          campoPlan="paquete_id"
+          roles={[
+            { key: "conductor", label: "Conductor", planes: membresiasDP.map((p) => ({ id: p.id, nombre: p.nombre })) },
+            {
+              key: "recolector",
+              label: "Punto P",
+              planes: (paquetesRecolectores || [])
+                .filter((p) => p.tipo_item === TIPO_MEMBRESIA_BOLETA && p.activo !== false)
+                .map((p) => ({ id: p.id, nombre: p.nombre })),
+            },
+          ]}
+          subtitulo="Cada conductor o Punto P nuevo recibe el bono vigente de su rol una sola vez por teléfono y DNI (si hay varios en campaña, el más nuevo). Reemplaza los 30 días de bienvenida."
+          onClose={() => setBonosOpen(false)}
         />
       )}
       {categoriasOpen && (
@@ -900,14 +938,14 @@ export default function AdminDashboardPage() {
                 setVentaPanel(
                   ventaParaPanel(
                     {
-                      detalle: peticion.paquete_nombre || "Membresía de recolector",
+                      detalle: peticion.paquete_nombre || "Membresía de Punto P",
                       monto: peticion.monto,
                       metodo_pago: peticion.metodo_pago,
                       tipo_item: TIPO_MEMBRESIA_BOLETA,
                       created_at: new Date().toISOString(),
                     },
                     {
-                      nombre: [recolector?.nombre, recolector?.apellido].filter(Boolean).join(" ") || "Recolector",
+                      nombre: [recolector?.nombre, recolector?.apellido].filter(Boolean).join(" ") || "Punto P",
                       telefono: recolector?.telefono,
                       vencimiento_suscripcion: res.vence,
                     },

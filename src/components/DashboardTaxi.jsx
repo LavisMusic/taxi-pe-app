@@ -136,7 +136,7 @@ function GraficoIngresos({ serie }) {
     <>
       <div className="tz-dt-leyenda-linea">
         <span><i className="is-cond" /> Conductores</span>
-        <span><i className="is-reco" /> Recolectores</span>
+        <span><i className="is-reco" /> Puntos P</span>
       </div>
       <div className="tz-dt-barras">
         {serie.map((d, i) => {
@@ -308,7 +308,7 @@ export default function DashboardTaxi({ leer, titulo = "Taxi-PE", conectadosAhor
           partes={[
             { key: "c", label: "Conductores", color: "#39ffb0", monto: Number(d.ingresos_conductores || 0),
               ant: Number(d.ingresos_conductores_ant || 0), cantidad: d.membresias_conductores ?? 0, detalle: "vendidas" },
-            { key: "r", label: "Recolectores", color: "#d7ff3b", monto: Number(d.ingresos_recolectores || 0),
+            { key: "r", label: "Puntos P", color: "#d7ff3b", monto: Number(d.ingresos_recolectores || 0),
               ant: Number(d.ingresos_recolectores_ant || 0), cantidad: d.membresias_recolectores ?? 0, detalle: "vendidas" },
           ]}
         />
@@ -343,7 +343,7 @@ export default function DashboardTaxi({ leer, titulo = "Taxi-PE", conectadosAhor
           <h3>
             <PieChart size={15} /> Membresías
             <PestanasDp
-              opciones={[{ id: "conductores", label: "Conductores" }, { id: "recolectores", label: "Recolectores" }]}
+              opciones={[{ id: "conductores", label: "Conductores" }, { id: "recolectores", label: "Puntos P" }]}
               valor={grupoEstados}
               onCambiar={setGrupoEstados}
             />
@@ -393,8 +393,8 @@ export default function DashboardTaxi({ leer, titulo = "Taxi-PE", conectadosAhor
 
       <div className="tz-dt-fila is-mitad">
         <div className="tz-dt-tarjeta">
-          <h3><Users size={15} /> Recolectores</h3>
-          {topR.length === 0 ? <p className="tz-dt-vacio">Ningún recolector vendió membresías en este periodo.</p> : (
+          <h3><Users size={15} /> Puntos P</h3>
+          {topR.length === 0 ? <p className="tz-dt-vacio">Ningún Punto P vendió membresías en este periodo.</p> : (
             <ol className="tz-dt-lista">
               {topR.map((t, i) => {
                 const cupo = Number(t.cupo || 0);
@@ -429,7 +429,7 @@ export default function DashboardTaxi({ leer, titulo = "Taxi-PE", conectadosAhor
                   <li key={`${n.tipo}:${n.id}`} className={dias <= 2 ? "is-urgente" : ""} style={{ animationDelay: `${i * 60}ms` }}>
                     <span className="tz-dt-dias"><b>{dias}</b>{dias === 1 ? "día" : "días"}</span>
                     <span className="tz-dt-info">
-                      <b>{n.nombre} <em className={`tz-dt-rol is-${n.tipo}`}>{n.tipo === "conductor" ? "Conductor" : "Recolector"}</em></b>
+                      <b>{n.nombre} <em className={`tz-dt-rol is-${n.tipo}`}>{n.tipo === "conductor" ? "Conductor" : "Punto P"}</em></b>
                       <small>{fechaCorta(n.vence)} · {n.paquete || "Sin paquete"}{n.precio != null ? ` · ${soles(n.precio)}` : ""}</small>
                     </span>
                     {wa && (

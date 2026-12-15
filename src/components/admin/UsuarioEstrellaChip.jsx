@@ -5,7 +5,7 @@ import { formatSoles } from "../../utils/format";
 const ROLES = [
   { key: "conductores", label: "Conductor" },
   { key: "pasajeros", label: "Pasajero" },
-  { key: "recolectores", label: "Recolector" },
+  { key: "recolectores", label: "Punto P" },
   { key: "repartidores", label: "Repartidor" },
 ];
 

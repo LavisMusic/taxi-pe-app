@@ -109,7 +109,7 @@ export default function RegistroConductorTemporalForm({ onSuccess, rol = "conduc
       />
       <p className="tz-stock-editor-sub">
         {esRecolector
-          ? "Ingresa ya mismo con tus créditos de bienvenida — dentro de la app verificas tu cuenta (DNI y foto); podrás recargar cuando el Admin la apruebe. Si no la verificas en 7 días, se eliminará."
+          ? "Ingresa ya mismo: dentro de la app fijas tu punto de recarga y verificas tu cuenta (DNI y foto); podrás vender recargas cuando el Admin la apruebe. Si no la verificas en 7 días, se eliminará."
           : "Ingresa ya mismo con tu mes de membresía de bienvenida — dentro de la app eliges tu vehículo y verificas tu cuenta (DNI, placa y fotos). Si no la verificas en 7 días, se eliminará."}
       </p>
       <label className="tz-field-label" htmlFor="cond-temp-nombre">

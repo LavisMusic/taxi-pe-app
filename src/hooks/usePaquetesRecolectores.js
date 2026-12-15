@@ -45,7 +45,7 @@ export function usePaquetesRecolectores() {
     }
 
     if (fetchError) {
-      setError("No se pudieron cargar los paquetes de recolectores.");
+      setError("No se pudieron cargar los paquetes de Puntos P.");
       setPaquetes([]);
     } else {
       setPaquetes(data ?? []);

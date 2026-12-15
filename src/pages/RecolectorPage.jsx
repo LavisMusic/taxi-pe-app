@@ -40,6 +40,7 @@ import { useMetaGemas } from "../hooks/useMetaGemas";
 import { supabase } from "../supabaseClient";
 import BotonSoporte from "../components/BotonSoporte";
 import { BotonConfiguracion } from "../components/ConfiguracionesModal";
+import MiPuntoRecarga from "../components/recolector/MiPuntoRecarga";
 import GuiaDonPeje, { EVENTO_DECIR_DONPEJE, EVENTO_MEJORAR_DONPEJE } from "../components/mascota/GuiaDonPeje";
 import EscenaOpcionesDonPeje from "../components/EscenaOpcionesDonPeje";
 import { buscarConductores, digitosDe, listaParaIA, normalizar, paqueteEnTexto } from "../lib/donPejeTaxi";
@@ -48,6 +49,7 @@ import SeccionMascota from "../components/mascota/SeccionMascota";
 import BotonMensajes from "../components/mensajes/BotonMensajes";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import { useAnuncioActivo } from "../hooks/useAnuncioActivo";
+import PiePagina from "../components/PiePagina";
 
 // Ruta /recolector — entra por RequireUsuarioRol rol="recolector".
 // Pantalla operativa de calle: widget de turno bien visible arriba,
@@ -366,7 +368,7 @@ export default function RecolectorPage() {
       {mostrarBienvenida && (
         <AnimacionNeonBienvenida
           eyebrow="✦ Bienvenido a TaxiPE ✦"
-          titulo={usuario?.nombre || "Recolector"}
+          titulo={usuario?.nombre || "Punto P"}
           descripcion="Que tengas una excelente jornada — ¡vamos con todo! 💪"
           onTerminar={marcarBienvenidaVista}
         />
@@ -385,7 +387,7 @@ export default function RecolectorPage() {
             <img src={logo} alt="TaxiP" className="tz-logo" />
             <div className="tz-subtitle-slot">
               <TextoMaquina
-                mensajes={[usuario?.nombre ? `Recolector · ${usuario.nombre}` : "Recolector", ...descripcionesRecolector]}
+                mensajes={[usuario?.nombre ? `Punto P · ${usuario.nombre}` : "Punto P", ...descripcionesRecolector]}
                 className="tz-subtitle-usuario"
               />
             </div>
@@ -492,6 +494,9 @@ export default function RecolectorPage() {
               );
             })()}
 
+            {/* Dónde atiende (20270118100000): se pide de entrada si falta. */}
+            <MiPuntoRecarga />
+
             {/* Gemas verdes que le pasaron los conductores al canjear con él
                 (fase 3a): las usará al renovar su membresía (fase 3b). */}
             {gemasRecolector && (
@@ -525,7 +530,7 @@ export default function RecolectorPage() {
               preseleccion={preseleccionDP}
               onVentaRegistrada={({ venta, destinatario, montoRecibido }) =>
                 setVentaPanel(
-                  ventaParaPanel(venta, destinatario, { cajero: usuario?.nombre || "Recolector", montoRecibido })
+                  ventaParaPanel(venta, destinatario, { cajero: usuario?.nombre || "Punto P", montoRecibido })
                 )
               }
             />
@@ -553,7 +558,7 @@ export default function RecolectorPage() {
           onCerrar={() => setOpcionesDP(null)}
         />
       )}
-      <footer className="tz-page-footer">
+      <PiePagina>
         <button className={`tz-footer-btn tz-footer-btn-cierre ${turnoVencido ? "tz-btn-aviso" : ""}`} onClick={() => setCierreOpen(true)}>
           <Receipt size={18} />
           Cerrar Caja
@@ -575,7 +580,7 @@ export default function RecolectorPage() {
           <LogOut size={18} />
           Cerrar sesión
         </button>
-      </footer>
+      </PiePagina>
 
       {autorecargaOpen && miPerfil && (
         <AutorecargaRecolectorModal
@@ -634,7 +639,7 @@ export default function RecolectorPage() {
           cierres={cierres}
           crearCierre={crearCierre}
           esAdmin={false}
-          cajeroNombre={usuario?.nombre || "Recolector"}
+          cajeroNombre={usuario?.nombre || "Punto P"}
           onClose={() => {
             if (turnoVencido) descartarAvisoTurno();
             setCierreOpen(false);

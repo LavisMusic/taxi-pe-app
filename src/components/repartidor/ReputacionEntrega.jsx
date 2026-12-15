@@ -31,6 +31,8 @@ function leer(entregaId) {
   return cache.get(entregaId);
 }
 
+export const leerReputacionEntrega = leer;
+
 export default function ReputacionEntrega({ entregaId, tipo }) {
   const [rep, setRep] = useState(null);
   useEffect(() => {

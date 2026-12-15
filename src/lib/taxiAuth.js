@@ -13,6 +13,8 @@
 // devuelve un token de sesión. Lo que se guarda en el navegador es ese
 // token, y las funciones de Admin de la base lo piden.
 
+import { datosDePestana } from "./sesionPorPestana";
+
 export const TAXI_SESSION_KEY = "taxipe_usuario";
 export const TAXI_ADMIN_KEY = "taxipe_admin_master";
 
@@ -26,11 +28,8 @@ export function routeForRole(rol) {
   return ROLE_HOME_ROUTES[rol] ?? "/";
 }
 
-// Token de la sesión de Admin guardado en este navegador (o null).
+// Token de la sesión de Admin de ESTA pestaña (o, en una pestaña nueva,
+// el último recordado), o null (lib/sesionPorPestana.js).
 export function leerTokenAdmin() {
-  try {
-    return window.localStorage.getItem(TAXI_ADMIN_KEY) || window.sessionStorage.getItem(TAXI_ADMIN_KEY) || null;
-  } catch {
-    return null;
-  }
+  return datosDePestana.leer(TAXI_ADMIN_KEY) || null;
 }

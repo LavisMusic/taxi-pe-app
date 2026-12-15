@@ -11,7 +11,9 @@ import {
   CheckCircle2,
   Camera,
   ArrowLeft,
+  Zap,
 } from "lucide-react";
+import PuntosRecarga from "./PuntosRecarga";
 import { supabase } from "../supabaseClient";
 import { useTaxiAuth } from "../contexts/TaxiAuthContext";
 import { subirFotoRecuperacion } from "../lib/comprobantes";
@@ -188,6 +190,16 @@ export default function SoporteModal({ linkSoporte, onClose: cerrarModal }) {
                 <Headset size={18} /> Soporte
               </h2>
               <div className="tz-soporte-opciones">
+                {/* Solo conductores: dónde atienden los recolectores. */}
+                {usuario?.rol === "conductor" && (
+                  <button type="button" className="tz-soporte-opcion" onClick={() => ir("puntos")}>
+                    <Zap size={22} color="#d7ff3b" />
+                    <span>
+                      <strong>Puntos de recarga</strong>
+                      <small>Mira en el mapa dónde recargar tu membresía.</small>
+                    </span>
+                  </button>
+                )}
                 {linkSoporte && (
                   <button
                     type="button"
@@ -220,6 +232,16 @@ export default function SoporteModal({ linkSoporte, onClose: cerrarModal }) {
                   </span>
                 </button>
               </div>
+            </>
+          )}
+
+          {pantalla === "puntos" && (
+            <>
+              <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Zap size={18} /> Puntos de recarga
+              </h2>
+              <PuntosRecarga />
+              {volver}
             </>
           )}
 

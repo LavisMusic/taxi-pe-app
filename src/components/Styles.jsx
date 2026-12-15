@@ -570,6 +570,9 @@ export default function Styles() {
         padding-bottom: calc(var(--tz-footer-h, 0px) + 24px);
         overflow-x: hidden;
       }
+      /* Con el pie de página en el flujo (conductor, recolector): sin el
+         hueco reservado para una barra fija que acá no existe. */
+      .tz-root:has(.tz-page-footer) .tz-main { padding-bottom: 12px !important; }
 
       /* ---------- STATS ---------- */
       /* 6 medidores en 2 filas x 3 columnas, en todo tamaño de pantalla.
@@ -1129,6 +1132,11 @@ export default function Styles() {
         font-size: 16px;
         background: rgba(20,13,40,0.9);
       }
+      /* Bandera de meta animada (lib/banderaMeta.js): violeta eléctrico. */
+      .tz-radar-marker-destino.tz-meta-bandera { --tz-marker-color: #c77dff; padding: 0; border-width: 1.5px;
+        box-shadow: 0 0 10px #c77dff, 0 0 18px rgba(199,125,255,.55); animation: tz-meta-brillo 2.2s ease-in-out infinite; }
+      .tz-meta-bandera-svg { width: 20px; height: 20px; display: block; overflow: visible; filter: drop-shadow(0 0 2px rgba(199,125,255,.9)); }
+      @keyframes tz-meta-brillo { 0%, 100% { box-shadow: 0 0 8px #c77dff, 0 0 14px rgba(199,125,255,.45); } 50% { box-shadow: 0 0 14px #d9a6ff, 0 0 26px rgba(199,125,255,.8); } }
       /* El cliente compartiendo su ubicación en vivo (en vez de la banderita). */
       .tz-radar-marker-destino.tz-entrega-cliente-vivo {
         --tz-marker-color: #39ffac;
@@ -2161,6 +2169,80 @@ export default function Styles() {
       /* Tarjeta de oferta de reparto: relative para que la barra de
          los 30s (abajo, absolute) se apoye en su propio borde. */
       .tz-oferta-card { position: relative; overflow: hidden; padding-bottom: 16px; }
+      /* Solicitudes del conductor (SolicitudesFlotantes.jsx): botón abajo a
+         la derecha; abierto, difumina la pantalla y muestra la lista. */
+      .tz-solflot-btn { position: fixed; z-index: 3200; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        color: #05080f; background: #39ffb0; border: 0; box-shadow: 0 0 22px rgba(57,255,176,0.7), 0 8px 22px rgba(0,0,0,0.5);
+        animation: tz-solflot-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-solflot-late 2.4s 1s ease-in-out infinite;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), background .3s ease, color .3s ease; }
+      .tz-solflot-btn:active { transform: scale(.88); }
+      .tz-solflot-btn.is-nueva { animation: tz-solflot-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-solflot-tiembla .6s .2s ease-in-out 2, tz-solflot-late 2.4s 1.6s ease-in-out infinite; }
+      .tz-solflot-btn.is-abierto { color: #39ffb0; background: rgba(12,9,24,0.95); box-shadow: 0 0 0 1.5px #39ffb0, 0 0 22px rgba(57,255,176,0.5); animation: none; transform: rotate(90deg); }
+      @keyframes tz-solflot-in { from { opacity: 0; transform: scale(.3) rotate(-30deg); } to { opacity: 1; transform: none; } }
+      @keyframes tz-solflot-late { 50% { box-shadow: 0 0 34px rgba(57,255,176,0.95), 0 8px 22px rgba(0,0,0,0.5); } }
+      @keyframes tz-solflot-tiembla { 0%, 100% { rotate: 0deg; } 20% { rotate: -16deg; } 40% { rotate: 14deg; } 60% { rotate: -10deg; } 80% { rotate: 6deg; } }
+      .tz-solflot-n { position: absolute; top: -4px; right: -4px; min-width: 21px; height: 21px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+        display: grid; place-items: center; font-size: 11.5px; font-weight: 900; color: #fff; background: #ff2f9e; box-shadow: 0 0 10px rgba(255,47,158,0.8); }
+      .tz-solflot-fondo { position: fixed; inset: 0; z-index: 3100; background: rgba(5,3,12,0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        animation: tz-solflot-fondo .35s ease both; }
+      @keyframes tz-solflot-fondo { from { opacity: 0; } to { opacity: 1; } }
+      .tz-solflot-panel { position: fixed; z-index: 3150; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 32px));
+        max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px;
+        font-family: 'Rajdhani', sans-serif; color: #f4f2ff; transform-origin: bottom right; animation: tz-solflot-panel .5s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-solflot-panel { from { opacity: 0; transform: translateY(14px) scale(.85); } to { opacity: 1; transform: none; } }
+      .tz-solflot-titulo { margin: 0 4px 2px; text-align: right; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #9c93c2; }
+      .tz-solflot-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px;
+        background: rgba(14,10,28,0.96); border: 1px solid rgba(57,255,176,0.4); box-shadow: 0 0 16px rgba(57,255,176,0.15), 0 8px 20px rgba(0,0,0,0.4);
+        animation: tz-solflot-item .5s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+      @keyframes tz-solflot-item { from { opacity: 0; transform: translateX(24px) scale(.94); } to { opacity: 1; transform: none; } }
+      .tz-solflot-foto { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; color: #39ffb0; background: rgba(57,255,176,0.1); }
+      .tz-solflot-foto.is-negocio { border-radius: 10px; }
+      .tz-solflot-foto:has(> img) { background: none; }
+      .tz-solflot-foto img { width: 100%; height: 100%; object-fit: cover; }
+      .tz-solflot-foto.is-negocio img { object-fit: contain; }
+      .tz-solflot-info { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+      .tz-solflot-info b { font-size: 14.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tz-solflot-info small { font-size: 12px; color: #9c93c2; }
+      .tz-solflot-acc { display: flex; gap: 6px; flex-shrink: 0; }
+      .tz-solflot-acc button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-solflot-acc button:active { transform: scale(.86); }
+      .tz-solflot-acc button:disabled { opacity: .6; }
+      .tz-solflot-no { color: #ff5470; background: rgba(255,84,112,0.1); border: 1px solid rgba(255,84,112,0.5); }
+      .tz-solflot-si { color: #05080f; background: #39ffb0; border: 0; box-shadow: 0 0 12px rgba(57,255,176,0.6); }
+      /* Solicitud de reparto como barra oscura (largo de «Entrega en curso»):
+         el relleno verde se vacía con el tiempo que queda; tocarla despliega
+         el detalle con resorte; al rechazarla sale por la izquierda. */
+      .tz-oferta-slot { margin-top: 8px; animation: tz-entrega-entra 0.45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-oferta-barra { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        width: 100%; padding: 11px; border-radius: 10px; cursor: pointer; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13.5px;
+        color: #ffffff; background: rgba(12,9,24,0.94); border: 1px solid rgba(18,183,106,0.75);
+        box-shadow: 0 0 12px rgba(57,255,176,0.18); animation: tz-oferta-barra-luz 2.2s ease-in-out infinite;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), border-color .3s ease; }
+      .tz-oferta-barra:active { transform: scale(.97); }
+      .tz-oferta-barra::before { content: ""; position: absolute; inset: 0; z-index: -1; transform-origin: left center; transform: scaleX(var(--pct, 1));
+        /* El mismo verde sólido de «Entrega en curso» (.tz-payment-save). */
+        background: #12b76a; box-shadow: 0 0 20px rgba(18,183,106,0.45); transition: transform 1s linear; }
+      @keyframes tz-oferta-barra-luz { 50% { box-shadow: 0 0 20px rgba(57,255,176,0.38); } }
+      .tz-oferta-barra-txt { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
+      .tz-oferta-barra-txt svg { flex-shrink: 0; color: #ffffff; }
+      .tz-oferta-barra-der { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .tz-oferta-barra-der b { color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
+      .tz-oferta-barra-flecha { transition: transform .4s cubic-bezier(.34,1.56,.64,1); }
+      .tz-oferta-slot.is-abierta .tz-oferta-barra-flecha { transform: rotate(180deg); }
+      .tz-oferta-slot.is-abierta .tz-oferta-barra { border-color: rgba(57,255,176,0.8); }
+      .tz-oferta-detalle { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.34,1.3,.64,1); }
+      .tz-oferta-slot.is-abierta .tz-oferta-detalle { grid-template-rows: 1fr; }
+      .tz-oferta-detalle-in { min-height: 0; overflow: hidden; }
+      .tz-oferta-detalle .tz-oferta-card { margin-top: 6px; padding-bottom: 12px; opacity: 0; transform: translateY(-8px); transition: opacity .3s ease, transform .45s cubic-bezier(.34,1.56,.64,1); }
+      .tz-oferta-slot.is-abierta .tz-oferta-detalle .tz-oferta-card { opacity: 1; transform: none; }
+      .tz-oferta-slot.is-resaltada .tz-oferta-barra { animation: tz-oferta-parpadeo .7s ease-in-out .45s 2; }
+      .tz-oferta-slot.is-rechazada { overflow: hidden; pointer-events: none; animation: tz-oferta-sale .42s cubic-bezier(.5,0,.75,0) forwards; }
+      @keyframes tz-oferta-sale {
+        0% { max-height: var(--alto, 300px); }
+        55% { transform: translateX(-120%) rotate(-3deg); opacity: 0; max-height: var(--alto, 300px); margin-top: 8px; }
+        100% { transform: translateX(-120%) rotate(-3deg); opacity: 0; max-height: 0; margin-top: 0; } }
       /* «Ver pedido» desde el aviso: la petición parpadea 2 veces. */
       .tz-oferta-card.is-resaltada { animation: tz-oferta-parpadeo .7s ease-in-out .45s 2; }
       @keyframes tz-oferta-parpadeo {
@@ -2743,7 +2825,7 @@ export default function Styles() {
       }
       .tz-contrato-btn:hover:not(:disabled) { transform: scale(1.04); }
       .tz-contrato-btn-si { border: none; color: #02201c; background: linear-gradient(110deg, #39ffb0, #2be8ff); box-shadow: 0 0 14px rgba(43, 232, 255, 0.5); }
-      .tz-contratos-titulo { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-contratos-titulo { margin: 0 0 3px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
       .tz-contratos-chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .tz-contrato-chip {
         display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 8px; border-radius: 999px;
@@ -2764,6 +2846,88 @@ export default function Styles() {
       .tz-pago-envio-espera { display: flex; align-items: center; gap: 10px; color: var(--text-dim); border: 1px dashed rgba(43, 232, 255, 0.45); }
       .tz-pago-envio-pagado { border: 1px solid rgba(57, 255, 176, 0.55); background: rgba(57, 255, 176, 0.08); box-shadow: 0 0 18px rgba(57, 255, 176, 0.25); color: var(--text); }
       .tz-pago-envio-nota { font-size: 12px; color: var(--yellow); }
+      .tz-yape-config-fila { display: flex; gap: 8px; align-items: stretch; }
+      .tz-yape-config-fila .tz-amount-input { flex: 1; min-width: 0; margin: 0; letter-spacing: .06em; }
+      .tz-yape-config-fila .tz-scan-btn { flex: none; width: auto; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; }
+      .tz-yape-config-ok { color: #39ffb0; animation: tz-contrato-llega .4s cubic-bezier(.34,1.56,.64,1) both; }
+      /* ---- Yape del conductor/repartidor en el chat (YapeEnChat.jsx) ---- */
+      .tz-yape-chat { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
+        background: rgba(8, 4, 20, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+        animation: tz-yape-fondo .35s ease both; }
+      .tz-yape-chat.is-saliendo { animation: tz-yape-fondo-sale .45s ease both; }
+      .tz-yape-chat-tarjeta { width: min(300px, 100%); box-sizing: border-box; padding: 18px 16px 14px; border-radius: 20px; text-align: center;
+        color: #fff; background: linear-gradient(155deg, #7a1fa2, #4a1370 60%, #2a0c45);
+        border: 1px solid rgba(214, 120, 255, 0.7); box-shadow: 0 0 28px rgba(190, 80, 255, 0.55), inset 0 0 18px rgba(255, 255, 255, 0.08);
+        animation: tz-yape-entra .6s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-yape-chat.is-saliendo .tz-yape-chat-tarjeta { animation: tz-yape-sale .45s cubic-bezier(.6,-0.4,.7,.2) both; }
+      .tz-yape-chat-logo { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
+        background: #00d1b2; color: #2a0c45; box-shadow: 0 0 14px rgba(0, 209, 178, 0.7); }
+      .tz-yape-chat-titulo { margin: 8px 0 2px; font-size: 13px; font-weight: 700; opacity: .85; }
+      .tz-yape-chat-numero { margin: 0 0 12px; font-family: 'Orbitron', sans-serif; font-size: 25px; font-weight: 800; letter-spacing: .04em;
+        text-shadow: 0 0 12px rgba(214, 120, 255, 0.9); user-select: all; -webkit-user-select: all; }
+      .tz-yape-chat-copiar { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px;
+        border-radius: 999px; border: none; cursor: pointer; font-weight: 800; font-size: 14px; color: #2a0c45;
+        background: linear-gradient(110deg, #00ffd0, #00d1b2); box-shadow: 0 0 16px rgba(0, 255, 208, 0.55);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), background .3s; }
+      .tz-yape-chat-copiar:active { transform: scale(.94); }
+      .tz-yape-chat-copiar.is-ok { background: linear-gradient(110deg, #39ffb0, #b6ff3b); }
+      .tz-yape-chat-nota { margin: 8px 0 0; font-size: 11px; opacity: .7; }
+      .tz-yape-chat-mini { position: absolute; z-index: 25; top: 8px; left: 50%; transform: translateX(-50%);
+        display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+        font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(110deg, #7a1fa2, #4a1370);
+        border: 1px solid rgba(214, 120, 255, 0.7); box-shadow: 0 0 12px rgba(190, 80, 255, 0.5);
+        animation: tz-yape-mini .55s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-yape-fondo { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes tz-yape-fondo-sale { to { opacity: 0; } }
+      @keyframes tz-yape-entra { from { opacity: 0; transform: scale(.7) translateY(16px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-yape-sale { to { opacity: 0; transform: scale(.6) translateY(-30px); filter: blur(4px); } }
+      @keyframes tz-yape-mini { from { opacity: 0; transform: translateX(-50%) scale(.5); } to { opacity: 1; transform: translateX(-50%); } }
+      /* ---- Saldo para repartos (SaldoReparto.jsx) ---- */
+      .tz-saldo { margin: 12px 0 4px; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(57,255,176,0.4);
+        background: linear-gradient(160deg, rgba(57,255,176,0.07), rgba(43,232,255,0.05)); box-shadow: 0 0 18px rgba(57,255,176,0.12);
+        animation: tz-contrato-llega .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-saldo-vacio { border-style: dashed; border-color: rgba(255,214,10,0.55); background: rgba(255,214,10,0.05); box-shadow: none; }
+      .tz-saldo-vacio.is-abierto { box-shadow: 0 0 22px rgba(255,214,10,0.3); }
+      .tz-saldo-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 11px; font-weight: 800;
+        letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-saldo-fijo { margin-left: auto; font-size: 10px; letter-spacing: .04em; text-transform: none; font-weight: 700; color: var(--green); }
+      .tz-saldo-texto { margin: 0 0 10px; font-size: 12.5px; color: var(--text-dim); line-height: 1.4; }
+      .tz-saldo-barra { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 4px 0 10px; }
+      .tz-saldo-barra span { display: block; height: 100%; border-radius: inherit; transform-origin: left;
+        background: linear-gradient(90deg, #39ffb0, #2be8ff); box-shadow: 0 0 10px rgba(57,255,176,0.7);
+        transition: transform .9s cubic-bezier(.34,1.56,.64,1); }
+      .tz-saldo-datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .tz-saldo-datos div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.04); }
+      .tz-saldo-datos span { font-size: 11px; color: var(--text-dim); }
+      .tz-saldo-datos b { font-family: 'Orbitron', sans-serif; font-size: 14px; color: var(--text); }
+      .tz-saldo-datos .is-libre b { color: var(--green); text-shadow: 0 0 10px rgba(57,255,176,0.6); }
+      .tz-saldo-datos .is-envios b { color: var(--cyan); }
+      .tz-saldo-nota { margin: 8px 0 0; font-size: 11.5px; color: var(--yellow); }
+      .tz-saldo-form { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+      .tz-saldo-form.is-llamado { animation: tz-saldo-llamado .7s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-saldo-llamado { 0% { transform: scale(.94); } 40% { transform: scale(1.04); } 70% { transform: translateX(-4px); }
+        85% { transform: translateX(4px); } 100% { transform: none; } }
+      .tz-saldo-input { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; box-sizing: border-box;
+        border: 1px solid var(--border-soft); background: rgba(255,255,255,0.05); }
+      .tz-saldo-input:focus-within { border-color: var(--green); box-shadow: 0 0 14px rgba(57,255,176,0.35); }
+      .tz-saldo-input span { font-family: 'Orbitron', sans-serif; font-weight: 800; color: var(--green); }
+      .tz-saldo-input input { flex: 1; min-width: 0; padding: 12px 0; border: none; outline: none; background: transparent;
+        color: var(--text); font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; }
+      .tz-saldo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 999px;
+        border: none; cursor: pointer; font-weight: 800; color: #02201c; background: linear-gradient(110deg, #39ffb0, #2be8ff);
+        box-shadow: 0 0 14px rgba(43,232,255,0.45); transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .2s; }
+      .tz-saldo-btn:active { transform: scale(.94); }
+      .tz-saldo-btn:disabled { opacity: .45; box-shadow: none; }
+      .tz-saldo-btn.is-no { background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,0.25); box-shadow: none; }
+      .tz-saldo-confirmar { animation: tz-contrato-llega .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-saldo-confirmar p { margin: 0 0 8px; font-size: 12.5px; color: var(--text); }
+      .tz-saldo-confirmar div { display: flex; gap: 8px; }
+      .tz-saldo-confirmar .tz-saldo-btn { flex: 1; }
+      .tz-saldo-agregar { margin-top: 10px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        padding: 9px; border-radius: 999px; cursor: pointer; font-weight: 800; color: var(--yellow); background: rgba(255,214,10,0.08);
+        border: 1px dashed rgba(255,214,10,0.6); animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-pago-envio-alerta { border: 1px solid rgba(255, 84, 112, 0.6); background: rgba(255, 84, 112, 0.08); color: var(--text); }
+      .tz-cobro-cliente { color: var(--text); }
       .tz-reparto-vacio {
         margin: 18px 0 6px;
         padding: 22px 12px;
@@ -2793,6 +2957,12 @@ export default function Styles() {
         animation: tz-estado-glow-ocupado 2.2s ease-in-out infinite;
       }
       .tz-delivery-toggle.tz-delivery-carrera .tz-estado-toggle-label { color: var(--orange) !important; }
+      .tz-delivery-toggle.tz-delivery-pausa { border-color: var(--orange); animation: tz-estado-glow-ocupado 2.2s ease-in-out infinite; }
+      .tz-delivery-toggle.tz-delivery-pausa .tz-estado-toggle-label { color: var(--orange) !important; }
+      .tz-aviso-ocupado { margin: 8px auto 0; max-width: 420px; padding: 9px 12px; border-radius: 12px; text-align: center;
+        font-size: 13px; line-height: 1.4; color: var(--text); border: 1px solid rgba(255,149,0,.55); background: rgba(255,149,0,.1);
+        box-shadow: 0 0 14px rgba(255,149,0,.25); animation: tz-aviso-ocupado-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-aviso-ocupado-in { from { opacity: 0; transform: translateY(-8px) scale(.94); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
       .tz-estado-toggle.tz-estado-toggle-trabajando:disabled,
       .tz-delivery-toggle.tz-delivery-repartiendo:disabled { opacity: 1; cursor: not-allowed; }
 
@@ -2803,6 +2973,8 @@ export default function Styles() {
         max-height: 140px;
         animation: tz-entrega-entra 0.35s ease-out;
       }
+      /* Pegado a su etiqueta («Reparto · 1/3»): solo el gap de la sección. */
+      .tz-method-history-label + .tz-entrega-item { margin-top: 0; }
       .tz-entrega-item.is-saliendo {
         overflow: hidden;
         pointer-events: none;
@@ -3157,6 +3329,88 @@ export default function Styles() {
       .tz-renovar-copiar-etiqueta { grid-area: etiqueta; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
       .tz-renovar-copiar-valor { grid-area: valor; font-size: 16px; font-weight: 700; letter-spacing: 0.03em; word-break: break-all; }
       .tz-renovar-copiar-accion { grid-area: accion; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--cyan); }
+      /* «Ver ruta» con Google: el mapa llena el lugar del de Leaflet. */
+      .tz-ruta-preview-gm { position: relative; overflow: hidden; }
+      .tz-ruta-preview-gm .tz-ruta-preview-gm-mapa { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .tz-ruta-preview-tramos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 8px 10px 0; font-size: 12.5px;
+        color: var(--text-dim); animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-ruta-preview-tramos b { color: #39ffb0; }
+      .tz-ruta-preview-tramos span, .tz-ruta-preview-caption > span { display: inline-flex; align-items: center; gap: 4px; }
+      /* Íconos del mapa en la leyenda: del alto de la letra (como el emoji que reemplazan). */
+      .tz-ley-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+        width: 1.35em; height: 1.35em; font-size: inherit; line-height: 1; vertical-align: middle; }
+      .tz-ley-ico img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .tz-ley-ico.is-tienda { border-radius: 50%; overflow: hidden; border: 1.5px solid #2be8ff; background: #0b1622;
+        box-shadow: 0 0 6px rgba(43,232,255,.55); font-size: .8em; }
+      .tz-ley-ico.is-tienda img { object-fit: cover; }
+      .tz-ley-ico.is-destino { border-radius: 50%; border: 1.5px solid #2be8ff; background: #0b1622; font-size: .78em;
+        box-shadow: 0 0 6px rgba(43,232,255,.55); }
+      .tz-ley-ico.is-yo img { filter: drop-shadow(0 0 3px var(--c, #2be8ff)); }
+      /* ---- Mis cobros (SeccionYape.jsx) y método al pedir el viaje ---- */
+      .tz-cobro-campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+      .tz-cobro-campo > span { font-size: 12px; font-weight: 700; color: var(--text-dim); }
+      .tz-cobro-campo .tz-amount-input { margin: 0; letter-spacing: .06em; }
+      .tz-cobro-guardar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+      .tz-solicitud-metodos { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+      .tz-solicitud-metodos > small { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
+      .tz-solicitud-metodos > div { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tz-solicitud-metodos > p { margin: 0; font-size: 11.5px; color: var(--text-dim); animation: tz-copiar-abre .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-solicitud-metodo { padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer; color: var(--text);
+        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
+        transition: background .3s, border-color .3s, box-shadow .3s, transform .35s cubic-bezier(.34,1.56,.64,1); }
+      .tz-solicitud-metodo:active { transform: scale(.92); }
+      .tz-solicitud-metodo.is-activo { background: var(--tz-sol-color, #2be8ff); border-color: var(--tz-sol-color, #2be8ff); color: #02141c;
+        box-shadow: 0 0 14px color-mix(in srgb, var(--tz-sol-color, #2be8ff) 60%, transparent); }
+      .tz-pago-tienda { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+      .tz-pago-tienda-metodos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+      .tz-pago-tienda-paso { display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+        animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-pago-tienda-paso .tz-contrato-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+      /* ---- Puntos de recarga (PuntosRecarga.jsx / MiPuntoRecarga.jsx) ---- */
+      .tz-puntos-recarga { display: flex; flex-direction: column; gap: 10px; }
+      .tz-puntos-recarga-mapa { height: 240px; border-radius: 16px; overflow: hidden; }
+      .tz-punto-recarga-pin { --tz-marker-color: #d7ff3b; background: #1a1f08; border-color: #d7ff3b; box-shadow: 0 0 14px rgba(215,255,59,0.7);
+        animation: tz-punto-late 2.4s ease-in-out infinite; }
+      .tz-punto-recarga-yo { display: block; width: 16px; height: 16px; border-radius: 50%; background: #2be8ff; border: 3px solid #fff;
+        box-shadow: 0 0 0 6px rgba(43,232,255,0.25), 0 0 14px #2be8ff; box-sizing: border-box; }
+      @keyframes tz-punto-late { 0%,100% { box-shadow: 0 0 10px rgba(215,255,59,0.5); } 50% { box-shadow: 0 0 22px rgba(215,255,59,0.95); } }
+      .tz-puntos-recarga-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+      .tz-puntos-recarga-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; cursor: pointer;
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(215,255,59,0.18);
+        animation: tz-copiar-abre .5s var(--d, 0ms) cubic-bezier(.34,1.56,.64,1) both; transition: border-color .3s, box-shadow .3s; }
+      .tz-puntos-recarga-lista li.is-foco { border-color: #d7ff3b; box-shadow: 0 0 14px rgba(215,255,59,0.35); }
+      .tz-puntos-recarga-foto { flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+        background: rgba(215,255,59,0.12); color: #d7ff3b; }
+      .tz-puntos-recarga-foto img { width: 100%; height: 100%; object-fit: cover; }
+      .tz-puntos-recarga-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .tz-puntos-recarga-datos b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tz-puntos-recarga-datos small { font-size: 11.5px; color: var(--text-dim); display: flex; align-items: center; gap: 3px; }
+      .tz-puntos-recarga-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #2be8ff;
+        background: rgba(43,232,255,0.1); border: 1px solid rgba(43,232,255,0.4); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-puntos-recarga-btn.is-wsp { color: #39ffb0; background: rgba(57,255,176,0.1); border-color: rgba(57,255,176,0.4); }
+      .tz-puntos-recarga-btn:active { transform: scale(.88); }
+      .tz-mi-punto { margin: 10px 0; padding: 12px 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;
+        border: 1px solid rgba(215,255,59,0.35); background: rgba(215,255,59,0.05); animation: tz-copiar-abre .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-mi-punto.is-falta { border-color: #d7ff3b; box-shadow: 0 0 18px rgba(215,255,59,0.35); }
+      .tz-mi-punto-titulo { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 800; color: #d7ff3b; }
+      .tz-mi-punto .tz-config-nota { margin: 0; }
+      .tz-mi-punto-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+      /* Recordatorio al guardar números de pago (nadie los ve, solo se copian). */
+      .tz-revisar-pago { margin: 8px 0; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: #ffd27a;
+        background: rgba(255, 170, 0, 0.1); border: 1px solid rgba(255, 170, 0, 0.45); box-shadow: 0 0 14px rgba(255, 170, 0, 0.2);
+        animation: tz-copiar-abre .45s cubic-bezier(.34,1.56,.64,1) both; }
+      /* Sin el número a la vista: etiqueta y titular arriba, «Copiar» abajo. */
+      .tz-renovar-copiar.tz-renovar-copiar-oculto { grid-template-columns: 1fr; grid-template-areas: "etiqueta" "titular" "accion"; justify-items: center;
+        text-align: center; min-width: 210px; gap: 4px; animation: tz-copiar-abre .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-renovar-copiar-oculto .tz-renovar-copiar-accion { margin-top: 4px; padding: 8px 16px; border-radius: 999px; font-size: 14px;
+        background: rgba(43, 232, 255, 0.12); box-shadow: 0 0 14px rgba(43, 232, 255, 0.35); }
+      .tz-renovar-copiar-oculto.tz-renovar-copiar-ok .tz-renovar-copiar-accion { background: rgba(57, 255, 176, 0.15); box-shadow: 0 0 14px rgba(57, 255, 176, 0.45); }
+      .tz-renovar-copiar-mini { display: inline-flex; align-items: center; gap: 5px; align-self: center; margin: 0 auto; padding: 5px 12px;
+        border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 800; color: var(--cyan);
+        background: rgba(43, 232, 255, 0.08); border: 1px solid rgba(43, 232, 255, 0.45); box-shadow: 0 0 10px rgba(43, 232, 255, 0.3);
+        animation: tz-copiar-recoge .55s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-copiar-abre { from { opacity: 0; transform: scale(.75); } to { opacity: 1; transform: none; } }
+      @keyframes tz-copiar-recoge { from { opacity: 0; transform: scale(1.6); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
       .tz-renovar-copiar-ok .tz-renovar-copiar-accion { color: var(--green); }
       /* Datos de pago + comprobante (DatosPagoComprobante.jsx): se despliega
          al elegir el método, primero los datos y después las dos opciones. */
@@ -3334,6 +3588,23 @@ export default function Styles() {
         height: 100%;
         z-index: 0;
       }
+      /* Radar a pantalla completa (móvil y escritorio). En escritorio el
+         buscador y los chips van arriba a la izquierda. */
+      .tz-modal-backdrop.tz-radar-full { padding: 0; background: #05080f; backdrop-filter: none; }
+      .tz-radar-full .tz-radar-modal {
+        max-width: none; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; border: 0; box-shadow: none;
+        animation: tz-radar-full-in 0.45s cubic-bezier(.34,1.3,.64,1) both;
+      }
+      @keyframes tz-radar-full-in { from { opacity: 0; transform: scale(0.92); border-radius: 24px; } to { opacity: 1; transform: none; border-radius: 0; } }
+      .tz-radar-full .tz-anuncio-close { top: calc(16px + env(safe-area-inset-top, 0px)); }
+      .tz-radar-full .tz-radar-buscador-wrap,
+      .tz-radar-full .tz-radar-cambiar-btn,
+      .tz-radar-full .tz-radar-loading { top: calc(16px + env(safe-area-inset-top, 0px)); }
+      .tz-radar-full .tz-radar-confirmar-btn { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+      .tz-radar-full .tz-radar-empty { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+      @media (min-width: 768px) {
+        .tz-radar-full .tz-radar-buscador-wrap { width: 440px; }
+      }
       .tz-radar-cambiar-btn {
         position: absolute;
         top: 16px;
@@ -3462,6 +3733,101 @@ export default function Styles() {
         75% { transform: translateX(calc(-50% - 3px)); }
         90% { transform: translateX(calc(-50% + 2px)); }
       }
+      /* Radar en Google Maps (fase 2, parte 3). */
+      .tz-radar-map-g { position: relative; }
+      .tz-radar-gm { position: absolute; inset: 0; }
+      .tz-radar-zoom-g {
+        position: absolute; right: 10px; bottom: 26px; z-index: 21; width: 42px;
+        display: flex; flex-direction: column; align-items: center; border-radius: 999px; overflow: hidden;
+        background: rgba(10,7,22,0.92); border: 1px solid rgba(43,232,255,0.55);
+        box-shadow: 0 0 14px rgba(43,232,255,0.3), 0 6px 18px rgba(0,0,0,0.5);
+        animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) 0.08s both;
+      }
+      .tz-radar-zoom-g button {
+        width: 42px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; background: none;
+        color: var(--cyan); cursor: pointer; -webkit-tap-highlight-color: transparent;
+        transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), background 0.2s ease;
+      }
+      .tz-radar-zoom-g button:active { transform: scale(0.82); background: rgba(43,232,255,0.14); }
+      .tz-radar-zoom-g span { width: 22px; height: 1px; background: rgba(43,232,255,0.3); }
+      .tz-radar-map-g ~ .tz-radar-mi-ubicacion { bottom: 118px; }
+      .tz-buscador-item-sec { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; opacity: 0.65; }
+      /* Chips: Casa, Trabajo y destinos frecuentes, bajo el buscador. */
+      /* Una línea; la flechita despliega hasta 3 (más: se desplaza). El
+         relleno de 10px deja entera la luz de cada chip (antes se cortaba
+         arriba y abajo por el overflow). */
+      .tz-radar-chips-caja { position: relative; margin-top: 2px; }
+      .tz-radar-chips {
+        display: flex; flex-wrap: wrap; column-gap: 7px; row-gap: 8px; box-sizing: border-box;
+        margin: 0 -10px; padding: 10px; max-height: 52px; overflow: hidden;
+        transition: max-height 0.45s cubic-bezier(.34,1.3,.64,1);
+        scrollbar-width: none;
+      }
+      .tz-radar-chips::-webkit-scrollbar { display: none; }
+      .tz-radar-chips-caja.con-flecha .tz-radar-chips { padding-right: 52px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips { max-height: 132px; overflow-y: auto; }
+      .tz-radar-chip.is-fuera { visibility: hidden; opacity: 0; }
+      /* Desplegada: la dirección se lee entera (hasta 2 líneas por chip). */
+      .tz-radar-chips-caja.is-abierta .tz-radar-chip { height: auto; min-height: 32px; border-radius: 16px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chip-main { white-space: normal; text-align: left; line-height: 1.15; padding: 6px 11px; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chip-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips.is-desplaza {
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+      .tz-radar-chips-flecha {
+        position: absolute; top: 10px; right: 0; z-index: 2; width: 32px; height: 32px; padding: 0;
+        display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+        background: rgba(10,7,22,0.94); border: 1px solid rgba(43,232,255,0.6); color: var(--cyan);
+        box-shadow: 0 0 12px rgba(43,232,255,0.35), 0 4px 12px rgba(0,0,0,0.45);
+        animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .tz-radar-chips-flecha svg { transition: transform 0.45s cubic-bezier(.34,1.56,.64,1); }
+      .tz-radar-chips-caja.is-abierta .tz-radar-chips-flecha svg { transform: rotate(180deg); }
+      .tz-radar-chips-flecha:active { transform: scale(0.86); }
+      .tz-radar-chip {
+        flex-shrink: 0; display: inline-flex; align-items: center; height: 32px; box-sizing: border-box; max-width: 100%;
+        transition: opacity 0.3s ease;
+        border-radius: 999px; background: rgba(10,7,22,0.92); border: 1px solid rgba(43,232,255,0.45);
+        box-shadow: 0 0 12px rgba(43,232,255,0.22), 0 4px 12px rgba(0,0,0,0.45);
+        animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+        animation-delay: calc(var(--i, 0) * 50ms);
+      }
+      .tz-radar-chip.is-fijo { border-color: rgba(255,216,74,0.7); box-shadow: 0 0 12px rgba(255,216,74,0.3), 0 4px 12px rgba(0,0,0,0.45); }
+      .tz-radar-chip.is-nuevo { border-style: dashed; border-color: rgba(255,216,74,0.55); box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+      .tz-radar-chip.is-nuevo.is-activo { border-style: solid; border-color: #ffd84a; box-shadow: 0 0 16px rgba(255,216,74,0.6); }
+      .tz-radar-chip-main {
+        display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 7px 11px; border: 0; background: none;
+        color: #fff; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap;
+        transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-radar-chip-main:active { transform: scale(0.92); }
+      .tz-radar-chip-main svg { flex-shrink: 0; color: var(--cyan); }
+      .tz-radar-chip.is-fijo .tz-radar-chip-main svg, .tz-radar-chip.is-nuevo .tz-radar-chip-main svg { color: #ffd84a; }
+      .tz-radar-chip-txt { overflow: hidden; text-overflow: ellipsis; }
+      .tz-radar-chip-x {
+        flex-shrink: 0; display: grid; place-items: center; width: 22px; height: 22px; margin-right: 5px; padding: 0;
+        border-radius: 50%; border: 0; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.75); cursor: pointer;
+        transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), background 0.2s ease, color 0.2s ease;
+      }
+      .tz-radar-chip-x:hover { background: rgba(255,84,112,0.25); color: #fff; }
+      .tz-radar-chip-x:active { transform: scale(0.8); }
+      @keyframes tz-radar-chip-entra {
+        0% { opacity: 0; transform: translateY(-6px) scale(0.8); }
+        100% { opacity: 1; transform: none; }
+      }
+      .tz-radar-guardar-aviso {
+        position: absolute; bottom: 140px; left: 14px; right: 64px; z-index: 21;
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 9px 10px 9px 14px; border-radius: 14px; background: rgba(12,6,24,0.94); color: #fff;
+        border: 1px solid rgba(255,216,74,0.75); box-shadow: 0 0 22px rgba(255,216,74,0.4), 0 8px 24px rgba(0,0,0,0.55);
+        font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13.5px;
+        animation: tz-radar-chip-entra 0.5s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-radar-guardar-aviso button {
+        flex-shrink: 0; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.3); background: none;
+        color: #fff; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 12.5px; cursor: pointer;
+      }
       .tz-radar-mi-ubicacion {
         position: absolute; right: 10px; bottom: 96px; z-index: 21;
         width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
@@ -3471,6 +3837,56 @@ export default function Styles() {
         animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) both;
         transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease;
       }
+      /* Conductores disponibles (RadarGlobal + TarjetasConductoresRadar):
+         botón redondo bajo la X y tarjetas como las de los repartidores
+         en el mapa de la Caja. */
+      .tz-radar-ver-conductores { position: absolute; right: 16px; top: calc(68px + env(safe-area-inset-top, 0px)); z-index: 23;
+        width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+        border: 1px solid rgba(57,255,176,0.7); background: rgba(10,7,22,0.92); color: #39ffb0;
+        box-shadow: 0 0 16px rgba(57,255,176,0.4), 0 6px 18px rgba(0,0,0,0.5);
+        animation: tz-radar-mi-ubicacion-entra 0.55s cubic-bezier(.34,1.56,.64,1) both;
+        transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s ease, background .25s ease, color .25s ease; }
+      .tz-radar-ver-conductores:hover { transform: scale(1.08); }
+      .tz-radar-ver-conductores:active { transform: scale(0.9); }
+      .tz-radar-ver-conductores.is-on { color: #05080f; background: #39ffb0; box-shadow: 0 0 22px rgba(57,255,176,0.75); }
+      .tz-radar-ver-conductores-n { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+        border-radius: 999px; display: grid; place-items: center; font-size: 10.5px; font-weight: 900; color: #05080f; background: #39ffb0;
+        box-shadow: 0 0 10px rgba(57,255,176,0.8); animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-radar-full .tz-rutas-cards.tz-radar-cards { z-index: 19; top: calc(40px + env(safe-area-inset-top, 0px));
+        max-height: calc(100% - 190px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+      .tz-radar-full .tz-rutas-cards.tz-radar-cards.con-buscador { top: calc(96px + env(safe-area-inset-top, 0px));
+        max-height: calc(100% - 246px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+      @media (max-width: 640px) { .tz-radar-full .tz-rutas-cards.tz-radar-cards { width: min(326px, calc(100vw - 40px)); } }
+      .tz-radar-card-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+      .tz-radar-card-chip { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: var(--c);
+        background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+      .tz-radar-card-chip.is-libre { --c: #39ffb0; }
+      .tz-radar-card-chip.is-carrera { --c: #ffb13d; }
+      /* Tarjetas de conductores/repartidores en el mapa (mismo diseño que en la Caja). */
+      .tz-rep-card { cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+      .tz-rep-card-cab { display: flex; align-items: center; gap: 10px; }
+      .tz-rep-card .tz-dlv-rep-foto { border-color: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+      .tz-rep-card-info { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 1px; }
+      .tz-rep-card-nombre { font-size: 14px; font-weight: 800; color: #fff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tz-rep-card-info small { font-size: 11px; color: #9fb3c8; }
+      .tz-rep-card-desc { margin: 0; font-size: 11.5px; line-height: 1.35; color: #c9d6e6;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .tz-rep-card-acc { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+      .tz-rep-card-acc .tz-btn-mini { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px;
+        border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 800; color: #05080f;
+        background: var(--c); border: 0; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease; }
+      .tz-rep-card-acc .tz-btn-mini:active { transform: scale(.94); }
+      .tz-rep-slot { display: grid; grid-template-rows: 1fr; flex-shrink: 0;
+        transition: grid-template-rows .5s cubic-bezier(.34,1.3,.64,1), margin .5s cubic-bezier(.34,1.3,.64,1), opacity .35s ease; }
+      .tz-rep-slot > .tz-rep-card { min-height: 0; transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .35s ease, box-shadow .4s ease; }
+      .tz-rep-slot.is-escondida { grid-template-rows: 0fr; margin-top: -10px; pointer-events: none; }
+      .tz-rep-slot.is-escondida > .tz-rep-card { animation: tz-rep-esconde .4s ease both; overflow: hidden; padding-top: 0; padding-bottom: 0; border-width: 0;
+        transition: padding .45s cubic-bezier(.34,1.3,.64,1), border-width .45s ease; }
+      @keyframes tz-rep-esconde { to { opacity: 0; transform: scale(.88) translateY(-10px); } }
+      .tz-rep-card.is-visto { box-shadow: 0 0 0 2px var(--c), 0 0 16px 1px color-mix(in srgb, var(--c) 70%, transparent);
+        animation: tz-rep-visto 1.8s ease-in-out infinite; }
+      @keyframes tz-rep-visto { 50% { box-shadow: 0 0 0 2px var(--c), 0 0 22px 3px color-mix(in srgb, var(--c) 90%, transparent); } }
       .tz-radar-mi-ubicacion:hover { transform: scale(1.08); box-shadow: 0 0 24px rgba(43,232,255,0.7), 0 6px 18px rgba(0,0,0,0.5); }
       .tz-radar-mi-ubicacion:active { transform: scale(0.9); }
       .tz-radar-mi-ubicacion.is-buscando { box-shadow: 0 0 26px rgba(43,232,255,0.85); }
@@ -3481,7 +3897,7 @@ export default function Styles() {
       .tz-radar-aviso-gps { bottom: auto; top: 76px; }
       .tz-radar-aviso-confirmar {
         position: absolute; bottom: 140px; left: 50%; z-index: 21;
-        width: max-content; max-width: 86%; margin: 0;
+        width: max-content; max-width: calc(100% - 128px); margin: 0;
         padding: 10px 16px; border-radius: 14px;
         background: rgba(12,6,24,0.94); color: #fff;
         border: 1px solid rgba(255,216,74,0.75);
@@ -3567,11 +3983,16 @@ export default function Styles() {
          solo flota al lado, no es clickeable (pointer-events:none, el
          click sigue siendo sobre el punto). */
       /* Radar: el vehículo con su luz (RutaNeon.jsx), sin círculo. */
-      .tz-vehiculo-luz { width: 38px; height: 38px; flex-shrink: 0; }
+      .tz-vehiculo-luz { width: 30px; height: 30px; flex-shrink: 0; }
+      /* width 100%: en Google la marca centra su contenido; sin esto el
+         vehículo se corría ~32 px a la derecha de su ancla (se veía
+         «moverse» al hacer zoom). Pegado a la izquierda, como en Leaflet. */
       .tz-vehiculo-marker-group {
         display: flex;
         align-items: center;
+        justify-content: flex-start;
         gap: 6px;
+        width: 100%;
         height: 100%;
       }
       /* Círculo perfecto (w-12 h-12 ~ 48px) — ancho/alto fijos y
@@ -3695,9 +4116,10 @@ export default function Styles() {
          el contenido arranca claramente después del borde inferior de
          la 'X', ningún solape aunque el glow de la tarjeta agregue
          algo de blur visual alrededor. */
+      /* Igual que el chat de Caja (y que los chats de Mensajes): borde cian
+         del modal, los mensajes en una caja con borde y el pie de escribir
+         pegado abajo de esa caja. */
       .tz-chat-modal-shell {
-        border-color: rgba(255,47,158,0.4);
-        box-shadow: 0 0 50px rgba(255,47,158,0.18);
         padding-top: 52px;
         /* Antes heredaba de .tz-modal: 'overflow-y:auto' + 'max-height:
            90vh' sobre TODO el modal — hacer scroll movía la tarjeta del
@@ -3794,6 +4216,10 @@ export default function Styles() {
          (Home/ConductorPage/ChatModal): sea cual sea la vista, una
          descripción larga nunca deforma la tarjeta ni se sale del
          marco, se corta con "…" a la 4ª línea. */
+      /* Tarjeta del conductor sin descripción (va en su perfil): estado
+         y placa en una sola fila, la tarjeta queda más baja. */
+      .tz-card-bottom.tz-card-bottom-fila { flex-direction: row; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+      .tz-card-bottom-fila .tz-card-priceqty { margin-left: auto; }
       .tz-card-desc-clamp {
         margin: 4px 0 0;
         color: var(--text-dim);
@@ -5658,6 +6084,7 @@ export default function Styles() {
       .tz-nombre-detalle-row input:last-child { flex: 3 1 0; min-width: 0; }
       .tz-amount-input {
         width: 100%;
+        box-sizing: border-box; /* el relleno no lo saca del recuadro (PIN del cliente) */
         background: rgba(255,255,255,0.05);
         border: 1px solid var(--border-soft);
         border-radius: 10px;
@@ -7733,6 +8160,8 @@ export default function Styles() {
          vertical 9:16, como un teléfono, en PC y celular. */
       .tz-modal.tz-mensajes-modal,
       .tz-modal.tz-chat-modal-shell {
+        /* El relleno va DENTRO del alto (como en Caja): antes medía 48 px más. */
+        box-sizing: border-box;
         height: min(88vh, 820px);
         max-height: min(88vh, 820px);
         width: min(calc(min(88vh, 820px) * 9 / 16), 94vw);
@@ -7742,14 +8171,30 @@ export default function Styles() {
       /* Un chat de viaje abierto dentro de Mensajes: la caja del chat (no
          scrollea entera; scrollean los mensajes). */
       .tz-modal.tz-mensajes-modal.tz-chat-modal-shell { overflow: visible; }
+      .tz-chat-modal-shell .tz-chat-window { gap: 0; }
+      .tz-chat-modal-shell .tz-chat-window > * + * { margin-top: 10px; }
+      .tz-chat-modal-shell .tz-chat-messages {
+        padding: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px 12px 0 0;
+        background: rgba(0,0,0,0.18); -webkit-mask-image: none; mask-image: none;
+      }
+      .tz-chat-modal-shell .tz-chat-window > .tz-chat-footer {
+        margin-top: 0; padding: 8px; border: 1px solid rgba(255,255,255,0.1); border-top: 0; border-radius: 0 0 12px 12px;
+      }
       /* Bandeja del conductor: el título "Mensajes" igual que en Mensajes
          del pasajero y de Caja (no el de los modales de pagos). */
       .tz-mensajes-modal:not(.tz-chat-modal-shell) > .tz-payment-modal { flex: 1 1 auto; min-height: 0; }
       .tz-mensajes-modal .tz-payment-modal > .tz-chatfijo-abierto { flex: 1 1 auto; min-height: 0; }
       .tz-mensajes-modal .tz-payment-modal > h2 {
         font-family: inherit; font-size: 20px; text-transform: none; letter-spacing: -0.012em;
-        justify-content: flex-start; text-align: left; margin: 0 0 8px;
+        justify-content: center; text-align: center; margin: 0 0 8px; animation: none;
       }
+      /* Medidas iguales a Mensajes de Caja (medido lado a lado): sin el
+         espacio extra entre bloques de .tz-payment-modal y, con un chat
+         abierto, el mismo margen de arriba (26px) y 18px entre la cabecera
+         y la caja de mensajes. */
+      .tz-mensajes-modal > .tz-payment-modal { gap: 0; }
+      .tz-modal.tz-mensajes-modal.tz-chat-modal-shell { padding-top: 26px; }
+      .tz-mensajes-modal.tz-chat-modal-shell .tz-payment-modal > .tz-chat-window { margin-top: 8px; }
       .tz-mensajes-modal > .tz-chatfijo-abierto { flex: 1 1 auto; min-height: 0; }
       .tz-mensajes-modal .tz-chatfijo-abierto .tz-chatfijo-mensajes { flex: 1 1 auto; min-height: 0; max-height: none; }
       /* Bandeja del conductor con el estilo de Mensajes. */
@@ -8001,6 +8446,23 @@ export default function Styles() {
       .tz-adjunto-visor-acciones { animation: tz-entrada-menu-in 0.5s cubic-bezier(.34,1.56,.64,1) 0.12s both; }
       .tz-adjunto-visor-acciones .tz-entrada-menu-btn:disabled { cursor: default; opacity: 0.8; }
       .tz-adjunto-visor-nota { margin: 0; font-size: 12px; color: rgba(255,255,255,0.65); text-align: center; }
+      /* Chat de Don Peje (ChatDonPeje.jsx, igual que en Caja): usa las burbujas
+         del chat de delivery de Caja, que en Taxi no existían — el chat salía
+         sin burbujas ni marco. Aquí, solo dentro de ese chat. */
+      .tz-dp-chat { --cyan-rgb: 43, 232, 255; --pink-rgb: 255, 47, 158; --fg-rgb: 255, 255, 255; --shadow-rgb: 0, 0, 0; }
+      .tz-dp-chat .tz-dlv-chat-scroll { margin-top: 8px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column;
+        gap: 8px; padding: 12px; border: 1px solid rgba(var(--fg-rgb),0.1); border-radius: 12px 12px 0 0; background: rgba(var(--shadow-rgb),0.18); }
+      .tz-dp-chat .tz-dlv-chat-empty { text-align: center; color: var(--text-dim); font-size: 13px; margin: auto; }
+      .tz-dp-chat .tz-dlv-bubble { align-self: flex-start; max-width: 80%; min-width: 0; background: rgba(var(--fg-rgb),0.05);
+        border: 1px solid rgba(var(--fg-rgb),0.12); border-radius: 12px 12px 12px 4px; padding: 8px 12px; }
+      .tz-dp-chat .tz-dlv-bubble p { margin: 0; color: var(--text); font-size: 14px; line-height: 1.4; white-space: pre-wrap;
+        overflow-wrap: anywhere; word-break: break-word; }
+      .tz-dp-chat .tz-dlv-bubble-mine { align-self: flex-end; text-align: right; background: rgba(var(--pink-rgb),0.12);
+        border-color: rgba(var(--pink-rgb),0.45); border-radius: 12px 12px 4px 12px; box-shadow: 0 0 14px rgba(var(--pink-rgb),0.18); }
+      .tz-dp-chat .tz-dlv-bubble-time { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 3px; font-size: 10.5px; color: var(--text-dim); }
+      .tz-mensajes-modal .tz-chatfijo-abierto .tz-dlv-chat-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+      .tz-dp-chat .tz-dlv-chat-input { display: flex; align-items: center; gap: 8px; padding: 8px;
+        border: 1px solid rgba(var(--fg-rgb),0.1); border-top: 0; border-radius: 0 0 12px 12px; }
       /* ---------- DON PEJE (mascota y guía de bienvenida) ---------- */
       /* Taxi no define estos colores en "r,g,b" (Caja sí): sin ellos el fondo
          del globo quedaba inválido y no se veía el cuadro. Solo para Don Peje. */
@@ -8137,7 +8599,8 @@ export default function Styles() {
       .tz-dlv-bubble.tz-dp-burbuja p { color: #e8fbff; }
       .tz-dp-entra { animation: tz-dp-entra .45s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left bottom; }
       .tz-dlv-bubble-mine.tz-dp-entra { transform-origin: right bottom; }
-      @keyframes tz-dp-entra { from { opacity: 0; transform: translateY(10px) scale(.85); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+      /* Sin desenfoque: en iPhone dejaba rayas pintadas sobre el texto del chat. */
+      @keyframes tz-dp-entra { from { opacity: 0; transform: translateY(10px) scale(.85); } to { opacity: 1; transform: none; } }
       .tz-dp-chat-foto { display: block; max-width: 100%; max-height: 220px; border-radius: 9px; margin-bottom: 4px; object-fit: cover; }
       .tz-dp-chat .tz-dlv-bubble-time { display: inline-flex; align-items: center; gap: 3px; }
       /* Detalles (tocar "DON PEJE"). */
@@ -8230,8 +8693,61 @@ export default function Styles() {
       .tz-guia-btn.is-principal { color: #03141b; background: linear-gradient(90deg, var(--cyan), #39ffb0); border-color: transparent; }
       .tz-guia-btn.is-principal:hover { color: #03141b; filter: brightness(1.12); }
       /* Dormido: "Zzz" que suben y se apagan. */
+      /* Don Peje fuera del chat: el aura en la esquina (AuraDonPeje.jsx). */
+      .tz-aura-dp { position: fixed; z-index: 3700; pointer-events: none;
+        transition: left .7s cubic-bezier(.34,1.3,.64,1), top .7s cubic-bezier(.34,1.3,.64,1), opacity .5s ease;
+        animation: tz-aura-dp-in .8s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-aura-dp-in { from { opacity: 0; transform: scale(.3); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-aura-dp-escala { position: absolute; left: 50%; top: 50%; transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+      .tz-aura-dp .tz-aura-centro { color: #fff; }
+      .tz-aura-dp.is-dormida .tz-aura-dp-escala { opacity: .55; filter: saturate(.7); transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .6s ease; }
+      .tz-aura-dp.is-tapada { opacity: .75; }
+      .tz-aura-dp-toque { position: absolute; inset: 12%; border-radius: 50%; border: 0; padding: 0; background: none; cursor: pointer;
+        pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent; }
+      .tz-aura-dp-toque:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+      .tz-aura-dp-zzz { position: absolute; z-index: 2; left: 62%; top: 4%; pointer-events: none; font-family: 'Orbitron', sans-serif;
+        font-weight: 900; color: #6fd8ff; text-shadow: 0 0 8px rgba(43,232,255,.9); }
+      .tz-aura-dp-zzz i { position: absolute; font-style: normal; opacity: 0; animation: tz-donpeje-zzz 3s ease-in-out infinite; }
+      .tz-aura-dp-zzz i:nth-child(1) { font-size: 17px; }
+      .tz-aura-dp-zzz i:nth-child(2) { font-size: 13px; animation-delay: 1s; }
+      .tz-aura-dp-zzz i:nth-child(3) { font-size: 10px; animation-delay: 2s; }
+      /* El cuadro de Don Peje ya no tiene cola: relleno parejo. */
+      .tz-guia-globo.is-cuadro .tz-guia-forma { padding: 14px 16px; }
+      .tz-guia-globo.is-cuadro.is-movil .tz-guia-forma { padding: 11px 12px; }
+      .tz-guia-globo.is-cuadro.is-compacto .tz-guia-forma { padding: 9px 10px; }
+      /* El cuadro como chat, con el aura adentro (fila de abajo): nace del
+         aura con un resorte; sin flotar, para que el aura quede quieta en él. */
+      .tz-aura-dp { z-index: 3720; }
+      .tz-guia-globo.is-chat { animation: tz-guia-chat-in .55s cubic-bezier(.34,1.56,.64,1) both;
+        transition: width .45s cubic-bezier(.34,1.3,.64,1); }
+      @keyframes tz-guia-chat-in { 0% { opacity: 0; transform: scale(.2); filter: blur(6px) brightness(1.8); }
+        55% { opacity: 1; filter: none; } 100% { opacity: 1; transform: none; filter: none; } }
+      .tz-guia-globo.is-chat .tz-guia-globo-cabeza { margin-bottom: 6px; }
+      .tz-guia-vel { width: auto; min-width: 28px; padding: 0 5px; font-family: 'Orbitron', 'Rajdhani', sans-serif; font-size: 10px; font-weight: 800;
+        letter-spacing: .02em; }
+      /* Con aire a los lados y abajo: el brillo de las burbujas no se corta. */
+      .tz-guia-hilo { display: flex; flex-direction: column; gap: 9px; max-height: min(34vh, 260px); overflow-y: auto; overscroll-behavior: contain;
+        margin: -6px -10px 0; padding: 8px 14px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .tz-guia-hilo::-webkit-scrollbar { display: none; }
+      .tz-guia-msj { box-sizing: border-box; max-width: 86%; padding: 7px 11px; font-size: 14.5px; font-weight: 600; line-height: 1.42;
+        white-space: pre-line; overflow-wrap: anywhere; animation: tz-guia-msj-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-guia-msj.is-peje { align-self: flex-start; color: #e8fbff; background: rgba(var(--cyan-rgb), .1);
+        border: 1px solid rgba(var(--cyan-rgb), .38); border-radius: 3px 12px 12px 12px; transform-origin: left top;
+        box-shadow: 0 0 12px rgba(var(--cyan-rgb), .12); }
+      .tz-guia-msj.is-yo { align-self: flex-end; color: #03141b; background: linear-gradient(90deg, var(--cyan), #39ffb0);
+        border-radius: 12px 3px 12px 12px; transform-origin: right top; box-shadow: 0 0 14px rgba(var(--green-rgb), .35); }
+      .tz-guia-msj.is-actual { cursor: pointer; }
+      .tz-guia-msj.is-vivo { font-style: italic; opacity: .88; animation: tz-guia-msj-in .45s cubic-bezier(.34,1.56,.64,1) both,
+        tz-guia-msj-vivo 1.4s ease-in-out .45s infinite; }
+      @keyframes tz-guia-msj-in { from { opacity: 0; transform: scale(.55) translateY(8px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-guia-msj-vivo { 50% { box-shadow: 0 0 14px rgba(var(--green-rgb), .6); } }
+      .tz-guia-globo.is-chat .tz-guia-acciones { box-sizing: border-box; justify-content: center; flex-wrap: wrap; gap: 6px; align-content: center; }
+      .tz-guia-globo.is-chat .tz-guia-compacto { box-sizing: border-box; }
+      .tz-guia-globo.is-chat.is-movil .tz-guia-msj { font-size: 13.5px; padding: 6px 10px; }
+      .tz-guia-globo.is-chat.is-movil .tz-guia-btn { padding: 8px 11px; font-size: 10.5px; }
       .tz-donpeje-zzz { position: absolute; z-index: 2; left: 60%; top: 30%; pointer-events: none; font-family: 'Orbitron', sans-serif; font-weight: 900;
-        color: var(--cyan); text-shadow: 0 0 10px rgba(var(--cyan-rgb), .9); }
+        color: #2be8ff !important; text-shadow: 0 0 10px rgba(43, 232, 255, .9) !important; } /* azul fijo: el tema de la tienda no lo cambia */
       .tz-donpeje-zzz i { position: absolute; font-style: normal; opacity: 0; animation: tz-donpeje-zzz 3s ease-in-out infinite; }
       .tz-donpeje-zzz i:nth-child(1) { font-size: 22px; }
       .tz-donpeje-zzz i:nth-child(2) { font-size: 17px; animation-delay: 1s; }
@@ -8258,6 +8774,189 @@ export default function Styles() {
       /* Fotos de perfil en Mensajes: marco de bordes redondos e invisible
          (sin borde ni fondo); la foto llena el marco y se recorta en sus esquinas. */
       .tz-chat-cara { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border: none; border-radius: 12px; background: none; overflow: hidden; }
+      /* Foto de una fila de chat (FilaChat, mismo en Taxi PE y Caja) y su
+         punto verde de «activo ahora». */
+      .tz-fila-chat-foto { position: relative; display: inline-flex; flex-shrink: 0; }
+      .tz-punto-activo { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%;
+        background: #39ffb0; border: 2px solid #0e0a1c; box-shadow: 0 0 8px rgba(57,255,176,.85);
+        animation: tz-punto-activo-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-punto-activo-late 2.2s .5s ease-in-out infinite; }
+      @keyframes tz-punto-activo-in { from { transform: scale(0); } to { transform: scale(1); } }
+      @keyframes tz-punto-activo-late { 0%, 100% { box-shadow: 0 0 6px rgba(57,255,176,.7); } 50% { box-shadow: 0 0 14px rgba(57,255,176,1); } }
+
+      /* ---- Amigos (pasajero ↔ conductor) ---- */
+      .tz-amistad { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 2px; }
+      .tz-amistad-fila { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+      .tz-amistad-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+        font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; border: 1px solid transparent;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, filter .2s ease;
+        animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-amistad-btn:active { transform: scale(.92); }
+      .tz-amistad-btn:disabled { opacity: .6; cursor: default; }
+      .tz-amistad-btn.is-enviar { color: #04131a; background: linear-gradient(110deg, #2be8ff, #39ffb0); box-shadow: 0 0 16px rgba(43,232,255,.45); }
+      .tz-amistad-btn.is-enviar:hover { box-shadow: 0 0 24px rgba(43,232,255,.7); }
+      .tz-amistad-btn.is-sutil { color: var(--text-dim); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); padding: 6px 11px; font-size: 12px; }
+      .tz-amistad-btn.is-peligro { color: #fff; background: linear-gradient(110deg, #ff4d6d, #ff2e93); box-shadow: 0 0 14px rgba(255,46,147,.4); padding: 6px 12px; font-size: 12px; }
+      .tz-amistad-btn.is-icono { padding: 6px; width: 30px; height: 30px; }
+      .tz-amistad-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+        color: var(--orange, #ff9d3d); background: rgba(255,157,61,.1); border: 1px solid rgba(255,157,61,.35); animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-amistad-chip.is-amigos { color: #39ffb0; background: rgba(57,255,176,.1); border-color: rgba(57,255,176,.4); box-shadow: 0 0 12px rgba(57,255,176,.25); }
+      .tz-amistad-aviso { margin: 0; font-size: 12px; color: var(--danger, #ff4d6d); text-align: center; animation: tz-amistad-in .4s ease both; }
+      .tz-amistad-aviso.is-ok { color: #39ffb0; }
+      @keyframes tz-amistad-in { from { opacity: 0; transform: translateY(5px) scale(.94); filter: drop-shadow(0 0 10px rgba(43,232,255,.6)); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-amistad-solicitud { display: flex; align-items: center; gap: 10px; padding: 8px 10px; animation: tz-amistad-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-amistad-solicitud .tz-chatfijo-texto { flex: 1; min-width: 0; }
+      .tz-amistad-quitar { flex-shrink: 0; align-self: center; margin-right: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 999px;
+        border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: var(--text-dim); cursor: pointer;
+        transition: color .2s ease, transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-amistad-quitar:hover { color: #ff4d6d; box-shadow: 0 0 10px rgba(255,77,109,.4); }
+      .tz-amistad-quitar:active { transform: scale(.88); }
+      .tz-fila-chat:has(> .tz-amistad-quitar), .tz-fila-chat:has(> .tz-amistad-borrar-confirmar) { display: flex; align-items: center; }
+      .tz-fila-chat > .tz-chatfijo-btn { flex: 1; min-width: 0; }
+      .tz-amistad-borrar-confirmar { margin-right: 8px; flex-shrink: 0; }
+
+      /* Tarjeta de la otra persona (al tocar su nombre en el chat). */
+      .tz-tarjeta-persona-fondo { z-index: 1200; }
+      .tz-tarjeta-persona { position: relative; width: min(320px, calc(100vw - 32px)); padding: 26px 20px 20px; box-sizing: border-box; border-radius: 22px;
+        display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+        background: rgba(14,10,28,0.98); border: 1px solid rgba(43,232,255,.3); box-shadow: 0 0 30px rgba(43,232,255,.18), 0 18px 40px rgba(0,0,0,.5);
+        animation: tz-tarjeta-persona-in .5s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-tarjeta-persona-in { from { opacity: 0; transform: translateY(18px) scale(.9); box-shadow: 0 0 50px rgba(43,232,255,.6); } to { opacity: 1; transform: none; } }
+      .tz-tarjeta-persona-foto { position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px;
+        background: rgba(255,255,255,.06); color: var(--text-dim); border: 2px solid rgba(43,232,255,.45); }
+      .tz-tarjeta-persona-foto img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+      .tz-tarjeta-persona-foto.is-en-linea { border-color: #39ffb0; box-shadow: 0 0 16px rgba(57,255,176,.45); }
+      .tz-tarjeta-persona-foto .tz-punto-activo { width: 16px; height: 16px; right: 2px; bottom: 2px; }
+      .tz-tarjeta-persona-nombre { font-size: 17px; }
+      .tz-tarjeta-persona-usuario, .tz-tarjeta-persona-detalle { color: var(--text-dim); font-size: 12px; }
+      .tz-tarjeta-persona-rep { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
+      .tz-tarjeta-persona-perfil { margin-top: 6px; }
+      .tz-chat-cab-persona { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; display: inline-flex; flex-shrink: 0;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-chat-cab-persona:active { transform: scale(.9); }
+      .tz-chat-cab-nombre-btn { cursor: pointer; }
+      .tz-chat-cab-nombre-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+      /* Botón «avisar a mis amigos» (izquierda del título de Mensajes). */
+      /* El título «Mensajes» queda centrado como siempre; la bocina de
+         avisar a los amigos va aparte, a la izquierda. */
+      .tz-mensajes-titulo { position: relative; z-index: 40; justify-content: center; }
+      /* Junto al título (no pegado a la esquina): a la izquierda del ícono de
+         «Mensajes», con aire entre los dos. */
+      .tz-mensajes-titulo > .tz-avisar-amigos { position: absolute; left: max(0px, calc(50% - 118px)); top: 50%; translate: 0 -50%; font-size: 1rem; font-weight: 400; }
+      .tz-avisar-amigos { position: relative; display: inline-flex; }
+      .tz-avisar-amigos-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+        color: #04131a; border: 0; background: linear-gradient(120deg, #39ffb0, #2be8ff); box-shadow: 0 0 14px rgba(57,255,176,.5);
+        animation: tz-amistad-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-avisar-late 2.6s 1s ease-in-out infinite;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-avisar-amigos-btn:active, .tz-avisar-amigos-btn.is-abierto { transform: scale(.9) rotate(-12deg); }
+      /* La bocina vibra cada tanto y suelta ondas de sonido. */
+      .tz-avisar-amigos-btn:not(.is-abierto) { animation: tz-amistad-in .5s cubic-bezier(.34,1.56,.64,1) both, tz-avisar-late 2.6s 1s ease-in-out infinite, tz-avisar-vibra 2.6s 1.2s ease-in-out infinite; }
+      @keyframes tz-avisar-vibra { 0%, 70%, 100% { rotate: 0deg; } 74% { rotate: -14deg; } 78% { rotate: 12deg; } 82% { rotate: -10deg; } 86% { rotate: 8deg; } 90% { rotate: -4deg; } }
+      .tz-bocina { position: relative; display: grid; place-items: center; }
+      .tz-bocina svg { animation: tz-bocina-sopla 2.6s 1.2s ease-in-out infinite; transform-origin: 30% 60%; }
+      @keyframes tz-bocina-sopla { 0%, 70%, 100% { transform: scale(1); } 76%, 88% { transform: scale(1.16); } }
+      .tz-bocina-onda { position: absolute; left: 13px; top: 50%; width: 8px; height: 14px; margin-top: -7px; border: 2px solid #04131a; border-left: 0; border-top-color: transparent; border-bottom-color: transparent;
+        border-radius: 0 50% 50% 0; opacity: 0; animation: tz-bocina-onda 2.6s 1.2s ease-out infinite; }
+      .tz-bocina-onda.is-2 { left: 16px; width: 11px; height: 20px; margin-top: -10px; animation-delay: 1.35s; }
+      @keyframes tz-bocina-onda { 0%, 70% { opacity: 0; transform: translateX(-3px) scale(.6); } 78% { opacity: .9; } 96%, 100% { opacity: 0; transform: translateX(5px) scale(1.1); } }
+      @keyframes tz-avisar-late { 0%, 100% { box-shadow: 0 0 10px rgba(57,255,176,.45); } 50% { box-shadow: 0 0 22px rgba(57,255,176,.9); } }
+      .tz-avisar-amigos-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: max-content; max-width: min(270px, 80vw);
+        display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; text-align: left;
+        font-size: 13px; font-weight: 700; line-height: 1.3; background: rgba(14,10,28,0.97); backdrop-filter: blur(8px); border: 1px solid rgba(57,255,176,.4);
+        box-shadow: 0 0 20px rgba(57,255,176,.2), 0 10px 26px rgba(0,0,0,.45); transform-origin: top left;
+        animation: tz-avisar-pop .42s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-avisar-amigos-pop small { font-weight: 500; color: var(--text-dim); font-size: 11.5px; }
+      .tz-avisar-amigos-pop .tz-amistad-fila { justify-content: flex-end; }
+      .tz-avisar-amigos-pop.is-aviso { color: var(--orange, #ff9d3d); font-size: 12.5px; }
+      .tz-avisar-amigos-pop.is-aviso.is-ok { color: #39ffb0; }
+      @keyframes tz-avisar-pop { from { opacity: 0; transform: scale(.8) translateY(-6px); } to { opacity: 1; transform: none; } }
+
+      /* Mensajes del conductor: pestañas Carreras | Pedidos. */
+      .tz-mensajes-pestanas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 4px; padding: 4px; border-radius: 14px;
+        background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+      .tz-mensajes-pestana { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 10px;
+        font: inherit; font-size: 13.5px; font-weight: 800; color: var(--text-dim); background: transparent; border: 0; cursor: pointer;
+        transition: color .25s ease, background .35s cubic-bezier(.34,1.56,.64,1), box-shadow .35s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-mensajes-pestana:active { transform: scale(.95); }
+      .tz-mensajes-pestana.is-activa { color: #04131a; background: linear-gradient(110deg, #2be8ff, #39ffb0); box-shadow: 0 0 14px rgba(43,232,255,.45); }
+      .tz-mensajes-pestana .tz-chatfijo-badge { position: static; }
+
+      /* Pantalla del conductor: clientes frecuentes. */
+      .tz-frecuentes { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; margin-top: 8px; }
+      /* ---- Cara Viajes: frecuentes en chips + carreras (CarrerasConductor.jsx) ---- */
+      /* Mismo tamaño que la tarjeta de nivel de la cara Delivery (NivelRepartidor). */
+      .tz-gemas-bajo-estado .tz-gemrec { margin: 10px 0 4px; box-sizing: border-box; min-height: 119px;
+        display: flex; flex-direction: column; justify-content: center; }
+      .tz-frec-mini { margin: 14px 0 4px; }
+      .tz-frec-mini .tz-contratos-titulo { display: flex; align-items: center; gap: 5px; }
+      .tz-frec-chip { position: relative; cursor: pointer; font-family: inherit; padding: 4px 10px 4px 4px;
+        border-color: rgba(43,232,255,0.45); background: rgba(43,232,255,0.08);
+        animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) var(--d, 0ms) both;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-frec-chip:active { transform: scale(.93); }
+      /* Mismo tamaño en Viajes (clientes frecuentes) y Delivery (repartes
+         para): foto de 22 px, mismo relleno y la X para quitarlo. */
+      .tz-frec-chip { padding: 4px 4px 4px 4px; gap: 6px; font-size: 12.5px; min-height: 32px; box-sizing: border-box; }
+      .tz-contrato-chip.tz-frec-chip { border-color: rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); }
+      .tz-contrato-chip.tz-frec-chip.is-pendiente { border-color: rgba(255,45,149,0.7); }
+      .tz-frec-chip.sin-chat { cursor: default; }
+      /* Encendida: algo pendiente con él (relleno de su color). */
+      .tz-contrato-chip.tz-frec-chip.is-encendida { background: #2be8ff; border-color: #2be8ff; color: #02141c;
+        box-shadow: 0 0 14px rgba(43,232,255,0.65), inset 0 0 8px rgba(255,255,255,0.35); }
+      .tz-contrato-chip.tz-frec-chip.is-encendida .tz-frec-chip-x { background: rgba(2,20,28,0.18); color: #02141c; }
+      .tz-contrato-chip.tz-frec-chip.is-encendida .tz-frec-chip-foto { background: rgba(2,20,28,0.15); color: #02141c; }
+      .tz-contrato-chip.tz-frec-chip.is-encendida .tz-frec-chip-n { background: #ff2d95; color: #fff; }
+      .tz-contrato-chip.tz-frec-chip.is-encendida.is-pendiente { border-color: #2be8ff; }
+      /* Fila de una sola línea (FilaEtiquetas.jsx). */
+      @property --fi { syntax: "<length>"; inherits: false; initial-value: 0px; }
+      @property --fd { syntax: "<length>"; inherits: false; initial-value: 0px; }
+      .tz-fila-etq { display: flex; align-items: center; gap: 6px; }
+      .tz-fila-etq-linea { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 2px;
+        scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+        --fi: 0px; --fd: 0px; transition: --fi .25s, --fd .25s;
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fi), #000 calc(100% - var(--fd)), transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0, #000 var(--fi), #000 calc(100% - var(--fd)), transparent 100%); }
+      .tz-fila-etq-linea::-webkit-scrollbar { display: none; }
+      .tz-fila-etq-linea.con-izq { --fi: 22px; }
+      .tz-fila-etq-linea.con-der { --fd: 22px; }
+      .tz-fila-etq-celda { flex: none; display: inline-flex; scroll-snap-align: start; }
+      .tz-fila-etq-celda > .tz-contrato-chip { white-space: nowrap; }
+      .tz-fila-etq-mas { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px 0 6px; border-radius: 999px;
+        border: 1px solid rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); color: var(--cyan); cursor: pointer;
+        animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) both; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-fila-etq-mas:active { transform: scale(.9) translateX(3px); }
+      .tz-fila-etq-mas b { font-size: 11px; }
+      .tz-fila-etq-aviso { margin: 4px 0 0; font-size: 11.5px; color: var(--text-dim); animation: tz-contrato-llega .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-frec-chip .tz-frec-chip-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; margin-left: 2px;
+        border: none; border-radius: 999px; background: rgba(255,255,255,0.1); color: var(--text); cursor: pointer; flex: none; }
+      .tz-frec-chip-foto { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+        background: rgba(255,255,255,0.08); color: var(--text-dim); flex: none; }
+      .tz-frec-chip-foto img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+      .tz-frec-chip-foto .tz-punto-activo { width: 9px; height: 9px; right: -3px; bottom: -3px; border-width: 1.5px; }
+      .tz-frec-chip-n { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
+        font-size: 10.5px; color: #fff; background: #ff2d95; box-shadow: 0 0 8px rgba(255,45,149,.7); }
+      .tz-frec-chip.is-pendiente { border-color: rgba(255,45,149,0.7); box-shadow: 0 0 12px rgba(255,45,149,0.35);
+        animation: tz-contrato-llega .45s cubic-bezier(.34,1.56,.64,1) var(--d, 0ms) both, tz-frec-vibra 2.4s ease-in-out .6s infinite; }
+      @keyframes tz-frec-vibra { 0%, 78%, 100% { transform: none; } 80% { transform: translateX(-3px) rotate(-3deg); } 84% { transform: translateX(3px) rotate(3deg); }
+        88% { transform: translateX(-2px) rotate(-2deg); } 92% { transform: translateX(2px) rotate(2deg); } 96% { transform: none; } }
+      .tz-carreras { margin-top: 14px; }
+      .tz-carreras .tz-reparto-vacio { margin-top: 8px; }
+      .tz-carrera-modal { max-width: 460px; }
+      .tz-carrera-modal-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 36px 12px; text-align: center; }
+      .tz-carrera-modal .tz-solicitud-card { animation: tz-entrega-entra .5s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-carrera-ir-chat { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 10px; }
+      .tz-frecuente { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px; border-radius: 14px; cursor: pointer;
+        font: inherit; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+        animation: tz-amistad-in .45s var(--d, 0ms) cubic-bezier(.34,1.56,.64,1) both; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease; }
+      .tz-frecuente:hover { box-shadow: 0 0 14px rgba(43,232,255,.3); }
+      .tz-frecuente:active { transform: scale(.93); }
+      .tz-frecuente-nombre { font-size: 11.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      /* Editar perfil del conductor: su descripción. */
+      .tz-perfil-descripcion { width: 100%; margin: 4px 0 12px; text-align: left; }
+      .tz-perfil-descripcion-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+      .tz-perfil-descripcion-pie small { color: var(--text-dim); font-size: 11.5px; }
+      .tz-perfil-descripcion-pie .tz-payment-save { width: auto; padding: 7px 14px; }
       .tz-chatfijo-logo, .tz-chatped-foto { border-radius: 12px !important; border: none; overflow: hidden; }
       .tz-chat-sticker {
         width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -8442,6 +9141,11 @@ export default function Styles() {
       .tz-ajustes-campo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-size: 12.5px; color: var(--text-dim); }
       .tz-ajustes-campo > :last-child { flex: 0 1 230px; min-width: 0; }
       .tz-ajustes-fila, .tz-mascota-opciones { flex-wrap: wrap; gap: 8px; }
+      /* Velocidad de la voz: un botón con el número centrado; cada toque la cambia. */
+      .tz-mascota-vel { min-width: 66px; justify-content: center; font-family: 'Orbitron', sans-serif; font-weight: 800; letter-spacing: .02em; }
+      .tz-mascota-vel span { display: inline-block; animation: tz-mascota-vel-in .4s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-mascota-vel-in { from { opacity: 0; transform: translateY(8px) scale(.6); } to { opacity: 1; transform: none; } }
+      .tz-mascota-vel:active { transform: scale(.92); }
       .tz-chatfijo-avisos.tz-mascota-accion:not(.is-activo) { border-color: rgba(43,232,255,0.5); color: var(--cyan); }
       .tz-montos-ocultos .tz-stat-value.tz-pink, .tz-montos-ocultos .tz-stat-value.tz-green, .tz-montos-ocultos .tz-stat-sub,
       .tz-montos-ocultos .tz-payment-menu-amount {
@@ -8654,13 +9358,14 @@ export default function Styles() {
         margin: 0;
       }
       .tz-chatfijo-abierto { display: flex; flex-direction: column; min-height: 0; }
+      /* Sin línea debajo del nombre (todos los chats, las dos apps): el
+         cuadro de mensajes sube a ocupar ese espacio. */
       .tz-chatfijo-cabecera {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding-bottom: 10px;
-        margin-bottom: 10px;
-        border-bottom: 1px solid var(--border-soft);
+        padding-bottom: 0;
+        margin-bottom: 6px;
         padding-right: 36px;
       }
       .tz-chatfijo-cabecera strong { display: block; font-size: 15px; }
@@ -8991,6 +9696,29 @@ export default function Styles() {
 
       /* ---- Mapa de entrega (MapaEntrega) — reusa .tz-mapa-viaje ---- */
       .tz-entrega-mapa-wrap { margin-top: 10px; }
+      /* Mapa del viaje (MapaViaje): misma barra que el delivery de Caja. */
+      .tz-viaje-mapa-wrap { margin-top: 0; width: 100%; }
+      .tz-viaje-mapa-wrap .tz-entrega-mapa-bar > :first-child { justify-self: end; }
+      .tz-viaje-mapa-wrap .tz-viaje-vivo { margin: 0; }
+      .tz-viaje-mapa { animation: tz-viaje-mapa-in .42s cubic-bezier(.34,1.56,.64,1) both; transform-origin: top center; }
+      @keyframes tz-viaje-mapa-in { from { opacity: 0; transform: scaleY(.85); filter: drop-shadow(0 0 14px rgba(43,232,255,.55)); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-viaje-mapa-espera { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-dim); font-size: 12.5px;
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+      .tz-mapa-no-disponible { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; box-sizing: border-box; min-height: 90px;
+        border-radius: 10px; text-align: center; font-size: 12.5px; color: var(--orange, #ff9d3d);
+        background: rgba(255,157,61,0.07); border: 1px dashed rgba(255,157,61,0.4); animation: tz-viaje-tarjeta-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-mapa-no-disponible svg { flex-shrink: 0; }
+      /* Tarjeta del conductor bajo el mapa (como la del repartidor). */
+      .tz-viaje-tarjeta { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 12px;
+        border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(43,232,255,0.22);
+        animation: tz-viaje-tarjeta-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-viaje-tarjeta-in { from { opacity: 0; transform: translateY(6px) scale(.97); box-shadow: 0 0 16px rgba(43,232,255,.5); } to { opacity: 1; transform: none; box-shadow: none; } }
+      .tz-viaje-tarjeta-icono { font-size: 20px; line-height: 1; flex-shrink: 0; }
+      .tz-viaje-tarjeta-info { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+      .tz-viaje-tarjeta-info small { font-size: 11px; color: var(--text-dim); }
+      .tz-viaje-tarjeta-info strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tz-viaje-tarjeta-dist { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--cyan);
+        border: 1px solid rgba(43,232,255,0.45); background: rgba(43,232,255,0.08); font-variant-numeric: tabular-nums; }
       /* «Ocultar mapa» justo al centro; el estado a su derecha. */
       .tz-entrega-mapa-bar {
         display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 6px; width: 100%;
@@ -9007,6 +9735,11 @@ export default function Styles() {
       .tz-dlv-estado-fila { display: flex; justify-content: center; margin-top: 2px; }
       .tz-modal h2.tz-dlv-titulo { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 0 36px; }
       .tz-dlv-rep-foto.is-redonda { border-radius: 50%; }
+      /* Logo del negocio: solo el logo, sin el cuadro de fondo. */
+      /* Con foto: solo la foto (sin marco, fondo ni brillo), con sus esquinas redondas. */
+      .tz-dlv-rep-foto:has(> img) { background: none !important; border: 0 !important; box-shadow: none !important; }
+      .tz-dlv-rep-foto.is-logo { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; overflow: visible; }
+      .tz-dlv-rep-foto.is-logo img { object-fit: contain; filter: drop-shadow(0 0 6px rgba(43,232,255,.35)); }
       /* Contador propio de asientos (ContadorAsientos.jsx): mismo alto que los campos. */
       .tz-contador-asientos { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box;
         min-height: 46px; padding: 6px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); }
@@ -9167,6 +9900,417 @@ export default function Styles() {
         box-shadow: 0 0 20px rgba(43,232,255,0.4);
       }
       .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger:active { transform: scale(0.98); }
+
+      /* Barra de la Home como la de Caja Tonazo (tz-filtrobar-grid):
+         celular → el filtro arriba, RADAR y gemas abajo cada uno en su
+         mitad (sin sesión, RADAR solo y centrado); desde 768 px → RADAR a
+         la izquierda, «Localidad» perfectamente centrado y las gemas a la
+         derecha, cada costado centrado en su columna. */
+      /* Franja a todo el ancho, fuera de .tz-main, con el mismo relleno que
+         .tz-admin-filterbar de Caja (14 px arriba, 16 px a los costados):
+         así la grilla mide lo mismo que allá y cada botón cae en el mismo
+         pixel. */
+      .tz-barra-radar-franja { position: relative; width: 100%; box-sizing: border-box; padding: 14px 16px 12px; }
+      .tz-radar-bar:empty { display: none; }
+      /* Con destino elegido: la píldora pegada a la barra (sin el aire de
+         sobra entre las gemas y el destino). */
+      .tz-barra-radar-franja + .tz-main:has(> .tz-radar-bar:not(:empty)) { padding-top: 0; }
+      .tz-barra-radar-grid {
+        display: grid; width: 100%; align-items: center;
+        grid-template-columns: 1fr; grid-template-areas: "centro" "der";
+        row-gap: 12px;
+      }
+      .tz-barra-radar-grid:not(.con-gemas) { grid-template-areas: "centro"; }
+      .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: none; }
+      .tz-barra-radar-lado { display: flex; align-items: center; justify-content: center; min-width: 0; }
+      /* Celular: las gemas solas y centradas debajo. */
+      .tz-barra-radar-der { grid-area: der; justify-content: center; }
+      /* Desplegable + radar en la misma fila; «Localidad» centrado sobre
+         el desplegable (no sobre la fila). */
+      .tz-barra-radar-centro { grid-area: centro; justify-self: center; width: 100%; max-width: 360px;
+        display: flex; flex-direction: row; align-items: flex-end; gap: 8px; }
+      .tz-barra-radar-localidad { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+
+      /* Radar redondo: la pantalla gira sin parar y, cada tanto, se
+         prenden puntos rojos en distintos lugares (duraciones distintas
+         para que no se note la repetición). */
+      .tz-radar-circulo {
+        --tz-radar-lado: 44px;
+        flex: 0 0 auto; width: var(--tz-radar-lado); height: var(--tz-radar-lado); padding: 0; border: none; background: none;
+        border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .3s ease;
+        animation: tz-radar-circulo-in .6s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-radar-circulo:hover { transform: scale(1.12); filter: brightness(1.15); }
+      .tz-radar-circulo:active { transform: scale(.92); }
+      @keyframes tz-radar-circulo-in { from { opacity: 0; transform: scale(.3) rotate(-90deg); } to { opacity: 1; transform: none; } }
+      .tz-radar-circulo-pantalla {
+        position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; box-sizing: border-box;
+        border: 1.5px solid rgba(43,232,255,0.9);
+        background:
+          radial-gradient(circle, transparent 0 31%, rgba(43,232,255,0.35) 32% 34%, transparent 35% 64%, rgba(43,232,255,0.35) 65% 67%, transparent 68%),
+          linear-gradient(rgba(43,232,255,0.28), rgba(43,232,255,0.28)) center / 1px 100% no-repeat,
+          linear-gradient(rgba(43,232,255,0.28), rgba(43,232,255,0.28)) center / 100% 1px no-repeat,
+          radial-gradient(circle, #0c1a2c, #05030c);
+        box-shadow: 0 0 14px rgba(43,232,255,0.55), inset 0 0 10px rgba(43,232,255,0.25);
+      }
+      .tz-radar-circulo-barrido {
+        position: absolute; inset: 0; border-radius: 50%;
+        background: conic-gradient(from 0deg, rgba(43,246,255,0.85), rgba(43,246,255,0.25) 16%, transparent 28%);
+        animation: tz-radar-mini-gira 2.2s linear infinite;
+      }
+      .tz-radar-circulo-blip {
+        position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%;
+        background: #ff3b4e; box-shadow: 0 0 6px #ff3b4e, 0 0 12px rgba(255,59,78,0.7);
+        opacity: 0; transform: scale(.2);
+        animation: tz-radar-circulo-blip 3.4s ease-out infinite;
+      }
+      .tz-radar-circulo-blip.is-1 { top: 28%; left: 66%; animation-duration: 3.4s; animation-delay: .3s; }
+      .tz-radar-circulo-blip.is-2 { top: 70%; left: 34%; animation-duration: 4.6s; animation-delay: 1.5s; }
+      .tz-radar-circulo-blip.is-3 { top: 40%; left: 24%; animation-duration: 5.3s; animation-delay: 2.7s; }
+      .tz-radar-circulo-blip.is-4 { top: 74%; left: 70%; animation-duration: 3.9s; animation-delay: 3.6s; }
+      .tz-radar-circulo-blip.is-5 { top: 20%; left: 42%; animation-duration: 6.1s; animation-delay: 4.4s; }
+      @keyframes tz-radar-circulo-blip {
+        0%, 62% { opacity: 0; transform: scale(.2); }
+        66% { opacity: 1; transform: scale(1.5); }
+        72% { opacity: 1; transform: scale(1); }
+        92%, 100% { opacity: 0; transform: scale(.6); }
+      }
+      .tz-barra-radar-etiqueta {
+        text-align: center; font-family: 'Orbitron', sans-serif; font-size: 9.5px; font-weight: 700;
+        letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan);
+        text-shadow: 0 0 10px rgba(43,232,255,0.5); margin-right: -0.12em;
+      }
+      .tz-barra-radar-grid .tz-localidad-filtro-wrap { max-width: none; width: 100%; }
+      .tz-barra-radar-grid .tz-fila-saldo { height: auto; top: 0; }
+      @media (min-width: 768px) {
+        .tz-barra-radar-grid, .tz-barra-radar-grid:not(.con-gemas) {
+          /* La columna del medio mide lo que la pareja Localidad + Sucursal
+             de Caja (409 px): los costados quedan del mismo ancho que allá. */
+          grid-template-columns: 1fr 409px 1fr; grid-template-areas: ". centro der"; column-gap: 12px;
+        }
+        .tz-barra-radar-grid:not(.con-gemas) .tz-barra-radar-der { display: flex; }
+        .tz-barra-radar-der { justify-content: center; }
+        /* Las gemas, en el mismo lugar de antes (como el saldo de Caja). */
+        .tz-barra-radar-grid.con-gemas .tz-barra-radar-der .tz-fila-saldo { position: relative; left: 28px; }
+        .tz-barra-radar-centro { width: 260px; }
+        .tz-radar-circulo { --tz-radar-lado: 46px; }
+        /* Mismo alto que los desplegables de Caja en escritorio. */
+        .tz-barra-radar-grid .tz-localidad-filtro-wrap .tz-ubi-trigger.tz-dropdown-trigger { height: 46px; min-height: 46px; }
+      }
+      /* ---- Viaje con precio fijo (SolicitudViaje.jsx) ----
+         Tarjeta de la solicitud (los dos lados) y el borrador del pasajero:
+         entra con resorte y brillo del color del nivel del conductor. */
+      .tz-solicitud-card {
+        --tz-sol-color: #2be8ff;
+        align-self: stretch; display: flex; flex-direction: column; gap: 10px;
+        width: 100%; max-width: 420px; margin: 4px auto; padding: 12px; box-sizing: border-box;
+        border-radius: 16px; background: linear-gradient(160deg, rgba(20,13,40,0.96), rgba(12,8,28,0.96));
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 55%, transparent);
+        box-shadow: 0 0 22px color-mix(in srgb, var(--tz-sol-color) 22%, transparent), inset 0 0 18px color-mix(in srgb, var(--tz-sol-color) 6%, transparent);
+        animation: tz-solicitud-in .55s cubic-bezier(.34,1.56,.64,1) both;
+        text-align: left;
+      }
+      @keyframes tz-solicitud-in { from { opacity: 0; transform: translateY(14px) scale(.94); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+      .tz-solicitud-card.is-pendiente { animation: tz-solicitud-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-solicitud-pulso 2.2s ease-in-out .6s infinite; }
+      @keyframes tz-solicitud-pulso {
+        0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--tz-sol-color) 18%, transparent); }
+        50% { box-shadow: 0 0 30px color-mix(in srgb, var(--tz-sol-color) 42%, transparent); }
+      }
+      .tz-solicitud-card.is-resuelta { opacity: .92; }
+      .tz-solicitud-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .tz-solicitud-titulo { font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--tz-sol-color); text-shadow: 0 0 10px color-mix(in srgb, var(--tz-sol-color) 55%, transparent); }
+      .tz-solicitud-reloj { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-size: 12px; }
+      .tz-solicitud-reloj svg { transform: rotate(-90deg); }
+      .tz-solicitud-reloj-fondo { fill: none; stroke: rgba(255,255,255,0.12); stroke-width: 3; }
+      .tz-solicitud-reloj-arco { fill: none; stroke: var(--tz-sol-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s ease; filter: drop-shadow(0 0 3px var(--tz-sol-color)); }
+      .tz-solicitud-reloj.is-urgente .tz-solicitud-reloj-arco { stroke: var(--danger); filter: drop-shadow(0 0 4px var(--danger)); }
+      .tz-solicitud-reloj.is-urgente b { color: var(--danger); animation: tz-solicitud-latido .5s ease-in-out infinite alternate; }
+      @keyframes tz-solicitud-latido { from { transform: scale(1); } to { transform: scale(1.15); } }
+      .tz-solicitud-mapa {
+        position: relative; height: 170px; border-radius: 12px; overflow: hidden;
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 35%, transparent);
+        animation: tz-minimapa-in .5s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-solicitud-mapa .tz-gm, .tz-solicitud-mapa-google { width: 100%; height: 100%; }
+      .tz-solicitud-mapa-cargando { display: flex; align-items: center; justify-content: center; background: #10141c; color: var(--text-dim); }
+      .tz-solicitud-card .tz-chat-minimapa { width: 100%; margin: 0; }
+      .tz-solicitud-datos { display: flex; align-items: center; justify-content: center; gap: 14px; }
+      .tz-solicitud-precio {
+        flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-width: 96px; padding: 8px 10px; border-radius: 12px;
+        background: color-mix(in srgb, var(--tz-sol-color) 10%, transparent);
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 40%, transparent);
+      }
+      .tz-solicitud-precio small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-solicitud-precio strong { font-family: 'Orbitron', sans-serif; font-size: 20px; color: var(--yellow); text-shadow: 0 0 12px rgba(215,255,59,0.55); white-space: nowrap; }
+      .tz-solicitud-filas { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+      .tz-solicitud-filas p { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--text); line-height: 1.3; overflow: visible; }
+      .tz-solicitud-filas p svg { flex: 0 0 auto; margin-top: 2px; color: var(--tz-sol-color); }
+      .tz-solicitud-filas p span { min-width: 0; overflow-wrap: anywhere; }
+      .tz-solicitud-gemas span { color: var(--green); }
+      .tz-solicitud-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .tz-solicitud-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 12px; border: none; cursor: pointer;
+        font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .03em;
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, filter .2s ease;
+      }
+      .tz-solicitud-btn:hover { transform: translateY(-1px) scale(1.03); filter: brightness(1.1); }
+      .tz-solicitud-btn:active { transform: scale(.96); }
+      .tz-solicitud-btn:disabled { opacity: .6; cursor: default; transform: none; }
+      .tz-solicitud-aceptar { background: var(--green); color: #06251a; box-shadow: 0 0 18px rgba(57,255,176,0.45); }
+      .tz-solicitud-rechazar { background: rgba(255,84,112,0.14); color: var(--danger); border: 1px solid rgba(255,84,112,0.55); box-shadow: 0 0 14px rgba(255,84,112,0.2); }
+      .tz-solicitud-espera { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-dim); }
+      .tz-solicitud-espera span { display: inline-flex; align-items: center; gap: 6px; }
+      .tz-solicitud-retirar { border: 1px solid rgba(255,84,112,0.5); background: transparent; color: var(--danger); border-radius: 999px; padding: 5px 12px; font-weight: 700; cursor: pointer; transition: transform .3s cubic-bezier(.34,1.56,.64,1), background .2s ease; }
+      .tz-solicitud-retirar:hover { background: rgba(255,84,112,0.12); transform: scale(1.05); }
+      .tz-solicitud-resultado { margin: 0; text-align: center; font-weight: 700; font-size: 14px; color: var(--text-dim); animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-solicitud-resultado.is-ok { color: var(--green); text-shadow: 0 0 10px rgba(57,255,176,0.45); }
+      .tz-solicitud-error { margin: 0; font-size: 12.5px; }
+      /* Resultado centrado y la hora en la misma franja, a la derecha. */
+      .tz-solicitud-pie { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 16px; margin-top: -4px; }
+      .tz-solicitud-pie.con-resultado { justify-content: center; padding: 0 44px; }
+      .tz-solicitud-pie .tz-chat-bubble-time { margin: 0; }
+      .tz-solicitud-pie.con-resultado .tz-chat-bubble-time { position: absolute; right: 0; bottom: 0; }
+      .tz-solicitud-puntos { display: flex; flex-direction: column; gap: 6px; }
+      .tz-solicitud-punto { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft); transition: border-color .3s ease, box-shadow .3s ease; }
+      .tz-solicitud-punto.is-falta { border-color: rgba(255,149,0,0.55); box-shadow: 0 0 12px rgba(255,149,0,0.2); }
+      .tz-solicitud-punto-ico { font-size: 17px; flex: 0 0 auto; }
+      .tz-solicitud-punto-texto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+      .tz-solicitud-punto-texto small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-solicitud-mini-btn {
+        flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        border: 1px solid color-mix(in srgb, var(--tz-sol-color) 45%, transparent); background: color-mix(in srgb, var(--tz-sol-color) 8%, transparent); color: var(--tz-sol-color);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+      }
+      .tz-solicitud-mini-btn:hover { transform: scale(1.1); box-shadow: 0 0 12px color-mix(in srgb, var(--tz-sol-color) 45%, transparent); }
+      .tz-solicitud-mini-btn:disabled { opacity: .7; cursor: default; transform: none; }
+      .tz-solicitud-enviar {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border: none; border-radius: 14px; cursor: pointer;
+        background: linear-gradient(110deg, var(--tz-sol-color), color-mix(in srgb, var(--tz-sol-color) 55%, #ffffff));
+        color: #0a0716; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: .04em;
+        box-shadow: 0 0 22px color-mix(in srgb, var(--tz-sol-color) 50%, transparent);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, opacity .2s ease;
+      }
+      .tz-solicitud-enviar:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 0 30px color-mix(in srgb, var(--tz-sol-color) 70%, transparent); }
+      .tz-solicitud-enviar:active { transform: scale(.97); }
+      .tz-solicitud-enviar:disabled { opacity: .45; cursor: default; transform: none; box-shadow: none; }
+      .tz-solicitud-nota { font-size: 11.5px; color: var(--text-dim); text-align: center; }
+      .tz-senas-alert-detalle { margin: 0 0 12px; font-size: 15px; color: var(--text); }
+      .tz-senas-alert-detalle strong { font-family: 'Orbitron', sans-serif; color: var(--yellow); text-shadow: 0 0 10px rgba(215,255,59,0.5); }
+
+      /* «Tiempo real» del pasajero en el viaje aceptado (como en Caja). */
+      .tz-viaje-vivo { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+        font-size: 12px; font-weight: 700; color: #b9b4d6; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18);
+        transition: color .25s ease, background .3s ease, border-color .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-viaje-vivo:hover { transform: scale(1.05); }
+      .tz-viaje-vivo:active { transform: scale(.92); }
+      .tz-viaje-vivo.is-on { color: #39ffac; background: rgba(57,255,172,0.12); border-color: rgba(57,255,172,0.55);
+        box-shadow: 0 0 14px rgba(57,255,172,0.35); animation: tz-viaje-vivo-late 1.8s ease-in-out infinite; }
+      .tz-viaje-vivo.is-error { color: #ff9d3d; background: rgba(255,157,61,0.12); border-color: rgba(255,157,61,0.5); box-shadow: none; animation: none; }
+      @keyframes tz-viaje-vivo-late { 0%, 100% { box-shadow: 0 0 8px rgba(57,255,172,0.25); } 50% { box-shadow: 0 0 18px rgba(57,255,172,0.6); } }
+
+      /* Tarifas por km (admin, TarifasModal.jsx). */
+      .tz-tarifas-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .tz-tarifa-fila {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px;
+        background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft);
+        animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      .tz-tarifa-fila.is-editando { display: block; border-color: rgba(43,232,255,0.4); }
+      .tz-tarifa-quien { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; }
+      .tz-tarifa-quien strong { color: var(--text); font-size: 14.5px; }
+      .tz-tarifa-quien span { color: var(--text-dim); font-size: 12.5px; }
+      .tz-tarifa-montos { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-dim); }
+      .tz-tarifa-montos b { color: var(--yellow); }
+      .tz-tarifa-montos small { color: var(--cyan); }
+      .tz-tarifa-acciones { display: flex; align-items: center; gap: 6px; }
+      .tz-tarifa-mini {
+        width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        border: 1px solid rgba(43,232,255,0.4); background: rgba(43,232,255,0.06); color: var(--cyan);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+      }
+      .tz-tarifa-mini:hover { transform: scale(1.1); box-shadow: 0 0 12px rgba(43,232,255,0.35); }
+      .tz-tarifa-mini.is-peligro { border-color: rgba(255,84,112,0.5); background: rgba(255,84,112,0.08); color: var(--danger); }
+      .tz-tarifa-confirmar { height: 32px; padding: 0 12px; border-radius: 10px; border: none; background: var(--danger); color: #fff; font-weight: 800; cursor: pointer; animation: tz-solicitud-in .35s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-tarifa-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; animation: tz-solicitud-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-tarifa-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .tz-tarifa-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .tz-tarifa-campo > span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-tarifa-campo-ancho { grid-column: 1 / -1; }
+      .tz-tarifa-ejemplo { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--cyan); }
+      .tz-tarifa-form-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+      @media (max-width: 480px) { .tz-tarifa-form-grid { grid-template-columns: 1fr; } }
+
+      /* Bonos de bienvenida: gestor del superadmin (GestorBonosModal.jsx) y
+         tarjeta del bono en la lista de membresías (TarjetaBono.jsx). */
+      @keyframes tz-bono-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+      @keyframes tz-bono-late { 0%, 100% { box-shadow: 0 0 10px rgba(255,79,216,0.25); } 50% { box-shadow: 0 0 26px rgba(255,79,216,0.6); } }
+      .tz-bonos-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .tz-bono-fila {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft);
+        animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both;
+        transition: border-color .3s ease, box-shadow .3s ease, opacity .3s ease;
+      }
+      .tz-bono-fila.is-vigente { border-color: rgba(255,79,216,0.55); box-shadow: 0 0 16px rgba(255,79,216,0.22); }
+      .tz-bono-fila.is-pausado { opacity: .6; }
+      .tz-bono-fila.is-editando { display: block; border-color: rgba(43,232,255,0.4); }
+      .tz-bono-quien { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .tz-bono-quien strong { color: var(--text); font-size: 14.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .tz-bono-quien span { color: var(--text-dim); font-size: 12.5px; }
+      .tz-bono-badge { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px;
+        color: #ff4fd8; background: rgba(255,79,216,0.12); border: 1px solid rgba(255,79,216,0.5); animation: tz-bono-in .4s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-badge.is-pausa { color: #ff9d3d; background: rgba(255,157,61,0.12); border-color: rgba(255,157,61,0.5); }
+      .tz-bono-canjes { display: inline-flex; align-items: center; gap: 5px; color: var(--cyan) !important; }
+      .tz-bono-acciones { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .tz-bono-mini {
+        width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        border: 1px solid rgba(43,232,255,0.4); background: rgba(43,232,255,0.06); color: var(--cyan);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease;
+      }
+      .tz-bono-mini:hover { transform: scale(1.1); box-shadow: 0 0 12px rgba(43,232,255,0.35); }
+      .tz-bono-mini:active { transform: scale(.9); }
+      .tz-bono-mini.is-peligro { border-color: rgba(255,84,112,0.5); background: rgba(255,84,112,0.08); color: var(--danger, #ff5470); }
+      .tz-bono-confirmar { height: 32px; padding: 0 12px; border-radius: 10px; border: none; background: var(--danger, #ff5470); color: #fff; font-weight: 800; cursor: pointer; animation: tz-bono-in .35s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+      .tz-bono-chip { padding: 7px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--text-dim);
+        background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft);
+        transition: color .25s ease, background .3s ease, border-color .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-bono-chip:hover { transform: scale(1.04); }
+      .tz-bono-chip.is-activo { color: #ff4fd8; background: rgba(255,79,216,0.12); border-color: rgba(255,79,216,0.55); box-shadow: 0 0 14px rgba(255,79,216,0.3); }
+      .tz-bono-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .tz-bono-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .tz-bono-campo > span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+      .tz-bono-ancho { grid-column: 1 / -1; }
+      .tz-bono-nota { margin: 0; font-size: 12px; color: var(--text-dim); }
+      .tz-bono-form-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+      @media (max-width: 480px) { .tz-bono-grid { grid-template-columns: 1fr; } }
+
+      .tz-bono-tarjeta {
+        position: relative; display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding: 14px 14px 12px; border-radius: 16px;
+        background: linear-gradient(135deg, rgba(255,79,216,0.14), rgba(43,232,255,0.08));
+        border: 1px solid rgba(255,79,216,0.55);
+        animation: tz-bono-in .55s cubic-bezier(.34,1.56,.64,1) both, tz-bono-late 2.6s ease-in-out .6s infinite;
+      }
+      .tz-bono-tarjeta-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
+        font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ff4fd8;
+        background: rgba(255,79,216,0.14); border: 1px solid rgba(255,79,216,0.5); }
+      .tz-bono-tarjeta-titulo { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 15px; color: var(--text); }
+      .tz-bono-tarjeta-sub { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--cyan); }
+      .tz-bono-tarjeta-meta { font-size: 12.5px; color: var(--text-dim); }
+      .tz-bono-tarjeta-meta b { color: #ff4fd8; }
+      .tz-bono-barra { position: relative; height: 8px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.08); }
+      .tz-bono-barra > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit;
+        background: linear-gradient(90deg, #2be8ff, #ff4fd8); box-shadow: 0 0 12px rgba(255,79,216,0.6);
+        transition: width .9s cubic-bezier(.34,1.56,.64,1); }
+      .tz-bono-canjear { align-self: center; margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-tarjeta-ok { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #39ffac; animation: tz-bono-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-tarjeta.is-meta { border-color: rgba(57,255,172,0.6); }
+      /* Igual en las dos apps: el modal de Caja centra el texto. */
+      .tz-bonos-modal .tz-bono-fila, .tz-bonos-modal .tz-bono-form { text-align: left; }
+      .tz-bonos-modal .tz-bono-quien { align-items: flex-start; }
+      /* Programación de la campaña con calendario propio. */
+      .tz-bono-campana { display: flex; flex-direction: column; gap: 8px; }
+      .tz-bono-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .tz-bono-fecha { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 30px 9px 10px; border-radius: 12px; cursor: pointer;
+        text-align: left; color: var(--text); background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); font: inherit; font-size: 13px; font-weight: 700;
+        transition: border-color .3s ease, box-shadow .3s ease, background .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+      .tz-bono-fecha > svg { flex-shrink: 0; color: var(--cyan); }
+      .tz-bono-fecha > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+      .tz-bono-fecha small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); font-weight: 700; }
+      .tz-bono-fecha.is-vacia > span { color: var(--text-dim); }
+      .tz-bono-fecha:hover { transform: translateY(-1px); }
+      .tz-bono-fecha.is-abierta { border-color: rgba(255,79,216,0.6); background: rgba(255,79,216,0.08); box-shadow: 0 0 16px rgba(255,79,216,0.3); }
+      .tz-bono-fecha-quitar { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); background: rgba(255,255,255,0.06); }
+      .tz-bono-fecha-quitar:hover { color: #fff; background: rgba(255,84,112,0.5); }
+      .tz-bono-cal { padding: 10px; border-radius: 14px; background: rgba(10,7,22,0.6); border: 1px solid rgba(255,79,216,0.35);
+        box-shadow: 0 0 22px rgba(255,79,216,0.12); transform-origin: top center; animation: tz-bono-cal-in .45s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-bono-cal-in { from { opacity: 0; transform: scaleY(.6) translateY(-8px); } to { opacity: 1; transform: none; } }
+      .tz-bono-cal-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .tz-bono-cal-cabeza strong { font-family: 'Orbitron', sans-serif; font-size: 13px; text-transform: capitalize; color: var(--text); animation: tz-bono-in .35s ease both; }
+      .tz-bono-cal-cabeza strong.is-izq { animation: tz-bono-cal-izq .35s cubic-bezier(.34,1.56,.64,1) both; }
+      .tz-bono-cal-cabeza strong.is-der { animation: tz-bono-cal-der .35s cubic-bezier(.34,1.56,.64,1) both; }
+      @keyframes tz-bono-cal-izq { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+      @keyframes tz-bono-cal-der { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+      .tz-bono-cal-ayuda { margin: 6px 0 8px; font-size: 11.5px; color: var(--text-dim); text-align: center; }
+      .tz-bono-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+      .tz-bono-cal-sem { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--text-dim); padding-bottom: 2px; }
+      .tz-bono-cal-dia { aspect-ratio: 1; min-height: 32px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700;
+        color: var(--text); background: rgba(255,255,255,0.03);
+        animation: tz-bono-in .35s cubic-bezier(.34,1.56,.64,1) both;
+        transition: background .25s ease, box-shadow .25s ease, transform .3s cubic-bezier(.34,1.56,.64,1), color .2s ease; }
+      .tz-bono-cal-dia:hover { transform: scale(1.1); background: rgba(43,232,255,0.12); }
+      .tz-bono-cal-dia:active { transform: scale(.9); }
+      .tz-bono-cal-dia.is-hoy { border-color: rgba(43,232,255,0.55); }
+      .tz-bono-cal-dia.is-rango { background: rgba(255,79,216,0.14); color: #ffc6f2; }
+      .tz-bono-cal-dia.is-borde { color: #160717; background: linear-gradient(135deg, #ff4fd8, #2be8ff); box-shadow: 0 0 14px rgba(255,79,216,0.6); }
+      @media (max-width: 480px) { .tz-bono-fechas { grid-template-columns: 1fr; } }
+
+      /* Barra lateral de niveles de servicio (ScrollSpySidebar), la misma
+         de Caja: carril fijo a la derecha, visible también en celular;
+         cada punto del color de su nivel, el activo crece con brillo y
+         al pasar el mouse se despliegan los nombres. */
+      .tz-scrollspy {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        position: fixed; top: 50%; transform: translateY(-50%); z-index: 40;
+        padding: 16px 12px; border-radius: 16px;
+        background: rgba(10,7,22,0.55); border: 1px solid var(--border-soft); backdrop-filter: blur(6px);
+        transition: background 0.2s ease, border-color 0.2s ease, padding 0.3s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s ease;
+        animation: tz-scrollspy-in .5s cubic-bezier(.34,1.56,.64,1) both;
+      }
+      @keyframes tz-scrollspy-in { from { opacity: 0; translate: 24px 0; } to { opacity: 1; translate: 0 0; } }
+      .tz-scrollspy-right { right: 10px; }
+      .tz-scrollspy-left { left: 10px; }
+      .tz-scrollspy-expanded {
+        background: var(--panel-solid); border-color: rgba(43,232,255,0.3);
+        padding: 18px 16px; box-shadow: 0 0 30px rgba(43,232,255,0.15);
+      }
+      .tz-scrollspy-item {
+        --tz-spy-color: var(--yellow);
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        background: transparent; border: none; padding: 0; cursor: pointer; color: var(--text-dim);
+      }
+      .tz-scrollspy-right .tz-scrollspy-item { flex-direction: row-reverse; }
+      .tz-scrollspy-dot {
+        flex-shrink: 0; width: 11px; height: 11px; border-radius: 50%;
+        background: color-mix(in srgb, var(--tz-spy-color) 35%, transparent);
+        transition: background 0.2s ease, box-shadow 0.25s ease, transform 0.35s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-scrollspy-item-active .tz-scrollspy-dot {
+        background: var(--tz-spy-color);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--tz-spy-color) 90%, transparent), 0 0 4px color-mix(in srgb, var(--tz-spy-color) 90%, transparent);
+        transform: scale(1.3);
+      }
+      .tz-scrollspy-label {
+        max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+        font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 14px;
+        transition: max-width 0.3s cubic-bezier(.34,1.56,.64,1), opacity 0.2s ease, color 0.15s ease, text-shadow 0.15s ease;
+      }
+      .tz-scrollspy-expanded .tz-scrollspy-label { max-width: 180px; opacity: 1; }
+      .tz-scrollspy-item-active .tz-scrollspy-label,
+      .tz-scrollspy-item:hover .tz-scrollspy-label {
+        color: var(--tz-spy-color);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--tz-spy-color) 55%, transparent);
+      }
+      .tz-scrollspy-item:hover .tz-scrollspy-dot { background: color-mix(in srgb, var(--tz-spy-color) 70%, transparent); }
+      .tz-scrollspy-item-active:hover .tz-scrollspy-dot { background: var(--tz-spy-color); }
+
+      /* RADAR sin recuadro: solo el texto (glitch) y el mini radar, con el
+         mismo zoom al pasar el cursor que el logo de Taxi PE en Caja. */
+      .tz-radar-btn.tz-radar-btn-libre {
+        width: auto; padding: 10px 8px; border-radius: 12px; background: none; box-shadow: none; overflow: visible;
+        transition: transform 0.25s cubic-bezier(.34,1.56,.64,1);
+      }
+      .tz-radar-btn.tz-radar-btn-libre:hover { transform: scale(1.15); box-shadow: none; }
+      .tz-radar-btn.tz-radar-btn-libre:active { transform: scale(0.94); }
+      .tz-radar-btn-libre .tz-radar-btn-anim { height: 30px; }
+      .tz-radar-btn-libre .tz-radar-btn-texto { font-size: 19px; letter-spacing: 3.5px;
+        text-shadow: 0 0 10px rgba(43,232,255,0.75), 0 0 22px rgba(255,47,158,0.45); }
+      .tz-radar-btn-libre .tz-radar-mini { width: 30px; height: 30px; margin: -15px 0 0 -15px;
+        box-shadow: 0 0 12px rgba(43,232,255,0.7), 0 0 22px rgba(255,47,158,0.4); }
 
       /* ---- Pie de página por utilidad — MISMO bloque en Taxi-PE y Caja.
          Rojo solo para cerrar la caja (primero) y cerrar sesión (último).

@@ -3,34 +3,50 @@ import { supabase } from "../supabaseClient";
 import { CANAL_PRESENCIA_PASAJEROS } from "../lib/presencia";
 
 // Se suscribe al canal de Presencia de Pasajeros (ver
-// usePasajeroPresenciaTrack.js) SIN trackearse a sí mismo — solo
-// escucha el evento "sync" para reconstruir, en cada cambio, quién está
-// conectado ahora mismo. Devuelve un array de `{ usuarioId, nombreUsuario }`
-// (no un Set pelado de ids): el propio payload de presencia YA trae el
-// nombre de usuario, así un consumidor sin acceso a la lista completa
-// de `usuarios` (el Conductor, ver ConductorPage.jsx) puede mostrar la
-// lista directo. Un consumidor CON la lista completa (el Admin, ver
-// UsuariosConectadosModal.jsx) simplemente arma su propio Set de ids
-// desde acá para cruzar contra su roster y decidir el punto de color.
-export function usePasajerosConectados() {
-  const [conectados, setConectados] = useState([]);
+// usePasajeroPresenciaTrack.js) SIN trackearse a sí mismo — solo escucha
+// el evento "sync" para reconstruir quién está conectado ahora mismo.
+// Devuelve un array de `{ usuarioId, nombreUsuario }`.
+//
+// UNA sola suscripción compartida por toda la app: supabase.channel() con
+// el mismo nombre devuelve el MISMO canal, y si una segunda pantalla (la
+// bandeja de Mensajes y la lista de clientes frecuentes a la vez) le
+// agregaba su `on("presence")` después del subscribe, Supabase lanzaba
+// «cannot add presence callbacks … after subscribe()» y rompía el chat.
+let canal = null;
+let lista = [];
+const oyentes = new Set();
 
+function conectar() {
+  if (canal) return;
+  canal = supabase.channel(CANAL_PRESENCIA_PASAJEROS);
+  const sincronizar = () => {
+    const estado = canal.presenceState();
+    lista = Object.values(estado)
+      .map((metas) => metas[0])
+      .filter(Boolean)
+      .map((meta) => ({ usuarioId: String(meta.usuario_id), nombreUsuario: meta.nombre_usuario ?? null }));
+    oyentes.forEach((f) => f(lista));
+  };
+  try {
+    canal.on("presence", { event: "sync" }, sincronizar);
+    canal.subscribe();
+  } catch {
+    // El canal ya estaba suscrito por otro lado (p. ej. quien se trackea):
+    // se lee su estado en cada cambio de quien sí escucha.
+  }
+}
+
+export function usePasajerosConectados() {
+  const [conectados, setConectados] = useState(lista);
   useEffect(() => {
-    const channel = supabase.channel(CANAL_PRESENCIA_PASAJEROS);
-    const sincronizar = () => {
-      const estado = channel.presenceState();
-      const lista = Object.values(estado)
-        .map((metas) => metas[0])
-        .filter(Boolean)
-        .map((meta) => ({ usuarioId: String(meta.usuario_id), nombreUsuario: meta.nombre_usuario ?? null }));
-      setConectados(lista);
-    };
-    channel.on("presence", { event: "sync" }, sincronizar);
-    channel.subscribe();
+    conectar();
+    oyentes.add(setConectados);
+    setConectados(lista);
     return () => {
-      supabase.removeChannel(channel);
+      // El canal queda abierto (es uno solo y liviano): cerrarlo y volver a
+      // abrirlo enseguida chocaba con el mismo error.
+      oyentes.delete(setConectados);
     };
   }, []);
-
   return conectados;
 }

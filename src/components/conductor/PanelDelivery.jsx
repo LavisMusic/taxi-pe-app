@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bike, Ban, Car, Loader2, Package, Wallet } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import TarjetaNivel from "../NivelRepartidor";
 import EntregasRepartidorPanel from "../repartidor/EntregasRepartidorPanel";
 import ContratosReparto from "./ContratosReparto";
+import SaldoReparto from "./SaldoReparto";
 import { MAX_REPARTOS } from "../../hooks/useEntregasRepartidor";
 import { formatSoles } from "../../utils/format";
 
@@ -57,21 +58,37 @@ export default function PanelDelivery({
     };
   }, [conductor.aprobado, activos, entregasHoy]);
 
+  // Saldo para repartos: sin saldo fijado en el turno, el switch primero lo pide.
+  const saldoRef = useRef(null);
+  const alTocarSwitch = () => {
+    if (!encendido && saldoRef.current && !saldoRef.current.tieneSaldo()) {
+      saldoRef.current.pedirSaldo();
+      return;
+    }
+    onToggle?.();
+  };
+
+  // En «Ocupado» (panel Viajes) las tiendas no lo ven como repartidor
+  // (20270105100000): el switch lo dice para que no espere pedidos.
+  const ocupado = conductor.estado === "ocupado";
   const estado = sinPermiso
     ? "bloqueado"
     : repartiendo
       ? "repartiendo"
       : encendido && enCarrera
         ? "carrera"
-        : encendido
-          ? "activo"
-          : "apagado";
+        : encendido && ocupado
+          ? "pausa"
+          : encendido
+            ? "activo"
+            : "apagado";
   const etiqueta = {
     bloqueado: "DELIVERY APAGADO",
     apagado: "DELIVERY APAGADO",
     activo: "DELIVERY ACTIVO",
     repartiendo: `REPARTIENDO ${activos}/${MAX_REPARTOS}`,
     carrera: "EN CARRERA",
+    pausa: "NO DISPONIBLE",
   }[estado];
   const pista = {
     bloqueado: bloqueadoPor,
@@ -80,6 +97,7 @@ export default function PanelDelivery({
     repartiendo:
       activos >= MAX_REPARTOS ? "Entrega alguno para recibir más pedidos" : "Puedes aceptar más pedidos · entrégalos para apagar",
     carrera: "No recibes repartos hasta terminar el viaje · termínalo para apagar",
+    pausa: "Estás en Ocupado en Viajes: las tiendas no te ven · ponte Activo para recibir pedidos",
   }[estado];
 
   return (
@@ -104,7 +122,7 @@ export default function PanelDelivery({
         className={`tz-estado-toggle tz-delivery-toggle tz-delivery-${estado} ${estado === "activo" ? "is-on" : ""} ${
           sinPermiso ? "tz-estado-toggle-bloqueado" : ""
         }`}
-        onClick={onToggle}
+        onClick={alTocarSwitch}
         // En carrera no se apaga (sí se puede encender).
         disabled={cambiando || sinPermiso || repartiendo || (enCarrera && encendido)}
         aria-pressed={encendido}
@@ -115,7 +133,7 @@ export default function PanelDelivery({
           <Loader2 size={40} className="tz-spin" />
         ) : sinPermiso ? (
           <Ban size={44} color="var(--danger)" />
-        ) : estado === "carrera" ? (
+        ) : estado === "carrera" || estado === "pausa" ? (
           <Car size={44} color="var(--orange)" />
         ) : (
           <Bike size={44} color={repartiendo ? "var(--cyan)" : encendido ? "var(--green)" : "var(--text-dim)"} />
@@ -125,11 +143,30 @@ export default function PanelDelivery({
       </button>
       {error && <p className="tz-error" style={{ textAlign: "center" }}>{error}</p>}
 
-      {/* Nivel de confianza: hasta cuánto puede valer un pedido que lleva. */}
-      <TarjetaNivel datos={nivel} />
+      {/* Con cuánto trabaja hoy (paga los productos en la tienda). */}
+      {conductor.aprobado && tieneMembresia && (
+        <SaldoReparto
+          ref={saldoRef}
+          conductorId={conductor.id}
+          nivel={nivel}
+          recargarCon={`${activos}-${entregasHoy ?? ""}-${encendido}`}
+          onFijado={(primeraVez) => {
+            if (primeraVez && !encendido) onToggle?.();
+          }}
+        />
+      )}
+
+      {/* Nivel de confianza (insignia): con el saldo va dentro de su tarjeta. */}
+      {!(conductor.aprobado && tieneMembresia) && <TarjetaNivel datos={nivel} />}
 
       {/* Invitaciones de negocios y con quiénes reparte (contrato). */}
-      <ContratosReparto conductorId={conductor.id} />
+      {/* Las invitaciones van en el botón de solicitudes (abajo a la derecha). */}
+      <ContratosReparto
+        conductorId={conductor.id}
+        conInvitaciones={false}
+        entregas={repartos?.entregasActivas}
+        noLeidos={repartos?.noLeidos}
+      />
 
       {conductor.aprobado && (encendido || repartiendo) ? (
         <EntregasRepartidorPanel

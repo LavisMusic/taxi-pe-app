@@ -47,7 +47,7 @@ export function useVincularConductor() {
     const data = resultado?.estado === "ok" ? resultado.conductor : null;
     if (!data) {
       const message =
-        "No encontramos un conductor con ese teléfono. Pide a un recolector que te registre primero.";
+        "No encontramos un conductor con ese teléfono. Pide a un Punto P que te registre primero.";
       setError(message);
       return { conductor: null, message };
     }
@@ -73,7 +73,7 @@ export function useVincularConductor() {
         resultado?.estado === "duplicado"
           ? "Ya existe una cuenta con ese DNI o teléfono."
           : resultado?.estado === "sin_preregistro"
-            ? "No encontramos un conductor con ese teléfono. Pide a un recolector que te registre primero."
+            ? "No encontramos un conductor con ese teléfono. Pide a un Punto P que te registre primero."
             : "No se pudo crear tu cuenta. Intenta de nuevo.";
       setError(message);
       return { error: new Error(resultado?.estado || "error"), message };

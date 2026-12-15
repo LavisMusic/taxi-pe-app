@@ -137,7 +137,7 @@ function Comentario({ item, i, resumen, acciones, servicios, quienResponde, quie
 
       {item.respuesta && !respondiendo && (
         <div className="tz-op-respuesta">
-          <span><MessageSquareReply size={13} /> Respuesta de {quienResponde}</span>
+          <span><MessageSquareReply size={13} /> {quienResponde === "ti" ? "Tu respuesta" : `Respuesta de ${quienResponde}`}</span>
           <p>{item.respuesta}</p>
         </div>
       )}

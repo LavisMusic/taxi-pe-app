@@ -68,7 +68,7 @@ export const TIPO_USUARIO_RECOLECTOR = "recolector";
 export const TIPOS_USUARIO = [
   { value: TIPO_USUARIO_CONDUCTOR, label: "Conductor" },
   { value: TIPO_USUARIO_PASAJERO, label: "Pasajero" },
-  { value: TIPO_USUARIO_RECOLECTOR, label: "Recolector" },
+  { value: TIPO_USUARIO_RECOLECTOR, label: "Punto P" },
 ];
 
 // `usuarios.estado_cuenta` — el equivalente de `conductores.aprobado`
@@ -228,7 +228,7 @@ export const PUBLICOS = [
 export const PUBLICOS_DESCRIPCION = [
   { value: PUBLICO_PASAJEROS, label: "Pasajeros" },
   { value: PUBLICO_CONDUCTORES, label: "Conductores" },
-  { value: PUBLICO_RECOLECTORES, label: "Recolectores" },
+  { value: PUBLICO_RECOLECTORES, label: "Puntos P" },
   { value: PUBLICO_TODOS, label: "Todos" },
 ];
 export const etiquetaPublico = (v, lista = PUBLICOS) => lista.find((p) => p.value === v)?.label || "Pasajeros";

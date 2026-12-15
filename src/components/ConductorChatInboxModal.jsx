@@ -10,6 +10,14 @@ import ReputacionDe from "./ReputacionDe";
 import ChatErrorBoundary from "./ChatErrorBoundary";
 import { FilasChatsFijados, ChatFijadoAbierto } from "./mensajes/ChatsFijados";
 import FilaChat from "./mensajes/FilaChat";
+import { useTaxiAuth } from "../contexts/TaxiAuthContext";
+import { useAmigos } from "../lib/amigos";
+import { usePasajerosConectados } from "../hooks/usePasajerosConectados";
+import SeccionAmigos from "./amigos/SeccionAmigos";
+import BotonAvisarAmigos from "./amigos/BotonAvisarAmigos";
+import TarjetaPersona from "./amigos/TarjetaPersona";
+import NombrePasajero from "./FichaPasajero";
+import NombreEntrega from "./repartidor/NombreEntrega";
 
 // Bandeja de mensajes del lado Conductor (/conductor, botón
 // "Mensajes") — sin esto el chat sería de un solo sentido (el pasajero
@@ -62,6 +70,8 @@ function HiloConversacion({ conductorId, pasajeroId, nivelServicio, iconoCategor
     marcarFinDeViaje,
     notificarEscribiendo,
     marcarLeidoPorConductor,
+    responderSolicitud,
+    vencerSolicitudes,
   } = useChatMensajes(conductorId, pasajeroId);
 
   // Al abrir este hilo, todo lo que mandó el pasajero queda "leído" —
@@ -97,6 +107,8 @@ function HiloConversacion({ conductorId, pasajeroId, nivelServicio, iconoCategor
       iconoCategoriaUrl={iconoCategoriaUrl}
       otroEscribiendo={otroEscribiendo}
       onEscribiendo={notificarEscribiendo}
+      onResponderSolicitud={responderSolicitud}
+      onVencerSolicitudes={vencerSolicitudes}
     />
   );
 }
@@ -146,6 +158,22 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
   // ConductorPage.jsx), entra directo a ese hilo en vez de mostrar la
   // lista primero.
   const [pasajeroAbierto, setPasajeroAbierto] = useState(pasajeroInicial ?? null);
+  // Amigos (lib/amigos): solicitudes, amigos siempre en la bandeja, punto
+  // verde si el pasajero está conectado y el botón «Estoy activo».
+  const { usuario } = useTaxiAuth();
+  const amigos = useAmigos(usuario?.id);
+  const conectados = usePasajerosConectados();
+  const enLinea = new Set(conectados.map((c) => String(c.usuarioId)));
+  const amigoDe = (pid) => amigos.find((a) => String(a.otro_id) === String(pid)) || null;
+  const nombreDe = (pid) => {
+    if (nombresPorId[pid]) return nombresPorId[pid];
+    const a = amigoDe(pid);
+    return a ? (a.nombre_usuario ? `@${a.nombre_usuario}` : a.nombre) : "Pasajero";
+  };
+  const fotoDe = (pid) => fotosPorId[pid] || amigoDe(pid)?.foto_url || null;
+  const [verTarjeta, setVerTarjeta] = useState(false);
+  // Pestañas: Carreras (pasajeros y amigos) | Pedidos (repartos de Caja).
+  const [pestana, setPestana] = useState(entregaInicial ? "pedidos" : "carreras");
   // Cada vez que se ve la lista, los chats con algo pendiente (viaje o
   // reparto en curso, o mensajes sin leer) laten en verde 3 s — igual que
   // en Mensajes del pasajero y del cliente.
@@ -164,6 +192,9 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
     return () => clearTimeout(t);
   }, [enLista]);
   const listaHilos = hilos ?? [];
+  const hilosSinAmigos = listaHilos.filter(
+    (h) => !amigos.some((a) => a.estado === "aceptada" && String(a.otro_id) === String(h?.pasajeroId))
+  );
   const idsKey = listaHilos.map((h) => h?.pasajeroId).filter(Boolean).join(",");
 
   useEffect(() => {
@@ -212,9 +243,19 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
           >
             <ArrowLeft size={16} />
           </button>
-          {conTienda ? <LogoTienda url={caras[e?.id]?.caja_logo_url} /> : <Avatar foto={caras[e?.id]?.cliente_foto_url} nombre={nombreCliente(e)} />}
+          {conTienda ? <LogoTienda url={caras[e?.id]?.caja_logo_url || entregaChat.logo} /> : <Avatar foto={caras[e?.id]?.cliente_foto_url} nombre={nombreCliente(e)} />}
           <span>
-            <strong>{conTienda ? e?.caja_sucursal || "Sucursal" : nombreCliente(e)}</strong>
+            <strong>
+              <NombreEntrega
+                key={`${entregaChat.id}-${entregaChat.hilo}`}
+                entregaId={entregaChat.id}
+                tipo={conTienda ? "negocio" : "cliente"}
+                nombre={conTienda ? e?.caja_sucursal || entregaChat.nombre || "Sucursal" : nombreCliente(e)}
+                foto={conTienda ? caras[e?.id]?.caja_logo_url || entregaChat.logo || null : caras[e?.id]?.cliente_foto_url || null}
+                detalle={conTienda ? null : e?.direccion_entrega || null}
+                como="span"
+              />
+            </strong>
             <small>
               {conTienda ? "Tienda del pedido" : "Cliente del pedido"}
               {e ? ` · ${ESTADO_ENTREGA[e.estado] || e.estado}` : ""}
@@ -240,7 +281,8 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
   return (
     <>
       {!pasajeroAbierto && (
-        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <h2 className="tz-mensajes-titulo" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <BotonAvisarAmigos rol="conductor" cantidad={amigos.filter((a) => a.estado === "aceptada").length} />
           <MessageCircle size={18} /> Mensajes
         </h2>
       )}
@@ -251,10 +293,15 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
             <button type="button" className="tz-chatfijo-volver" onClick={() => setPasajeroAbierto(null)} aria-label="Volver a los chats">
               <ArrowLeft size={16} />
             </button>
-            <Avatar foto={fotosPorId[pasajeroAbierto]} nombre={nombresPorId[pasajeroAbierto]} />
+            <button type="button" className="tz-chat-cab-persona" onClick={() => setVerTarjeta(true)} aria-label="Ver su tarjeta">
+              <Avatar foto={fotoDe(pasajeroAbierto)} nombre={nombreDe(pasajeroAbierto)} />
+            </button>
             {/* Nombre | estrellas; abajo: estado | etiqueta (centrada bajo las estrellas). */}
             <span className="tz-chat-cab-datos">
-              <strong>{nombresPorId[pasajeroAbierto] ?? "Pasajero"}</strong>
+              {/* El nombre despliega su tarjetita con la reputación y «Ver su perfil». */}
+              <strong className="tz-chat-cab-nombre-btn">
+                <NombrePasajero pasajeroId={pasajeroAbierto} nombre={nombreDe(pasajeroAbierto)} como="span" />
+              </strong>
               <span className="tz-chat-cab-estrellas">
                 <ReputacionDe tipo="pasajero" id={pasajeroAbierto} tamano="chico" mostrar="estrellas" />
               </span>
@@ -275,6 +322,17 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
              cronómetro) se quedaría pegado del hilo viejo, mezclando un
              viaje con el otro — exactamente el aislamiento que pide
              esta ronda. */}
+          {verTarjeta && (
+            <TarjetaPersona
+              tipo="pasajero"
+              id={pasajeroAbierto}
+              nombre={nombreDe(pasajeroAbierto)}
+              foto={fotoDe(pasajeroAbierto)}
+              enLinea={enLinea.has(String(pasajeroAbierto))}
+              usuarioId={usuario?.id}
+              onClose={() => setVerTarjeta(false)}
+            />
+          )}
           <HiloConversacion
             key={pasajeroAbierto}
             conductorId={conductorId}
@@ -293,7 +351,28 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
               </ul>
             </>
           )}
-          {entregas.length > 0 && (
+          <div className="tz-mensajes-pestanas" role="tablist">
+            {[
+              ["carreras", "Carreras", listaHilos.reduce((n, h) => n + (h?.noLeidos || 0), 0) + amigos.filter((a) => a.estado === "pendiente" && !a.yo_envie).length],
+              ["pedidos", "Pedidos", entregas.reduce((n, e) => n + (noLeidosEntregas[e.id]?.total || 0), 0)],
+            ].map(([k, t, n]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={pestana === k}
+                className={`tz-mensajes-pestana ${pestana === k ? "is-activa" : ""}`}
+                onClick={() => setPestana(k)}
+              >
+                {t}
+                {n > 0 && <span className="tz-chatfijo-badge">{n > 9 ? "+9" : n}</span>}
+              </button>
+            ))}
+          </div>
+          {pestana === "pedidos" && entregas.length === 0 && (
+            <p className="tz-method-history-empty">No tienes pedidos en curso.</p>
+          )}
+          {pestana === "pedidos" && entregas.length > 0 && (
             <ul className="tz-history-rows" style={{ margin: "10px 0" }}>
               <li className="tz-chatneg-seccion">Tus entregas</li>
               {entregas.map((e) => {
@@ -330,20 +409,38 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
               })}
             </ul>
           )}
-          {loading ? (
+          {pestana !== "carreras" ? null : loading ? (
         <div className="tz-loading" style={{ minHeight: 120 }}>
           <Loader2 className="tz-spin" size={24} />
           <p>Cargando…</p>
         </div>
-      ) : listaHilos.length === 0 ? (
+      ) : listaHilos.length === 0 && amigos.length === 0 ? (
         <p className="tz-method-history-empty">Todavía no tienes mensajes de pasajeros.</p>
       ) : (
         <ul className="tz-history-rows">
+          <SeccionAmigos
+            amigos={amigos}
+            tipoOtro="pasajero"
+            pulso={pulsoLista}
+            activoDe={(a) => enLinea.has(String(a.otro_id))}
+            datosDe={(pid) => {
+              const h = listaHilos.find((x) => String(x?.pasajeroId) === String(pid));
+              return h
+                ? {
+                    preview: previaMensaje(h?.ultimo?.mensaje) || null,
+                    hora: horaCorta(h?.ultimo?.created_at),
+                    noLeidos: h?.noLeidos || 0,
+                    enCurso: !!pasajerosEnCarrera?.includes(pid),
+                  }
+                : {};
+            }}
+            onAbrir={(pid) => setPasajeroAbierto(pid)}
+          />
           {/* Por secciones, como Mensajes del cliente: primero los viajes
               en curso, después las conversaciones en negociación. */}
           {[
-            { titulo: "Viajes en curso", hilos: listaHilos.filter((h) => pasajerosEnCarrera?.includes(h?.pasajeroId)) },
-            { titulo: "Negociando", hilos: listaHilos.filter((h) => !pasajerosEnCarrera?.includes(h?.pasajeroId)) },
+            { titulo: "Viajes en curso", hilos: hilosSinAmigos.filter((h) => pasajerosEnCarrera?.includes(h?.pasajeroId)) },
+            { titulo: "Negociando", hilos: hilosSinAmigos.filter((h) => !pasajerosEnCarrera?.includes(h?.pasajeroId)) },
           ]
             .filter((sec) => sec.hilos.length > 0)
             .flatMap((sec) => [
@@ -358,6 +455,7 @@ function BandejaContenido({ conductorId, pasajeroInicial, nivelServicio, iconoCa
                 foto={fotosPorId[pid]}
                 nombre={nombre}
                 estrellas={pid ? <ReputacionDe tipo="pasajero" id={pid} tamano="chico" mostrar="estrellas" /> : null}
+                puntoVerde={!!pid && enLinea.has(String(pid))}
                 estado={{ texto: enCurso ? "Viaje en curso" : "Negociando", enLinea: !!enCurso }}
                 preview={previaMensaje(h?.ultimo?.mensaje) || "Sin mensajes todavía"}
                 hora={horaCorta(h?.ultimo?.created_at)}

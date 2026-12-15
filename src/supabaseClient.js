@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { crearAlmacenSesion, aislarPestanas, fijarRecordar, moverSesionDeCuenta } from './lib/sesionPorPestana';
 
 // La URL/key se leen de las variables de entorno de Vite (.env, ver
 // .env.example) — el valor hardcodeado es solo un FALLBACK por si el
@@ -9,56 +10,29 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://silfhbdmfdryjdzpwzvh.supabase.co';
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNpbGZoYmRtZmRyeWpkenB3enZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MDc5OTMsImV4cCI6MjEwMjM4Mzk5M30.4oceDaRyxMSPq6171TcHqcdssAxzrakkaNQdh0JiTyg';
 
-// "Mantener sesión iniciada": el cliente de Supabase solo permite fijar
-// UN storage al crearlo, así que este adapter decide en cada operación
-// si escribe en localStorage (persiste entre reinicios del navegador) o
-// en sessionStorage (se borra al cerrar la pestaña), según lo que haya
-// elegido el usuario en el checkbox de login — ver setAuthPersistence().
-//
-// getItem revisa AMBOS: en una recarga de la misma pestaña, la sesión
-// puede estar en sessionStorage aunque "rememberMe" haya vuelto a su
-// default (true) al recargar el módulo; sin este fallback, se perdería
-// la sesión de "no recordar" con solo refrescar la página.
-let rememberMe = true;
+// Una sesión por pestaña (lib/sesionPorPestana.js): antes había una sola
+// para todo el navegador y entrar con otra cuenta en una pestaña cambiaba
+// de cuenta a todas.
+const CLAVE_SESION = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
 
 export function setAuthPersistence(remember) {
-  rememberMe = remember;
+  fijarRecordar(remember);
 }
 
-// Mueve la sesión ya guardada al storage que corresponde (la sesión de
-// Taxi-PE se abre antes de saber si el usuario marcó "Mantener sesión").
+// Al terminar el login: la sesión de ESTA cuenta pasa a localStorage o a
+// sessionStorage según «Mantener sesión iniciada» (las de otras cuentas,
+// en otras pestañas, no se tocan).
 export function moverSesionGuardada(remember) {
-  rememberMe = remember;
-  const desde = remember ? window.sessionStorage : window.localStorage;
-  const hacia = remember ? window.localStorage : window.sessionStorage;
-  for (const key of Object.keys(desde)) {
-    if (/^sb-.+-auth-token/.test(key)) {
-      hacia.setItem(key, desde.getItem(key));
-      desde.removeItem(key);
-    }
-  }
+  moverSesionDeCuenta(remember);
 }
-
-const dynamicStorage = {
-  getItem: (key) => {
-    return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key);
-  },
-  setItem: (key, value) => {
-    const target = rememberMe ? window.localStorage : window.sessionStorage;
-    const other = rememberMe ? window.sessionStorage : window.localStorage;
-    target.setItem(key, value);
-    other.removeItem(key); // evita un resto duplicado/desincronizado en el otro storage
-  },
-  removeItem: (key) => {
-    window.localStorage.removeItem(key);
-    window.sessionStorage.removeItem(key);
-  },
-};
 
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
-    storage: dynamicStorage,
+    storageKey: CLAVE_SESION,
+    storage: crearAlmacenSesion(CLAVE_SESION),
     persistSession: true,
     autoRefreshToken: true,
   },
 });
+// Cada pestaña con su cuenta (lib/sesionPorPestana.js).
+aislarPestanas(supabase);

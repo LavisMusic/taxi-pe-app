@@ -4,6 +4,7 @@ import { SlidersHorizontal, X, Eye, EyeOff, LayoutGrid, Bell, BellOff, Volume2, 
 import SeccionMascota from "./mascota/SeccionMascota";
 import SeccionIATaxi from "./SeccionIATaxi";
 import Select from "./Select";
+import { SeccionPermisos } from "./PermisosDispositivo";
 import { activarPushAdmin } from "../lib/push";
 import { useAjustesPlataforma, guardarAjustesPlataforma } from "../lib/ajustesPlataforma";
 
@@ -99,7 +100,7 @@ function SeccionGracia() {
     },
     {
       campo: "dias_gracia_recolector",
-      titulo: "Días de gracia del recolector",
+      titulo: "Días de gracia del Punto P",
       nota: (v) => (v > 0 ? `Sigue vendiendo ${v} día${v === 1 ? "" : "s"} después de vencer.` : "Sin gracia: al vencer deja de vender."),
       max: 30,
     },
@@ -273,6 +274,7 @@ export default function AjustesPanelModal({ ajustes, cambiar, localidades = [], 
           <SeccionGracia />
           <SeccionIATaxi />
 
+          <SeccionPermisos />
           <SeccionMascota onRepetir={onClose} />
         </div>
       </div>

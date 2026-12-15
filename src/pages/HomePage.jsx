@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LogIn, LogOut, Car, MessageCircle, X, Loader2, MapPin, UserRound } from "lucide-react";
+import { LogIn, LogOut, Car, MessageCircle, X, Loader2, MapPin, UserRound, Users } from "lucide-react";
 import PerfilPasajeroModal from "../components/PerfilPasajeroModal";
 import { supabase } from "../supabaseClient";
 import { useConductoresPublicos } from "../hooks/useConductoresPublicos";
@@ -21,7 +21,8 @@ import { useActividadChatsPasajero, useConductoresDeMisChats } from "../hooks/us
 // contacto: se le quita el botón "Contactar" y vuelve a su lugar en la lista.
 const MAX_CHATS_SIMULTANEOS = 3;
 const INACTIVIDAD_CHAT_MS = 5 * 60 * 1000;
-import { agruparPorNivel } from "../lib/nivelServicio";
+import { agruparPorNivel, NIVEL_COLOR } from "../lib/nivelServicio";
+import ScrollSpySidebar from "../components/ScrollSpySidebar";
 import { reverseGeocode } from "../lib/reverseGeocode";
 import { distanciaMetros } from "../lib/haversine";
 import Styles from "../components/Styles";
@@ -32,12 +33,16 @@ import ConductorPublicCard from "../components/ConductorPublicCard";
 import PasajeroAuthForm from "../components/PasajeroAuthForm";
 import NivelAccordionGroup from "../components/NivelAccordionGroup";
 import AccesoConductorModal from "../components/AccesoConductorModal";
+import AccesoRecolectorModal from "../components/AccesoRecolectorModal";
 import ChatModal, { ChatModalContenido } from "../components/ChatModal";
+import { useAjustesPlataforma } from "../lib/ajustesPlataforma";
+import { useAmigos } from "../lib/amigos";
 import ChatErrorBoundary from "../components/ChatErrorBoundary";
 import AnuncioPopupModal from "../components/AnuncioPopupModal";
 import TextoMaquina from "../components/TextoMaquina";
 import { useDescripcionesPublico } from "../hooks/useDescripciones";
 import RadarGlobal from "../components/RadarGlobal";
+import { registrarDestino } from "../hooks/useDestinosPasajero";
 import AnimacionNeonBienvenida from "../components/AnimacionNeonBienvenida";
 import AnimacionExitoNeon from "../components/AnimacionExitoNeon";
 import { useViajeFinalizadoAviso } from "../hooks/useViajeFinalizadoAviso";
@@ -66,6 +71,7 @@ import { usePasajeroPresenciaTrack } from "../hooks/usePasajeroPresenciaTrack";
 // persistencia real, contra la base, ver el efecto de recuperación de
 // sesión).
 const UBIGEO_STORAGE_KEY = "tz_ubigeo_filtro";
+const DESTINO_STORAGE_KEY = "tz_destino_fijado";
 
 // Ruta "/" — directorio público de solo lectura. Misma organización
 // que el Directorio del Admin (ConductoresDirectorio.jsx): pestañas por
@@ -187,7 +193,25 @@ export default function HomePage() {
   // en el Radar). Acá solo queda el destino YA elegido, sea cual sea su
   // origen (buscador, pin manual, o restaurado por la persistencia de
   // sesión) — siempre con la forma { lat, lon, nombre }.
-  const [destinoSeleccionado, setDestinoSeleccionado] = useState(null);
+  // El destino se queda FIJO: nada lo quita solo (ni abrir un chat, ni
+  // cancelar o terminar un viaje); solo la X (o elegir otro en el Radar).
+  // Sobrevive a recargar la página y se va al cerrar la app (sessionStorage).
+  const [destinoSeleccionado, setDestinoSeleccionado] = useState(() => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DESTINO_STORAGE_KEY) || "null");
+      return d && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lon)) ? d : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (destinoSeleccionado) sessionStorage.setItem(DESTINO_STORAGE_KEY, JSON.stringify(destinoSeleccionado));
+      else sessionStorage.removeItem(DESTINO_STORAGE_KEY);
+    } catch {
+      /* sin almacenamiento: solo en memoria */
+    }
+  }, [destinoSeleccionado]);
   const [radarOpen, setRadarOpen] = useState(false);
   // Don Peje: el destino que dijo (se escribe en el buscador del radar) y
   // las tarjetas de conductores que muestra para elegir.
@@ -210,7 +234,7 @@ export default function HomePage() {
   // INACTIVIDAD_CHAT_MS. Apenas el pasajero acepta la oferta de uno, solo
   // queda ese (los demás pierden el botón).
   const [seleccionados, setSeleccionados] = useState({}); // { conductorId: ms en que se eligió }
-  const { ultimaActividad, ultimos, noLeidos, viajeTerminado, conductorAcordadoId } = useActividadChatsPasajero(
+  const { ultimaActividad, ultimos, noLeidos, viajeTerminado, viajeActivo, conductorAcordadoId } = useActividadChatsPasajero(
     esPasajero ? usuario?.id : null
   );
   const [ahora, setAhora] = useState(() => Date.now());
@@ -244,6 +268,7 @@ export default function HomePage() {
   // Bloqueo estricto de destino: solo aplica al flujo AUTOMÁTICO (Radar)
   // — ese sí necesita el destino para armar el mensaje contextual. El
   // "Contactar" manual no lo exige, porque no manda nada solo.
+  const destinoRegistradoRef = useRef("");
   const abrirChat = (conductorId, { auto = true } = {}) => {
     if (auto && !destinoSeleccionado) {
       setAvisoDestino("⚠️ Por favor, busca tu destino en el Radar antes de pedir un taxi");
@@ -273,6 +298,13 @@ export default function HomePage() {
       }
       setSeleccionados((prev) => ({ ...prev, [conductorId]: Date.now() }));
       setAhora(Date.now());
+      // Destinos frecuentes: cada destino suma un uso (una vez por destino,
+      // aunque hable con varios conductores).
+      const claveDestino = `${Number(destinoSeleccionado.lat).toFixed(5)},${Number(destinoSeleccionado.lon).toFixed(5)}`;
+      if (esPasajero && destinoRegistradoRef.current !== claveDestino) {
+        destinoRegistradoRef.current = claveDestino;
+        registrarDestino(destinoSeleccionado);
+      }
     } else if (!chatsActivos.includes(conductorId)) {
       // Ningún conductor activo todavía, o es uno DISTINTO al ya activo
       // — la lista general solo puede reabrir el hilo del que ya está
@@ -432,7 +464,10 @@ export default function HomePage() {
   };
 
   const [loginOpen, setLoginOpen] = useState(false);
+  const nivelRefs = useRef({});
+  const [abrirNivel, setAbrirNivel] = useState({});
   const [accesoConductorOpen, setAccesoConductorOpen] = useState(false);
+  const [accesoRecolectorOpen, setAccesoRecolectorOpen] = useState(false);
   const [perfilOpen, setPerfilOpen] = useState(false);
   const pendientesReputacion = usePendientesReputacion(usuario && esPasajero ? "pasajero" : null);
   const sancionPasajero = useMiSancion(!!usuario && esPasajero).pasajero;
@@ -456,10 +491,19 @@ export default function HomePage() {
   });
   // Conductores de sus chats (24 h) con nombre y foto aunque ya no estén
   // conectados (la lista pública solo trae a los activos).
-  const idsChats = Object.keys(ultimaActividad).sort().join(",");
+  // Y los de sus amigos (siempre en Mensajes, aunque no haya chat reciente).
+  const amigos = useAmigos(esPasajero ? usuario?.id : null);
+  const idsChats = [...new Set([...Object.keys(ultimaActividad), ...amigos.filter((a) => a.estado === "aceptada").map((a) => String(a.otro_id))])]
+    .sort()
+    .join(",");
   const conductoresDeChats = useConductoresDeMisChats(esPasajero, idsChats);
   const conductorPorId = (id) => conductores.find((c) => c.id === id) ?? conductoresDeChats[id] ?? null;
   const chatConductor = chatConductorId ? conductorPorId(chatConductorId) : null;
+  // Con un viaje en curso, solo sigue abierto el chat de ese conductor.
+  const motivoChatCerrado =
+    conductorAcordadoId && chatConductorId && conductorAcordadoId !== chatConductorId
+      ? "Tienes un viaje en curso con otro conductor: este chat se abre de nuevo cuando termine."
+      : null;
   // Mensajes del pasajero: todos sus chats de las últimas 24 h, el más
   // reciente arriba, con el último mensaje, la hora y los no leídos.
   const chatsMensajes = Object.keys(ultimaActividad)
@@ -469,6 +513,7 @@ export default function HomePage() {
       ultimo: ultimos[id] ?? null,
       noLeidos: noLeidos[id] || 0,
       enViaje: id === conductorAcordadoId,
+      viajeActivo: !!viajeActivo[id],
       terminado: !!terminoCon(id),
     }));
   // Desde Mensajes se abre cualquier chat de las últimas 24 h (uno de un
@@ -546,9 +591,19 @@ export default function HomePage() {
     };
   }, [esPasajero, usuario?.id]);
 
+  // Radio de búsqueda (ajuste del superadmin, 12 km por defecto): con la
+  // ubicación del pasajero, solo los conductores a esa distancia. Sin GPS
+  // o sin posición del conductor, no se oculta a nadie; el del viaje
+  // acordado se ve siempre.
+  const ajustesPlat = useAjustesPlataforma();
+  const enRadio = (c) => {
+    if (!ajustesPlat.radio_busqueda_activo || !pasajeroPos || c.ultima_lat == null || c.ultima_lng == null) return true;
+    if (c.id === conductorAcordadoId) return true;
+    return distanciaMetros(pasajeroPos.lat, pasajeroPos.lng, Number(c.ultima_lat), Number(c.ultima_lng)) <= (Number(ajustesPlat.radio_busqueda_km) || 12) * 1000;
+  };
   const categoriasConConductores = useMemo(
-    () => categorias.filter((cat) => conductores.some((c) => c.categoria_id === cat.id)),
-    [categorias, conductores]
+    () => categorias.filter((cat) => conductores.some((c) => c.categoria_id === cat.id && enRadio(c))),
+    [categorias, conductores, pasajeroPos, ajustesPlat.radio_busqueda_activo, ajustesPlat.radio_busqueda_km, conductorAcordadoId] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Centro del lugar elegido (capital del distrito, INEI): RadarGlobal.jsx
@@ -560,24 +615,19 @@ export default function HomePage() {
   }, [categoriasConConductores]);
 
   const conductoresDeLaTab = conductores.filter(
-    (c) => c.categoria_id === activeTab && enFiltro(c)
+    (c) => c.categoria_id === activeTab && enFiltro(c) && enRadio(c)
   );
-  // Orden dentro de cada nivel: los que están en contacto (el más reciente
-  // primero), libres antes que en carrera, verificados antes que cuentas
-  // temporales y, si el pasajero compartió su ubicación, el más cercano.
+  // Orden dentro de cada nivel: libres antes que en carrera, verificados
+  // antes que cuentas temporales y, si el pasajero compartió su ubicación,
+  // el más cercano. Los que están en contacto (o el del viaje) ya NO se
+  // fijan arriba: la lista sigue moviéndose con la actividad; su botón de
+  // contactar sigue encendido donde estén.
   const distanciaA = (c) =>
     pasajeroPos && c.ultima_lat != null && c.ultima_lng != null
       ? distanciaMetros(pasajeroPos.lat, pasajeroPos.lng, Number(c.ultima_lat), Number(c.ultima_lng))
       : Infinity;
   const ordenarConductores = (lista) =>
     lista.slice().sort((a, b) => {
-      const ia = chatsActivos.indexOf(a.id);
-      const ib = chatsActivos.indexOf(b.id);
-      if (ia >= 0 || ib >= 0) {
-        if (ia < 0) return 1;
-        if (ib < 0) return -1;
-        return ia - ib;
-      }
       const libre = (c) => (c.estado === ESTADO_CONDUCTOR_ACTIVO ? 0 : 1);
       if (libre(a) !== libre(b)) return libre(a) - libre(b);
       const verificado = (c) => (c.aprobado ? 0 : 1);
@@ -587,6 +637,12 @@ export default function HomePage() {
       return da === db ? 0 : da - db;
     });
   const grupos = agruparPorNivel(conductoresDeLaTab).map((g) => ({ ...g, conductores: ordenarConductores(g.conductores) }));
+  // Barra lateral de niveles (como la de subgrupos de Caja): un punto por
+  // nivel con conductores, de su color. Tocar uno salta a su grupo y lo
+  // abre si estaba cerrado (contador por key del acordeón: al cambiar de
+  // pestaña o localidad la key cambia y no se fuerza nada).
+  const claveNivel = (nivel) => `${nivel}-${activeTab}-${localidad}`;
+  const itemsNiveles = grupos.map((g) => ({ id: g.nivel, label: g.label, color: NIVEL_COLOR[g.nivel] }));
 
   return (
     <div className="tz-root">
@@ -599,7 +655,18 @@ export default function HomePage() {
         <AnimacionExitoNeon
           titulo="¡Viaje finalizado!"
           descripcion="Gracias por viajar con Taxi-PE."
-          onTerminar={viajeFinalizado.cerrar}
+          onTerminar={() => {
+            const cid = viajeFinalizado.conductorId;
+            viajeFinalizado.cerrar();
+            // Con Yape, se abre su chat con el número para copiarlo.
+            if (!cid) return;
+            supabase.rpc("taxi_cobro_de_conductor", { p_conductor_id: cid }).then(({ data }) => {
+              if (!data?.numero) return;
+              setChatAuto(false);
+              setChatEnMensajes(false);
+              setChatConductorId(cid);
+            });
+          }}
         />
       )}
       {mostrarBienvenida && (
@@ -633,6 +700,14 @@ export default function HomePage() {
                   <Car size={19} />
                   <span className="tz-header-btn-label">Conductores</span>
                 </button>
+                <button
+                  className="tz-header-btn"
+                  onClick={() => setAccesoRecolectorOpen(true)}
+                  aria-label="Acceso de Punto P"
+                >
+                  <Users size={19} />
+                  <span className="tz-header-btn-label">Puntos P</span>
+                </button>
               </>
             )}
           </div>
@@ -651,6 +726,7 @@ export default function HomePage() {
                 <BotonMensajes
                   usuarioId={usuario.id}
                   conductores={chatsMensajes}
+                  amigos={amigos}
                   onAbrirConductor={verChat}
                   chatConductorId={chatEnMensajes && chatConductor ? chatConductorId : null}
                   onCerrarChatConductor={() => setChatConductorId(null)}
@@ -663,10 +739,8 @@ export default function HomePage() {
                         categorias={categorias}
                         destino={destinoSeleccionado}
                         autoContactar={chatAuto}
-                        onLimpiarDestino={() => {
-                          setDestinoSeleccionado(null);
-                          setSeleccionados({});
-                        }}
+                        chatCerradoMotivo={motivoChatCerrado}
+                        onLimpiarDestino={() => setSeleccionados({})}
                         onClose={() => setChatConductorId(null)}
                         onVolver={() => setChatConductorId(null)}
                       />
@@ -732,29 +806,50 @@ export default function HomePage() {
          (igual que la barra de filtros de Caja Tonazo): solo fondo. */}
       <div className="tz-banda-filtros" aria-hidden="true" />
 
-      <main className="tz-main">
-        {/* Reportes (fase 4a): cuenta suspendida o bloqueada. */}
-        <AvisoSancion sancion={sancionPasajero} rol="pasajero" apelar={apelarSancion} />
-        {/* Restauración de layout: el filtro de localidad vuelve a la
-           pantalla principal, encima del botón de Radar, los dos
-           centrados (ver .tz-radar-bar en Styles.jsx) — antes vivía
-           suelto más abajo, entre las pestañas y la lista. */}
-        <div className="tz-radar-bar">
-          {/* Pasajero con sesión: el filtro de ubicación a la izquierda y
-             sus gemas a la derecha (centradas en su mitad). El filtro
-             siempre ocupa su lugar: sin él, las gemas se iban al centro. */}
-          <div className={esPasajero && misGemas != null ? "tz-fila-saldo-localidad" : "tz-fila-localidad"}>
-            <div className="tz-localidad-filtro-wrap">
-              {/* Departamento › Provincia › Distrito: solo lugares con
-                 conductores (o localidades del admin). */}
-              <SelectorUbigeo
-                valor={ubigeoFiltro}
-                onCambiar={setUbigeoFiltro}
-                disponibles={disponiblesFiltro}
-                client={supabase}
-                ariaLabel="Filtrar por ubicación"
-              />
+      {/* Como la barra de Caja Tonazo (tz-admin-filterbar): a todo el
+         ancho y pegada a la cabecera, con su mismo relleno, para que RADAR
+         quede donde allá va el botón de Taxi PE, «Localidad» centrado y
+         las gemas donde allá van las gemas. En celular: el filtro arriba y
+         RADAR + gemas en la fila de abajo, cada uno en su mitad. */}
+      <div className="tz-barra-radar-franja">
+        <div className={`tz-barra-radar-grid${esPasajero && misGemas != null ? " con-gemas" : ""}`}>
+          {/* El desplegable de Localidad queda centrado en su lugar y se
+             corta por la derecha: en ese hueco va el radar (gira y, cada
+             tanto, aparecen puntos rojos). «Localidad» va centrado sobre
+             el desplegable. */}
+          <div className="tz-barra-radar-centro">
+            <div className="tz-barra-radar-localidad">
+              <label className="tz-barra-radar-etiqueta">Localidad</label>
+              <div className="tz-localidad-filtro-wrap">
+                {/* Departamento › Provincia › Distrito: solo lugares con
+                   conductores (o localidades del admin). */}
+                <SelectorUbigeo
+                  valor={ubigeoFiltro}
+                  onCambiar={setUbigeoFiltro}
+                  disponibles={disponiblesFiltro}
+                  client={supabase}
+                  ariaLabel="Filtrar por ubicación"
+                />
+              </div>
             </div>
+            <button
+              type="button"
+              className="tz-radar-circulo"
+              onClick={handleAbrirRadar}
+              aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
+              title="Radar"
+            >
+              <span className="tz-radar-circulo-pantalla" aria-hidden="true">
+                <span className="tz-radar-circulo-barrido" />
+                <span className="tz-radar-circulo-blip is-1" />
+                <span className="tz-radar-circulo-blip is-2" />
+                <span className="tz-radar-circulo-blip is-3" />
+                <span className="tz-radar-circulo-blip is-4" />
+                <span className="tz-radar-circulo-blip is-5" />
+              </span>
+            </button>
+          </div>
+          <div className="tz-barra-radar-lado tz-barra-radar-der">
             {esPasajero && misGemas != null && (
               <div className="tz-fila-saldo">
                 {/* Gemas cruzadas: verdes (comprando en tiendas) y
@@ -763,6 +858,17 @@ export default function HomePage() {
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      <main className="tz-main">
+        {/* Reportes (fase 4a): cuenta suspendida o bloqueada. */}
+        <AvisoSancion sancion={sancionPasajero} rol="pasajero" apelar={apelarSancion} />
+        {/* Restauración de layout: el filtro de localidad vuelve a la
+           pantalla principal, encima del botón de Radar, los dos
+           centrados (ver .tz-radar-bar en Styles.jsx) — antes vivía
+           suelto más abajo, entre las pestañas y la lista. */}
+        <div className="tz-radar-bar">
           {/* El Buscador Inteligente se mudó adentro de <RadarGlobal/> —
              acá solo queda mostrar el destino YA elegido (si hay) y el
              botón que abre el Radar, donde vive el buscador/pin. */}
@@ -788,22 +894,6 @@ export default function HomePage() {
               )}
             </div>
           )}
-          <button
-            type="button"
-            className="tz-radar-btn"
-            onClick={handleAbrirRadar}
-            aria-label={destinoSeleccionado ? "Ver radar" : "Abrir el radar y buscar destino"}
-          >
-            <span className="tz-radar-btn-anim" aria-hidden="true">
-              <span className="tz-radar-mini">
-                <span className="tz-radar-mini-barrido" />
-                <span className="tz-radar-mini-punto" />
-              </span>
-              <span className="tz-radar-btn-texto" data-texto="RADAR">
-                RADAR
-              </span>
-            </span>
-          </button>
         </div>
 
         {loading ? (
@@ -849,9 +939,19 @@ export default function HomePage() {
                    cambia el filtro, para que ese `defaultOpen` se
                    reevalúe de cero en vez de quedar pegado al estado
                    manual que el usuario haya tocado antes. */}
+                <ScrollSpySidebar
+                  items={itemsNiveles}
+                  getSectionEl={(id) => nivelRefs.current[id]}
+                  onIr={(id) => setAbrirNivel((p) => ({ ...p, [claveNivel(id)]: (p[claveNivel(id)] || 0) + 1 }))}
+                  ariaLabel="Niveles de servicio"
+                />
                 {grupos.map((g, i) => (
                   <NivelAccordionGroup
-                    key={`${g.nivel}-${activeTab}-${localidad}`}
+                    key={claveNivel(g.nivel)}
+                    seccionRef={(el) => {
+                      nivelRefs.current[g.nivel] = el;
+                    }}
+                    abrir={abrirNivel[claveNivel(g.nivel)] || 0}
                     nivel={g.nivel}
                     label={g.label}
                     count={g.conductores.length}
@@ -911,7 +1011,8 @@ export default function HomePage() {
 
       {accesoConductorOpen && <AccesoConductorModal onClose={() => setAccesoConductorOpen(false)} />}
 
-      {/* Recolectores: ya no tienen botón aquí; entran por /recolector. */}
+      {/* Recolectores: ingresan o se registran aquí o en /recolector (su app). */}
+      {accesoRecolectorOpen && <AccesoRecolectorModal onClose={() => setAccesoRecolectorOpen(false)} />}
 
       {chatConductor && esPasajero && !chatEnMensajes && (
         <ChatModal
@@ -931,6 +1032,7 @@ export default function HomePage() {
           // contextual "...hasta {destino.nombre}?").
           destino={destinoSeleccionado}
           autoContactar={chatAuto}
+          chatCerradoMotivo={motivoChatCerrado}
           // Limpieza de memoria (anti-reciclaje): al cancelar o
           // finalizar un viaje, ChatWindow.jsx llama esto para que el
           // próximo viaje NO herede un destino de la carrera anterior.
@@ -938,10 +1040,8 @@ export default function HomePage() {
           // casos exactos (cancelado Y finalizado, ver los dos efectos
           // que llaman a `onLimpiarDestino` en ChatWindow.jsx), así que
           // no hace falta un callback aparte para esto.
-          onLimpiarDestino={() => {
-            setDestinoSeleccionado(null);
-            setSeleccionados({});
-          }}
+          // El destino ya NO se borra solo (se queda fijo hasta la X).
+          onLimpiarDestino={() => setSeleccionados({})}
           onClose={() => setChatConductorId(null)}
         />
       )}
@@ -961,6 +1061,7 @@ export default function HomePage() {
             setBuscarRadar("");
           }}
           onSeleccionarConductor={elegirConductorRadar}
+          pasajero={!!(usuario && esPasajero)}
           // Elegir Destino (RadarGlobal.jsx) — llega desde el buscador de
           // direcciones O el pin manual, las dos formas conviven ahí
           // adentro; acá da igual cuál fue, siempre {lat, lon, nombre}.

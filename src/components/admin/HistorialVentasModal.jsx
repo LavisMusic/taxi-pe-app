@@ -186,12 +186,12 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                     <span>
                       <strong>
                         {compraRecolector
-                          ? (comprador?.nombre ?? "Recolector")
+                          ? (comprador?.nombre ?? "Punto P")
                           : esVentaCliente
                             ? (cliente?.nombre ?? "Cliente eliminado")
                             : (conductor?.nombre ?? "Conductor eliminado")}
                       </strong>{" "}
-                      · {compraRecolector ? "Recolector" : esVentaCliente ? "Cliente" : "Conductor"}
+                      · {compraRecolector ? "Punto P" : esVentaCliente ? "Cliente" : "Conductor"}
                     </span>
                   </div>
                   <div className="tz-receipt-row">
@@ -199,7 +199,7 @@ export default function HistorialVentasModal({ ventas, conductores, usuarios, an
                     <strong>{formatSoles(v.monto)}</strong>
                   </div>
                   <div className="tz-receipt-row tz-plan-pagos-nota">
-                    <span>{compraRecolector ? "Vendió" : "Recolector"}</span>
+                    <span>{compraRecolector ? "Vendió" : "Punto P"}</span>
                     <span>{compraRecolector ? "Admin" : (recolector?.nombre ?? "Admin")}</span>
                   </div>
                   <div className="tz-receipt-divider" />

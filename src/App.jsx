@@ -64,6 +64,7 @@ import TicketBoleta from "./components/TicketBoleta";
 import logo from "./assets/logo.webp";
 import Select from "./components/Select";
 import BotonPegarComprobante from "./components/BotonPegarComprobante";
+import PiePagina from "./components/PiePagina";
 
 /* ------------------------------------------------------------------ */
 /* CATALOGO DINAMICO: la carga (categorias/productos/stock desde       */
@@ -6173,7 +6174,7 @@ export default function App() {
          campos = más alto). Ahora viven en el flujo normal del
          documento, al final de la página — igual que ya se hizo con
          el header — así es estructuralmente imposible que tapen nada. */}
-      <footer className="tz-page-footer">
+      <PiePagina>
         <button
           className="tz-footer-btn tz-footer-btn-cierre"
           onClick={() => {
@@ -6210,7 +6211,7 @@ export default function App() {
           <Receipt size={18} />
           Mis Ventas
         </button>
-      </footer>
+      </PiePagina>
 
       {/* ---------------- MODAL EDICIÓN DE STOCK ---------------- */}
       {editOpen && (
